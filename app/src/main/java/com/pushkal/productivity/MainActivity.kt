@@ -114,11 +114,11 @@ class MainActivity : ComponentActivity() {
     private fun showWorkbookSetupDialog(snapshot: String) {
         pendingSnapshot = snapshot
         // Read the active planner palette so the setup dialog follows the selected theme.
-        webView.evaluateJavascript("""(function(){var c=getComputedStyle(document.documentElement);return JSON.stringify(['--card','--ink','--mute','--second','--paper'].map(k=>c.getPropertyValue(k).trim()))})()""") { encoded ->
+        webView.evaluateJavascript("""(function(){var c=getComputedStyle(document.documentElement), canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');return JSON.stringify(['--card','--ink','--mute','--second','--paper','--lime','--on'].map(k=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=c.getPropertyValue(k).trim();ctx.fillRect(0,0,1,1);let p=ctx.getImageData(0,0,1,1).data;return '#'+[p[0],p[1],p[2]].map(v=>v.toString(16).padStart(2,'0')).join('')}))})()""") { encoded ->
             val colors = runCatching {
                 val json = org.json.JSONArray(org.json.JSONTokener(encoded).nextValue() as String)
                 (0 until json.length()).map { android.graphics.Color.parseColor(json.getString(it)) }
-            }.getOrElse { listOf(Color.WHITE, Color.rgb(24,40,34), Color.DKGRAY, Color.rgb(35,110,80), Color.WHITE) }
+            }.getOrElse { listOf(Color.WHITE, Color.rgb(24,40,34), Color.DKGRAY, Color.rgb(35,110,80), Color.WHITE, Color.rgb(201,241,88), Color.BLACK) }
             val density = resources.displayMetrics.density
             fun dp(v: Int) = (v * density + 0.5f).toInt()
             fun rounded(color: Int, radius: Int) = android.graphics.drawable.GradientDrawable().apply {
@@ -127,7 +127,7 @@ class MainActivity : ComponentActivity() {
             val dialog = android.app.Dialog(this)
             val panel = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
-                setPadding(dp(22), dp(22), dp(22), dp(16))
+                setPadding(dp(16), dp(16), dp(16), dp(10))
                 background = rounded(colors[0], 28)
             }
             fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
@@ -138,14 +138,14 @@ class MainActivity : ComponentActivity() {
             fun add(view: android.view.View, top: Int) {
                 panel.addView(view, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) })
             }
-            add(label("PRODUCTIVITY TRACKER", 11f, colors[3], true), 0)
-            add(label("Set up your workbook", 24f, colors[1], true), 8)
-            add(label("Choose where to save your planner data. You can also connect a workbook later in Settings.", 14f, colors[2]), 8)
+            add(label("PRODUCTIVITY TRACKER", 10f, colors[3], true), 0)
+            add(label("Set up your workbook", 20f, colors[1], true), 8)
+            add(label("Choose where to save your planner data. You can also connect a workbook later in Settings.", 13f, colors[2]), 5)
             fun option(title: String, description: String, create: Boolean) {
                 val item = android.widget.LinearLayout(this).apply {
                     orientation = android.widget.LinearLayout.VERTICAL
-                    setPadding(dp(16), dp(14), dp(16), dp(14))
-                    background = rounded(colors[4], 16)
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                    background = rounded(colors[4], 12).apply { setStroke(dp(1), colors[3]) }
                     isClickable = true; isFocusable = true
                     setOnClickListener {
                         dialog.dismiss()
@@ -155,19 +155,19 @@ class MainActivity : ComponentActivity() {
                 }
                 item.addView(label(title, 16f, colors[1], true))
                 item.addView(label(description, 13f, colors[2]), android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
-                add(item, 12)
+                add(item, 7)
             }
             option("Create a new workbook", "Start with a new Excel file", true)
             option("Connect an existing workbook", "Import an existing .xlsx file", false)
             val later = label("Not now", 14f, colors[3], true).apply {
                 gravity = android.view.Gravity.CENTER
-                setPadding(0, dp(12), 0, dp(4))
+                setPadding(0, dp(6), 0, dp(3))
                 setOnClickListener {
                     workbookPrefs.edit().putBoolean("setup_prompt_completed", true).apply()
                     dialog.dismiss()
                 }
             }
-            add(later, 8)
+            add(later, 3)
             dialog.setContentView(panel)
             dialog.window?.apply {
                 setBackgroundDrawableResource(android.R.color.transparent)
