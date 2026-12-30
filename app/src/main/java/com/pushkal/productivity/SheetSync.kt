@@ -260,7 +260,6 @@ object SheetSync {
             val localValue = local.opt(key)
             val workbookValue = workbook.opt(key)
             val localChanged = !sameValue(localHas, localValue, baseHas, baseValue)
-            val workbookChanged = !sameValue(workbookHas, workbookValue, baseHas, baseValue)
             val useLocal = localChanged // app wins when both sides changed the same field
             val present = if (useLocal) localHas else workbookHas
             if (present) merged.put(key, if (useLocal) localValue ?: JSONObject.NULL else workbookValue ?: JSONObject.NULL)
