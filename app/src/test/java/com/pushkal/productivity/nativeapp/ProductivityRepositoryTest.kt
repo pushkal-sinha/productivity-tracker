@@ -48,4 +48,31 @@ class ProductivityRepositoryTest {
         val error=runCatching { runBlocking { repository.createTask("Gym","31-12-2026") } }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)
     }
+    @Test fun demoSeederPopulatesAllMajorAreasOnlyOnce() = runBlocking {
+        val seeder=DemoDataSeeder(db)
+        assertTrue(seeder.seedIfEmpty())
+        assertFalse(seeder.seedIfEmpty())
+        val dao=db.productivityDao()
+        assertTrue(dao.totalRecordCount() >= 20)
+        assertEquals("true",dao.getSetting(DemoDataSeeder.SEED_KEY)?.value)
+        assertTrue(dao.observeTasks().let { flow ->
+            kotlinx.coroutines.flow.first(flow).any { it.notes.contains("Demo task") }
+        })
+        assertTrue(kotlinx.coroutines.flow.first(dao.observeDowntime()).any { it.notes.contains("Demo downtime") })
+        assertTrue(kotlinx.coroutines.flow.first(dao.observeEvents()).any { it.title == "Personal milestone" })
+        assertTrue(kotlinx.coroutines.flow.first(dao.observeHolidays()).any { it.title == "Sample day off" })
+        assertTrue(kotlinx.coroutines.flow.first(dao.observeCategories()).size >= 8)
+        assertTrue(kotlinx.coroutines.flow.first(dao.observeLibraryItems()).size >= 2)
+        assertTrue(kotlinx.coroutines.flow.first(dao.observeHabits()).size >= 2)
+        assertTrue(kotlinx.coroutines.flow.first(dao.observeNotificationRules()).isNotEmpty())
+        assertTrue(kotlinx.coroutines.flow.first(dao.observeFocusSessions()).isNotEmpty())
+    }
+
+    @Test fun demoSeederDoesNotAddExamplesToAnExistingDatabase() = runBlocking {
+        repository.createTask("My real task","2026-12-31")
+        assertFalse(DemoDataSeeder(db).seedIfEmpty())
+        assertEquals(1,db.productivityDao().totalRecordCount())
+        assertNull(db.productivityDao().getSetting(DemoDataSeeder.SEED_KEY))
+    }
+
 }
