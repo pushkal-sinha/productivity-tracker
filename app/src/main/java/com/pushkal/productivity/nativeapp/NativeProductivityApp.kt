@@ -569,30 +569,163 @@ private fun HomeScreen(
     }
 }
 
+private fun Modifier.swipeBetweenPages(current: Int, pageCount: Int, onPageChange: (Int) -> Unit): Modifier =
+    pointerInput(current, pageCount) {
+        var horizontalDistance = 0f
+        detectHorizontalDragGestures(
+            onHorizontalDrag = { change, dragAmount ->
+                change.consume()
+                horizontalDistance += dragAmount
+            },
+            onDragEnd = {
+                when {
+                    horizontalDistance < -72f -> onPageChange((current + 1).coerceAtMost(pageCount - 1))
+                    horizontalDistance > 72f -> onPageChange((current - 1).coerceAtLeast(0))
+                }
+                horizontalDistance = 0f
+            },
+            onDragCancel = { horizontalDistance = 0f }
+        )
+    }
+
 @Composable
 private fun InsightsScreen(tasks: List<TaskRecord>, downtime: List<DowntimeRecord>, sessions: List<FocusSessionRecord>, modifier: Modifier = Modifier) {
+    val tabs = listOf("Overview", "Categories", "Focus")
+    var selectedTab by remember { mutableIntStateOf(0) }
     val completed = tasks.count { it.completed }
     val rate = if (tasks.isEmpty()) 0 else completed * 100 / tasks.size
-    val categories = tasks.groupBy { it.category }.mapValues { it.value.count { task -> task.completed } }
-    Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val categories = tasks.groupBy { it.category }.mapValues { entry -> entry.value.count { it.completed } }
+    Column(
+        modifier.fillMaxSize().swipeBetweenPages(selectedTab, tabs.size) { selectedTab = it }
+            .verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Text("Your productivity", style = MaterialTheme.typography.headlineMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricCard("Completion", "$rate%", Modifier.weight(1f))
-            MetricCard("Tasks", tasks.size.toString(), Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricCard("Downtime", downtime.size.toString(), Modifier.weight(1f))
-            MetricCard("Focus sessions", sessions.size.toString(), Modifier.weight(1f))
-        }
-        Card {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("Completion by category", style = MaterialTheme.typography.titleMedium)
-                categories.forEach { (name, count) ->
-                    Text("$name · $count completed", modifier = Modifier.padding(top = 8.dp))
-                }
-                if (categories.isEmpty()) Text("Add tasks to see category insights.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TabRow(selectedTabIndex = selectedTab) {
+            tabs.forEachIndexed { index, label ->
+                Tab(selectedTab == index, onClick = { selectedTab = index }, text = { Text(label) })
             }
         }
+        when (selectedTab) {
+            0 -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MetricCard("Completion", "$rate%", Modifier.weight(1f))
+                    MetricCard("Tasks", tasks.size.toString(), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MetricCard("Downtime", downtime.size.toString(), Modifier.weight(1f))
+                    MetricCard("Focus sessions", sessions.size.toString(), Modifier.weight(1f))
+                }
+                Card {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text("Task completion", style = MaterialTheme.typography.titleMedium)
+                        Text("$completed of ${tasks.size} tasks completed", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        LinearProgressIndicator(
+                            progress = { if (tasks.isEmpty()) 0f else completed.toFloat() / tasks.size },
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                        )
+                    }
+                }
+            }
+            1 -> Card {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("Completion by category", style = MaterialTheme.typography.titleMedium)
+                    categories.forEach { (name, count) ->
+                        val total = tasks.count { it.category == name }
+                        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(name, Modifier.weight(1f))
+                            Text("$count / $total", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        LinearProgressIndicator(
+                            progress = { if (total == 0) 0f else count.toFloat() / total },
+                            modifier = Modifier.fillMaxWidth().padding(top = 5.dp)
+                        )
+                    }
+                    if (categories.isEmpty()) Text("Add tasks to see category insights.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            else -> {
+                Text("Focus history", style = MaterialTheme.typography.titleMedium)
+                if (sessions.isEmpty()) EmptyState("Complete a focus session to see it here.")
+                sessions.take(30).forEach { session ->
+                    Card {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("${session.durationMinutes} minutes", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    java.time.Instant.ofEpochMilli(session.startedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(if (session.completed) "Done" else "Partial", color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+        }
+        Text("Swipe horizontally or choose a tab to switch sections.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDelete: (String) -> Unit) {
+    val tabs = listOf("All", "Sleep", "Travel", "Relax", "Break", "Other")
+    var selectedTab by remember { mutableIntStateOf(0) }
+    val filtered = items.filter { item ->
+        if (selectedTab == 0) true else {
+            val kind = item.kind.lowercase()
+            when (tabs[selectedTab]) {
+                "Sleep" -> kind in setOf("sleep", "nap")
+                "Travel" -> kind in setOf("travel", "commute", "trip")
+                "Relax" -> kind in setOf("relax", "rest", "meditation", "leisure")
+                "Break" -> kind in setOf("break", "walk", "exercise")
+                else -> kind !in setOf("sleep", "nap", "travel", "commute", "trip", "relax", "rest", "meditation", "leisure", "break", "walk", "exercise")
+            }
+        }
+    }
+    Column(
+        modifier.fillMaxSize().swipeBetweenPages(selectedTab, tabs.size) { selectedTab = it }.padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("Downtime log", style = MaterialTheme.typography.headlineMedium)
+        ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
+            tabs.forEachIndexed { index, label ->
+                Tab(selectedTab == index, onClick = { selectedTab = index }, text = { Text(label) })
+            }
+        }
+        if (filtered.isEmpty()) {
+            EmptyState(if (items.isEmpty()) "No downtime recorded yet. Use + to add sleep, travel, breaks and more." else "No entries in this section.")
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(filtered, key = { it.id }) { item ->
+                    Card {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                when (item.kind.lowercase()) {
+                                    "sleep", "nap" -> Icons.Default.Bedtime
+                                    "travel", "commute", "trip" -> Icons.Default.Flight
+                                    "relax", "rest", "meditation" -> Icons.Default.SelfImprovement
+                                    "break", "walk" -> Icons.Default.Coffee
+                                    else -> Icons.Default.Spa
+                                },
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(item.title, style = MaterialTheme.typography.titleMedium)
+                                Text("${item.kind} · ${item.date} · ${item.startTime}–${item.endTime}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            IconButton(onClick = { onDelete(item.id) }) { Icon(Icons.Default.DeleteOutline, "Delete") }
+                        }
+                    }
+                }
+            }
+        }
+        Text("Swipe horizontally or choose a category.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
