@@ -261,7 +261,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
-                Row(
+                if (destination != NativeDestination.HOME) Row(
                     Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -391,7 +391,15 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     onOpenDatePicker = { showDatePicker = true },
                     onNavigate = { destination = it },
                     onOpenNotifications = { settingsInitialTab = 2; destination = NativeDestination.SETTINGS },
-                    onOpenSettings = { settingsInitialTab = 0; destination = NativeDestination.SETTINGS },
+                    onOpenSettings = {
+                        val uri = NativeWorkbookBridge.savedWorkbook(context)
+                        if (uri == null) openWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"))
+                        else scope.launch {
+                            runCatching { NativeWorkbookBridge.sync(context, uri, dao, tasks) }
+                                .onSuccess { workbookStatus = "Workbook synced · $it tasks." }
+                                .onFailure { workbookStatus = "Workbook sync failed: ${it.message}" }
+                        }
+                    },
                     modifier = Modifier.padding(padding),
                     onToggle = { task -> scope.launch {
                         val payload = runCatching { org.json.JSONObject(task.payloadJson) }.getOrElse { org.json.JSONObject() }
