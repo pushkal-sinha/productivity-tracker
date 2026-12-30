@@ -245,7 +245,10 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
             onDispose { dialog.dismiss() }
         }
     }
-    MaterialTheme(colorScheme = NativePalettes.colorScheme(palette, dark)) {
+    MaterialTheme(colorScheme = NativePalettes.colorScheme(palette, dark), shapes = androidx.compose.material3.Shapes(
+        extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(14.dp),
+        medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(26.dp), extraLarge = RoundedCornerShape(32.dp)
+    )) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -981,7 +984,7 @@ private fun InsightsScreen(tasks: List<TaskRecord>, downtime: List<DowntimeRecor
                 }
             }
         }
-        Text("Swipe horizontally or choose a tab to switch sections.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        
     }
 }
 
@@ -1041,13 +1044,13 @@ private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDe
                 }
             }
         }
-        Text("Swipe horizontally or choose a category.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        
     }
 }
 
 @Composable
 private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) { Column(Modifier.padding(16.dp)) { Text(value, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary); Text(label, style = MaterialTheme.typography.bodySmall) } }
+    Card(modifier, shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(value, style = MaterialTheme.typography.headlineLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onSurface); Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
