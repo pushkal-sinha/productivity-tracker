@@ -1637,10 +1637,35 @@ private fun SettingsScreen(
         when (selectedTab) {
             0 -> {
                 Text("Choose your app colors and appearance.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                ExposedDropdownMenuBox(expanded = paletteExpanded, onExpandedChange = onPaletteExpanded) {
-                    OutlinedTextField(palette.label, {}, readOnly = true, label = { Text("Color theme") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(paletteExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
-                    ExposedDropdownMenu(expanded = paletteExpanded, onDismissRequest = { onPaletteExpanded(false) }) {
-                        AppPalette.entries.forEach { value -> DropdownMenuItem(text = { Text(value.label) }, onClick = { onPalette(value); onPaletteExpanded(false) }) }
+                Text("Color palette", style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                AppPalette.entries.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        pair.forEach { option ->
+                            val tokens = NativePalettes.tokens(option, androidx.compose.foundation.isSystemInDarkTheme() && appearance != AppearanceMode.LIGHT || appearance == AppearanceMode.DARK)
+                            Surface(
+                                onClick = { onPalette(option) },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    if (palette == option) 2.dp else 1.dp,
+                                    if (palette == option) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                )
+                            ) {
+                                Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        listOf(tokens.background, tokens.surface, tokens.primary, tokens.accent).forEach { colorValue ->
+                                            Box(Modifier.weight(1f).height(25.dp).clip(RoundedCornerShape(7.dp)).background(androidx.compose.ui.graphics.Color(colorValue)))
+                                        }
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(option.label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                                        if (palette == option) Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+                                    }
+                                }
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
                 ExposedDropdownMenuBox(expanded = appearanceExpanded, onExpandedChange = onAppearanceExpanded) {
