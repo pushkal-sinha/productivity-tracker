@@ -1,8 +1,11 @@
 package com.pushkal.productivity
 
 import android.os.Bundle
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -49,6 +52,7 @@ class MainActivity : ComponentActivity() {
             var editing by remember { mutableStateOf<TaskItem?>(null) }
             var showEditor by remember { mutableStateOf(false) }
             var showQuick by remember { mutableStateOf(false) }
+            var workbookStatus by remember { mutableStateOf("Not synced yet") }
             fun persist() {
                 val arr = JSONArray()
                 tasks.forEach { t -> arr.put(JSONObject().apply {
@@ -56,6 +60,30 @@ class MainActivity : ComponentActivity() {
                     put("end",t.end); put("category",t.category); put("high",t.high); put("notes",t.notes); put("done",t.done)
                 }) }
                 getSharedPreferences("myday", MODE_PRIVATE).edit().putString("tasks",arr.toString()).apply()
+            }
+            val exportWorkbook = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
+                if (uri != null) {
+                    try {
+                        contentResolver.openOutputStream(uri)?.use { WorkbookCsv.write(tasks, it) }
+                        workbookStatus = "Exported " + tasks.size + " tasks"
+                    } catch (error: Exception) {
+                        workbookStatus = "Export failed: " + (error.localizedMessage ?: "unknown error")
+                    }
+                }
+            }
+            val importWorkbook = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+                if (uri != null) {
+                    try {
+                        val imported = contentResolver.openInputStream(uri)?.use { WorkbookCsv.read(it) }.orEmpty()
+                        val merged = tasks.associateBy { it.id }.toMutableMap()
+                        imported.forEach { merged[it.id] = it }
+                        tasks = merged.values.sortedWith(compareBy<TaskItem> { it.date }.thenBy { it.start })
+                        persist()
+                        workbookStatus = "Imported " + imported.size + " rows · " + tasks.size + " tasks on device"
+                    } catch (error: Exception) {
+                        workbookStatus = "Import failed: " + (error.localizedMessage ?: "unknown error")
+                    }
+                }
             }
             val colors = if (dark) darkColorScheme(primary=Lime, background=Color(0xFF0E1A16), surface=Color(0xFF182822), onBackground=Color(0xFFEEF3E9), onSurface=Color(0xFFEEF3E9)) else lightColorScheme(primary=Forest, background=Paper, surface=Card, onBackground=Ink, onSurface=Ink)
             MaterialTheme(colorScheme=colors) {
@@ -67,7 +95,7 @@ class MainActivity : ComponentActivity() {
                                 1 -> CalendarScreen(tasks, selectedDate, { selectedDate=it }, { item -> editing=item; showEditor=true })
                                 2 -> TimerScreen()
                                 3 -> InsightsScreen(tasks)
-                                else -> PlanScreen(tasks, { item -> editing=item; showEditor=true }, { dark=!dark }, dark)
+                                else -> PlanScreen(tasks, { item -> editing=item; showEditor=true }, { dark=!dark }, dark, workbookStatus, { exportWorkbook.launch("productivity-tracker.csv") }, { importWorkbook.launch(arrayOf("text/*", "application/vnd.ms-excel")) })
                             }
                         }
                         if(tab==0) FloatingActionButton(onClick={ showQuick=true }, modifier=Modifier.align(Alignment.BottomEnd).padding(bottom=98.dp,end=22.dp), containerColor=Lime, contentColor=Ink) { Icon(Icons.Default.Add,"Quick actions") }
@@ -212,10 +240,26 @@ private val BrushPlaceholder = Forest
     }
 }
 @Composable private fun MetricCard(label:String,value:String,modifier:Modifier=Modifier) { Column(modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(16.dp)){Text(label,color=Muted,fontSize=12.sp);Text(value,fontSize=27.sp,fontWeight=FontWeight.ExtraBold)} }
-@Composable private fun PlanScreen(tasks:List<TaskItem>,edit:(TaskItem)->Unit,toggleTheme:()->Unit,dark:Boolean) {
+@Composable private fun PlanScreen(tasks:List<TaskItem>,edit:(TaskItem)->Unit,toggleTheme:()->Unit,dark:Boolean,workbookStatus:String,onExport:()->Unit,onImport:()->Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         Text("Plan",fontSize=28.sp,fontWeight=FontWeight.ExtraBold)
         Text("Shape your day and stay consistent.",color=Muted)
+        Text("Workbook sync",Modifier.padding(top=20.dp,bottom=8.dp),fontWeight=FontWeight.ExtraBold,fontSize=18.sp)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Icon(Icons.Default.CloudSync, null, tint=Forest)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Productivity workbook",fontWeight=FontWeight.Bold)
+                    Text(workbookStatus,fontSize=11.sp,color=Muted)
+                }
+            }
+            Text("Save or open the CSV sheet using your device file picker. Choose Google Drive in the picker to keep the workbook in Drive.",fontSize=12.sp,color=Muted)
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Button(onClick=onExport,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Forest)) { Icon(Icons.Default.CloudUpload,null); Spacer(Modifier.width(5.dp)); Text("Export") }
+                OutlinedButton(onClick=onImport,modifier=Modifier.weight(1f)) { Icon(Icons.Default.CloudDownload,null); Spacer(Modifier.width(5.dp)); Text("Import") }
+            }
+        }
         Text("All tasks",Modifier.padding(top=20.dp,bottom=8.dp),fontWeight=FontWeight.ExtraBold,fontSize=18.sp)
         tasks.sortedBy{it.date}.forEach{TaskRow(it,{}, {edit(it)})}
         Spacer(Modifier.height(20.dp))
