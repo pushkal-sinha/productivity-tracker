@@ -1,9 +1,10 @@
 package com.pushkal.productivity
 
+import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -11,100 +12,117 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class SheetSyncTest {
-    private fun snapshot(): String = JSONObject().apply {
-        put("tasks", JSONArray().put(JSONObject().apply {
-            put("id", "task-1"); put("title", "Workout"); put("date", "2026-12-30")
-            put("done", JSONArray()); put("auto", JSONObject().put("on", true).put("type", "duration").put("minutes", 30))
-        }))
-        put("library", JSONObject().apply {
-            put("movies", JSONArray().put(JSONObject().apply {
-                put("id", "movie-1"); put("title", "Arrival"); put("type", "Movie")
-                put("status", "To Watch"); put("rating", 0); put("customField", "preserve me")
-            }))
-            put("books", JSONArray().put(JSONObject().apply {
-                put("id", "book-1"); put("title", "Project Hail Mary"); put("author", "Andy Weir")
-                put("status", "Currently Reading"); put("page", 120); put("pages", 496)
-            }))
-        })
-        put("downtime", JSONArray().put(JSONObject().apply {
-            put("id", "plan-1"); put("kind", "movie"); put("ref", "movie-1")
-            put("title", "Arrival"); put("date", "2026-12-31"); put("start", "20:00")
-            put("minutes", 120); put("done", false)
-        }))
-        put("autoLog", JSONArray().put(JSONObject().apply {
-            put("id", "log-1"); put("taskId", "task-1"); put("title", "Workout")
-            put("status", "pending"); put("reason", "Duration reached")
-        }))
-        put("futureData", JSONObject().put("nested", JSONObject().put("enabled", true)))
-    }.toString()
-
-    @Test fun createsTabularDataForAllFiveAppSheets() {
-        val tables = SheetSync.buildTables(ProductivitySnapshot.parseAndValidate(snapshot()))
-        assertEquals(listOf("Tasks", "Movies & Shows", "Books", "Downtime", "Automation"), tables.map { it.name })
-        assertEquals("Workout", tables[0].rows[0][1])
-        assertEquals("Arrival", tables[1].rows[0][1])
-        assertEquals("To Watch", tables[1].rows[0][5])
-        assertEquals("Project Hail Mary", tables[2].rows[0][1])
-        assertEquals("120", tables[2].rows[0][5])
-        assertEquals("movie", tables[3].rows[0][2])
-        assertEquals("movie-1", JSONObject(tables[3].fullRecords[0]).getString("ref"))
-        assertEquals("pending", tables[4].rows[0][5])
+    private fun task(id: String, title: String, date: String = "2026-12-30") = JSONObject().apply {
+        put("id", id)
+        put("title", title)
+        put("date", date)
+        put("start", "09:00")
+        put("end", "09:30")
+        put("cat", "Work")
+        put("high", false)
+        put("notes", "")
+        put("days", JSONArray())
+        put("until", "")
+        put("done", JSONArray())
+        put("remind", JSONArray())
+        put("onHoliday", false)
     }
 
-    @Test fun preservesCompleteRecordsAndUnknownFieldsForImport() {
-        val original = ProductivitySnapshot.parseAndValidate(snapshot())
-        val movieRecord = SheetSync.buildTables(original)[1].fullRecords.single()
-        assertEquals("preserve me", JSONObject(movieRecord).getString("customField"))
-        val restored = JSONObject(SheetSync.decodeSnapshot(SheetSync.encodeSnapshot(original)))
-        assertEquals("Workout", restored.getJSONArray("tasks").getJSONObject(0).getString("title"))
-        assertTrue(restored.getJSONObject("futureData").getJSONObject("nested").getBoolean("enabled"))
-        assertEquals("movie-1", restored.getJSONArray("downtime").getJSONObject(0).getString("ref"))
-    }
+    private fun array(vararg values: JSONObject) = JSONArray().apply { values.forEach { put(it) } }
 
-    @Test fun createsHeadersForEmptyCollections() {
-        val empty = JSONObject(snapshot()).apply {
-            put("tasks", JSONArray()); put("downtime", JSONArray()); put("autoLog", JSONArray())
-            put("library", JSONObject().put("movies", JSONArray()).put("books", JSONArray()))
-        }
-        val tables = SheetSync.buildTables(ProductivitySnapshot.parseAndValidate(empty.toString()))
-        assertTrue(tables.all { it.rows.isEmpty() })
-        assertEquals("Title", tables.first().columns[1])
-        assertEquals("Author", tables[2].columns[2])
-    }
-
-    @Test fun rejectsMissingRequiredCollections() {
-        val invalid = JSONObject().put("tasks", JSONArray())
-        val error = assertThrows(IllegalArgumentException::class.java) {
-            ProductivitySnapshot.parseAndValidate(invalid.toString())
-        }
-        assertTrue(error.message!!.contains("library"))
-    }
-
-    @Test fun rejectsNonObjectRecords() {
-        val invalid = JSONObject(snapshot()).apply { put("tasks", JSONArray().put("not-an-object")) }
-        val error = assertThrows(IllegalArgumentException::class.java) {
-            ProductivitySnapshot.parseAndValidate(invalid.toString())
-        }
-        assertTrue(error.message!!.contains("tasks"))
-    }
-
-    @Test fun rejectsMalformedJson() {
-        assertThrows(org.json.JSONException::class.java) {
-            ProductivitySnapshot.parseAndValidate("{invalid")
+    @Test fun createsOneBasicTasksSheetWithHiddenMetadata() {
+        val tasks = array(task("task-1", "Workout"))
+        XSSFWorkbook().use { book ->
+            SheetSync.populateWorkbook(book, tasks)
+            assertEquals(1, book.numberOfSheets)
+            val sheet = book.getSheet("Tasks")
+            val header = sheet.getRow(0)
+            assertEquals(
+                listOf("ID", "Date", "Task", "Start", "End", "Category", "Priority", "Notes", "Completed"),
+                (0..8).map { header.getCell(it).stringCellValue }
+            )
+            assertTrue(sheet.isColumnHidden(9))
+            assertEquals("Workout", sheet.getRow(1).getCell(2).stringCellValue)
+            assertEquals("task-1", sheet.getRow(1).getCell(0).stringCellValue)
         }
     }
 
-    @Test fun rejectsInvalidImportPayload() {
-        val error = assertThrows(IllegalArgumentException::class.java) {
-            SheetSync.decodeSnapshot(listOf("{\"tasks\":[]}"))
+    @Test fun roundTripsTaskFieldsAndPreservesAppOnlyMetadata() {
+        val original = task("task-1", "Workout").put("customField", "keep me")
+            .put("days", JSONArray().put("Mon").put("Wed"))
+            .put("done", JSONArray().put("2026-12-30"))
+        XSSFWorkbook().use { book ->
+            SheetSync.populateWorkbook(book, array(original))
+            val restored = SheetSync.readWorkbook(book).getJSONObject(0)
+            assertEquals("Workout", restored.getString("title"))
+            assertEquals("keep me", restored.getString("customField"))
+            assertEquals(2, restored.getJSONArray("days").length())
+            assertEquals("2026-12-30", restored.getJSONArray("done").getString(0))
         }
-        assertTrue(error.message!!.contains("library"))
     }
 
-    @Test fun splitsLargeSnapshotsAndRestoresThemWithoutLoss() {
-        val large = JSONObject(snapshot()).apply { put("largeText", "x".repeat(70000)) }
-        val chunks = SheetSync.encodeSnapshot(large)
-        assertTrue(chunks.size > 1)
-        assertEquals(70000, JSONObject(SheetSync.decodeSnapshot(chunks)).getString("largeText").length)
+    @Test fun importsVisibleExcelEditsIntoTaskRecords() {
+        val original = task("task-1", "Old title")
+        XSSFWorkbook().use { book ->
+            SheetSync.populateWorkbook(book, array(original))
+            val row = book.getSheet("Tasks").getRow(1)
+            row.getCell(2).setCellValue("Edited in Excel")
+            row.getCell(5).setCellValue("Learning")
+            row.getCell(6).setCellValue("High")
+            row.getCell(8).setCellValue("TRUE")
+            val imported = SheetSync.readWorkbook(book).getJSONObject(0)
+            assertEquals("Edited in Excel", imported.getString("title"))
+            assertEquals("Learning", imported.getString("cat"))
+            assertTrue(imported.getBoolean("high"))
+            assertEquals("2026-12-30", imported.getJSONArray("done").getString(0))
+        }
+    }
+
+    @Test fun importsLegacySnapshotWorkbooks() {
+        XSSFWorkbook().use { book ->
+            val legacy = book.createSheet("App Data")
+            legacy.createRow(0).createCell(0).setCellValue("Snapshot JSON (do not edit)")
+            val json = JSONObject().put("tasks", array(task("legacy-1", "Legacy task")))
+                .put("library", JSONObject().put("movies", JSONArray()).put("books", JSONArray()))
+                .put("downtime", JSONArray()).put("autoLog", JSONArray()).toString()
+            legacy.createRow(1).createCell(0).setCellValue(json)
+            assertEquals("Legacy task", SheetSync.readWorkbook(book).getJSONObject(0).getString("title"))
+        }
+    }
+
+    @Test fun workbookOnlyEditsWinWhenAppTaskIsUnchanged() {
+        val base = task("task-1", "Original")
+        val local = task("task-1", "Original")
+        val sheet = task("task-1", "Excel edit")
+        val merged = SheetSync.mergeTasks(array(base), array(local), array(sheet))
+        assertEquals("Excel edit", merged.getJSONObject(0).getString("title"))
+    }
+
+    @Test fun appEditsWinWhenBothSidesChangedTheSameTask() {
+        val base = task("task-1", "Original")
+        val local = task("task-1", "App edit")
+        val sheet = task("task-1", "Excel edit")
+        val merged = SheetSync.mergeTasks(array(base), array(local), array(sheet))
+        assertEquals("App edit", merged.getJSONObject(0).getString("title"))
+    }
+
+    @Test fun mergesNewTasksAndHonorsDeletionsFromEitherSide() {
+        val base = task("existing", "Existing")
+        val appNew = task("app-new", "App new")
+        val sheetNew = task("sheet-new", "Sheet new")
+        val merged = SheetSync.mergeTasks(
+            array(base),
+            array(base, appNew),
+            array(base, sheetNew)
+        )
+        assertEquals(3, merged.length())
+        val appDeleted = SheetSync.mergeTasks(array(base), JSONArray(), array(base))
+        val sheetDeleted = SheetSync.mergeTasks(array(base), array(base), JSONArray())
+        assertEquals(0, appDeleted.length())
+        assertEquals(0, sheetDeleted.length())
+    }
+
+    @Test fun parseRequiresTasksArray() {
+        assertFalse(runCatching { SheetSync.parseTasks("{}") }.isSuccess)
     }
 }
