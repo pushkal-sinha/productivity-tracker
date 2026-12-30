@@ -263,7 +263,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
-                        IconButton(onClick = { destination = if (destination == NativeDestination.HOME) NativeDestination.MORE else NativeDestination.HOME }, modifier = Modifier.size(40.dp)) {
+                        IconButton(onClick = { if (destination == NativeDestination.HOME) moreMenuExpanded = true else destination = NativeDestination.HOME }, modifier = Modifier.size(40.dp)) {
                             Icon(if (destination == NativeDestination.HOME) Icons.Default.Menu else Icons.Default.ArrowBack, contentDescription = "Menu", tint = MaterialTheme.colorScheme.onSurface)
                         }
                     }
@@ -273,20 +273,22 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                             Text(LocalDate.parse(selectedDate).format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMM", java.util.Locale.getDefault())), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
-                        IconButton(onClick = {
-                            if (destination == NativeDestination.HOME) showDatePicker = true
-                            else {
-                            val uri = NativeWorkbookBridge.savedWorkbook(context)
-                            if (uri == null) openWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"))
-                            else scope.launch {
-                                runCatching { NativeWorkbookBridge.sync(context, uri, dao, tasks) }
-                                    .onSuccess { workbookStatus = "Workbook synced · $it tasks." }
-                                    .onFailure { workbookStatus = "Workbook sync failed: ${it.message}" }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
+                            IconButton(onClick = { settingsInitialTab = 2; destination = NativeDestination.SETTINGS }, modifier = Modifier.size(40.dp)) {
+                                Icon(Icons.Default.NotificationsNone, "Notifications", tint = MaterialTheme.colorScheme.onSurface)
                             }
-                            }
-                        }, modifier = Modifier.size(40.dp)) {
-                            Icon(if (destination == NativeDestination.HOME) Icons.Default.CalendarMonth else Icons.Default.Sync, contentDescription = if (destination == NativeDestination.HOME) "Choose date" else "Sync", tint = MaterialTheme.colorScheme.onSurface)
+                        }
+                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
+                            IconButton(onClick = {
+                                val uri = NativeWorkbookBridge.savedWorkbook(context)
+                                if (uri == null) openWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"))
+                                else scope.launch {
+                                    runCatching { NativeWorkbookBridge.sync(context, uri, dao, tasks) }
+                                        .onSuccess { workbookStatus = "Workbook synced · $it tasks." }
+                                        .onFailure { workbookStatus = "Workbook sync failed: ${it.message}" }
+                                }
+                            }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.Sync, "Sync workbook", tint = MaterialTheme.colorScheme.onSurface) }
                         }
                     }
                 }
@@ -337,6 +339,39 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                                     Text(label, style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal
                                     ), color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = moreMenuExpanded,
+                        enter = androidx.compose.animation.fadeIn(tween(160)) + androidx.compose.animation.slideInVertically(tween(180)) { it / 3 },
+                        exit = androidx.compose.animation.fadeOut(tween(120))
+                    ) {
+                        Surface(
+                            Modifier.align(Alignment.BottomEnd).padding(bottom = 84.dp),
+                            shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 14.dp
+                        ) {
+                            Column(Modifier.width(224.dp).padding(8.dp)) {
+                                listOf(
+                                    NativeDestination.DOWNTIME, NativeDestination.EVENTS, NativeDestination.HABITS,
+                                    NativeDestination.LIBRARY, NativeDestination.HOLIDAYS, NativeDestination.CATEGORIES,
+                                    NativeDestination.FOCUS, NativeDestination.SETTINGS
+                                ).forEach { item ->
+                                    DropdownMenuItem(
+                                        text = { Text(item.label) },
+                                        onClick = { moreMenuExpanded = false; destination = item },
+                                        leadingIcon = { Icon(when(item) {
+                                            NativeDestination.DOWNTIME -> Icons.Default.Bedtime
+                                            NativeDestination.EVENTS -> Icons.Default.Cake
+                                            NativeDestination.HABITS -> Icons.Default.CheckCircle
+                                            NativeDestination.LIBRARY -> Icons.Default.MenuBook
+                                            NativeDestination.HOLIDAYS -> Icons.Default.BeachAccess
+                                            NativeDestination.CATEGORIES -> Icons.Default.Category
+                                            NativeDestination.FOCUS -> Icons.Default.Timer
+                                            else -> Icons.Default.Settings
+                                        }, null) }
+                                    )
                                 }
                             }
                         }
