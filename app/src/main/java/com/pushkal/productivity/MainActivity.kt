@@ -180,7 +180,7 @@ class MainActivity : ComponentActivity() {
         notificationPermissionLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
             if (granted && pendingNotificationPayload.isNotBlank()) scheduleNotificationsNow(pendingNotificationPayload)
             else if (!granted) {
-                scheduleNotificationsNow("{\\"tasks\\":[],\\"settings\\":{}}")
+                scheduleNotificationsNow("{\"tasks\":[],\"settings\":{}}")
                 Toast.makeText(this, "Allow notifications in Android settings to receive reminders.", Toast.LENGTH_LONG).show()
             }
         }
