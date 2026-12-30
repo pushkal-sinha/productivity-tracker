@@ -325,7 +325,8 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                 }
             }
         ) { padding ->
-            when (destination) {
+            androidx.compose.animation.Crossfade(targetState = destination, label = "screen-transition") { screen ->
+            when (screen) {
                 NativeDestination.HOME -> HomeScreen(
                     tasks, selectedDate, holidays.firstOrNull { it.date == selectedDate }, downtime, holidays,
                     onDateChange = { selectedDate = it },
@@ -416,6 +417,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     },
                     modifier = Modifier.padding(padding)
                 )
+            }
             }
         }
 
