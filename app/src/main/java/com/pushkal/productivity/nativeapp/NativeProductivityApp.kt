@@ -251,7 +251,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     modifier = Modifier.padding(padding),
                     onToggle = { task -> scope.launch {
                         val payload = runCatching { org.json.JSONObject(task.payloadJson) }.getOrElse { org.json.JSONObject() }
-                        val doneDates = payload.optJSONArray("done") ?: org.json.JSONArray()
+                        val doneDates = payload.optJSONArray("done") ?: org.json.JSONArray().apply { if (task.completed) put(task.date) }
                         val existing = (0 until doneDates.length()).filter { doneDates.optString(it) == selectedDate }
                         if (existing.isEmpty()) doneDates.put(selectedDate) else existing.asReversed().forEach { doneDates.remove(it) }
                         payload.put("done", doneDates)
@@ -455,7 +455,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                             val endDay = range.second
                             var day = startDay
                             while (!day.isAfter(endDay)) {
-                                dao.insertHoliday(HolidayRecord(date = day.toString(), title = "Day off", isMarkedByUser = true,
+                                dao.insertHoliday(HolidayRecord(id = day.toString(), date = day.toString(), title = "Day off", isMarkedByUser = true,
                                     markedCategoriesJson = org.json.JSONArray(holidayDeleteCategories.toList()).toString()))
                                 day = day.plusDays(1)
                             }
