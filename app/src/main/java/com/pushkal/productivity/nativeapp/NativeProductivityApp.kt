@@ -22,7 +22,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -55,7 +54,12 @@ fun NativeProductivityApp(context: Context, initialPalette: AppPalette = AppPale
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     BackHandler(enabled = locked) {}
-    MaterialTheme {
+    val initialDarkMode = when (initialAppearance) {
+        AppearanceMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+        AppearanceMode.LIGHT -> false
+        AppearanceMode.DARK -> true
+    }
+    MaterialTheme(colorScheme = NativePalettes.colorScheme(initialPalette, initialDarkMode)) {
         if (locked) {
             PinUnlockScreen { pin -> if (NativePinLock.verify(context, pin)) { locked = false; true } else false }
         } else {
@@ -152,7 +156,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
     var focusMinutes by remember { mutableIntStateOf(25) }
     var paletteExpanded by remember { mutableStateOf(false) }
     var appearanceExpanded by remember { mutableStateOf(false) }
-    var workbookStatus by remember { mutableStateOf("No workbook synced yet.") }
+    var workbookStatus by remember { mutableStateOf(if (NativeWorkbookBridge.savedWorkbook(context) != null) "Workbook connected." else "No workbook synced yet.") }
     var notificationStatus by remember { mutableStateOf("Reminders are not scheduled yet.") }
     var reminderMinutes by remember { mutableStateOf("") }
     var repeatDays by remember { mutableStateOf("") }
@@ -731,7 +735,7 @@ private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDe
 
 @Composable
 private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier) { Column(Modifier.padding(16.dp)) { Text(value, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary); Text(label, style = MaterialTheme.typography.bodySmall) } }
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) { Column(Modifier.padding(16.dp)) { Text(value, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary); Text(label, style = MaterialTheme.typography.bodySmall) } }
 }
 
 @Composable
