@@ -1258,10 +1258,24 @@ private fun RecordScreen(
         if (rows.isEmpty()) EmptyState("Nothing here yet. Use + to add your first item.")
         else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(rows, key = { it.first }) { (id, heading, detail) ->
-                Card { Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text(heading, style = MaterialTheme.typography.titleMedium); Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    IconButton(onClick = { onDelete(id) }) { Icon(Icons.Default.DeleteOutline, "Delete") }
-                } }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = true,
+                    enter = androidx.compose.animation.fadeIn(tween(300)) + androidx.compose.animation.slideInVertically(tween(300)) { it / 10 }
+                ) {
+                    Card(shape = RoundedCornerShape(22.dp), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                                Icon(Icons.Default.BookmarkBorder, null, Modifier.padding(11.dp).size(21.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(heading, style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            IconButton(onClick = { onDelete(id) }) { Icon(Icons.Default.DeleteOutline, "Delete") }
+                        }
+                    }
+                }
             }
         }
     }
@@ -1366,7 +1380,22 @@ private fun FocusScreen(sessions: List<FocusSessionRecord>, minutes: Int, onMinu
                 FilterChip(selected = minutes == value, onClick = { running = false; onMinutes(value) }, label = { Text(value.toString() + " min") }, enabled = !running)
             }
         }
-        Text("%02d:%02d".format(remaining / 60, remaining % 60), style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
+        val timerProgressTarget = if (minutes <= 0) 0f else remaining.toFloat() / (minutes * 60)
+        val timerProgress by androidx.compose.animation.core.animateFloatAsState(timerProgressTarget, tween(450), label = "focus-timer-progress")
+        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.CircularProgressIndicator(
+                progress = { timerProgress },
+                modifier = Modifier.size(218.dp),
+                strokeWidth = 9.dp,
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("FOCUS TIME", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("%02d:%02d".format(remaining / 60, remaining % 60), style = MaterialTheme.typography.displayLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = MaterialTheme.colorScheme.primary)
+                Text(if (running) "Stay in the flow" else "Ready when you are", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { running = !running }, modifier = Modifier.weight(1f)) { Text(if (running) "Pause" else "Start focus") }
             OutlinedButton(onClick = { running = false; remaining = minutes * 60 }, modifier = Modifier.weight(1f)) { Text("Reset") }
