@@ -69,7 +69,9 @@ class MainActivity : ComponentActivity() {
             var showEditor by remember { mutableStateOf(false) }
             var showQuick by remember { mutableStateOf(false) }
             var workbookStatus by remember { mutableStateOf("Connect a folder in Google Drive or device storage.") }
-            var workbookFolderUri by remember { mutableStateOf(getSharedPreferences("myday", MODE_PRIVATE).getString("workbook_folder_uri", null)?.let(Uri::parse)) }
+            var workbookFolderUri by remember { mutableStateOf(prefs.getString("workbook_folder_uri", null)?.let(Uri::parse)) }
+            var workbookFileUri by remember { mutableStateOf(prefs.getString("workbook_file_uri", null)?.let(Uri::parse)) }
+            var workbookTargetIsFile by remember { mutableStateOf(prefs.getBoolean("workbook_target_is_file", false)) }
             fun persist() {
                 val arr = JSONArray()
                 tasks.forEach { t -> arr.put(JSONObject().apply {
