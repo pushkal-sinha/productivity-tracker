@@ -57,16 +57,16 @@ class ProductivityRepositoryTest {
         assertTrue(dao.totalRecordCount() >= 20)
         assertEquals("true",dao.getSetting(DemoDataSeeder.SEED_KEY)?.value)
         assertTrue(dao.observeTasks().let { flow ->
-            kotlinx.coroutines.flow.first(flow).any { it.notes.contains("Demo task") }
+            flow.first().any { it.notes.contains("Demo task") }
         })
-        assertTrue(kotlinx.coroutines.flow.first(dao.observeDowntime()).any { it.notes.contains("Demo downtime") })
-        assertTrue(kotlinx.coroutines.flow.first(dao.observeEvents()).any { it.title == "Personal milestone" })
-        assertTrue(kotlinx.coroutines.flow.first(dao.observeHolidays()).any { it.title == "Sample day off" })
-        assertTrue(kotlinx.coroutines.flow.first(dao.observeCategories()).size >= 8)
-        assertTrue(kotlinx.coroutines.flow.first(dao.observeLibraryItems()).size >= 2)
-        assertTrue(kotlinx.coroutines.flow.first(dao.observeHabits()).size >= 2)
-        assertTrue(kotlinx.coroutines.flow.first(dao.observeNotificationRules()).isNotEmpty())
-        assertTrue(kotlinx.coroutines.flow.first(dao.observeFocusSessions()).isNotEmpty())
+        assertTrue(dao.observeDowntime().first().any { it.notes.contains("Demo downtime") })
+        assertTrue(dao.observeEvents().first().any { it.title == "Personal milestone" })
+        assertTrue(dao.observeHolidays().first().any { it.title == "Sample day off" })
+        assertTrue(dao.observeCategories().first().size >= 8)
+        assertTrue(dao.observeLibraryItems().first().size >= 2)
+        assertTrue(dao.observeHabits().first().size >= 2)
+        assertTrue(dao.observeNotificationRules().first().isNotEmpty())
+        assertTrue(dao.observeFocusSessions().first().isNotEmpty())
     }
 
     @Test fun demoSeederDoesNotAddExamplesToAnExistingDatabase() = runBlocking {
