@@ -10,6 +10,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +26,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -525,6 +531,21 @@ private fun HomeScreen(
     modifier: Modifier = Modifier, onToggle: (TaskRecord) -> Unit, onDelete: (TaskRecord) -> Unit, onEdit: (TaskRecord) -> Unit
 ) {
     val done = tasks.count { taskDoneOn(it, selectedDate) }
+    val featuredCategory = tasks.firstOrNull()?.category?.lowercase().orEmpty()
+    val featuredIcon = when (featuredCategory) {
+        "gym", "fitness", "workout" -> Icons.Default.FitnessCenter
+        "study", "learning" -> Icons.Default.School
+        "work" -> Icons.Default.Work
+        "sleep" -> Icons.Default.Bedtime
+        "travel" -> Icons.Default.Flight
+        else -> Icons.Default.Today
+    }
+    val iconPulse = rememberInfiniteTransition()
+    val iconScale by iconPulse.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(tween(900), repeatMode = RepeatMode.Reverse)
+    )
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(selectedDate, onDateChange, label = { Text("Selected day") }, modifier = Modifier.weight(1f), singleLine = true)
@@ -545,12 +566,16 @@ private fun HomeScreen(
         Text("Today’s focus", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(14.dp))
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                Text("Daily progress", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                LinearProgressIndicator(progress = { if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                Text("$done of ${tasks.size} tasks completed", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(featuredIcon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(42.dp).scale(iconScale))
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Daily progress", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(progress = { if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    Text("$done of ${tasks.size} tasks completed", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         Spacer(Modifier.height(18.dp))
