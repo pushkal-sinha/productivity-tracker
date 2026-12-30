@@ -364,7 +364,8 @@ class MainActivity : ComponentActivity() {
             val type = event.optString("type", "Event")
             for (yearOffset in 0..1) {
                 val year = today.year + yearOffset
-                val day = minOf(originalDate.dayOfMonth, originalDate.lengthOfMonth())
+                val monthLength = LocalDate.of(year, originalDate.monthValue, 1).lengthOfMonth()
+                val day = minOf(originalDate.dayOfMonth, monthLength)
                 val occurrence = runCatching { LocalDate.of(year, originalDate.monthValue, day) }.getOrNull() ?: continue
                 if (occurrence.isBefore(today)) continue
                 val fireAt = LocalDateTime.of(occurrence, LocalTime.of(9, 0)).atZone(zone).toInstant().toEpochMilli()
