@@ -179,6 +179,10 @@ class MainActivity : ComponentActivity() {
         applySystemBarTheme(false)
         notificationPermissionLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
             if (granted && pendingNotificationPayload.isNotBlank()) scheduleNotificationsNow(pendingNotificationPayload)
+            else if (!granted) {
+                scheduleNotificationsNow("{\\"tasks\\":[],\\"settings\\":{}}")
+                Toast.makeText(this, "Allow notifications in Android settings to receive reminders.", Toast.LENGTH_LONG).show()
+            }
         }
 
         if (isPinEnabled() && !requestUnlock()) {
@@ -267,16 +271,29 @@ class MainActivity : ComponentActivity() {
 
     private fun requestNotificationPermissionAndSchedule(payload: String) {
         pendingNotificationPayload = payload
+        val root = runCatching { JSONObject(payload) }.getOrNull() ?: return
+        val tasks = root.optJSONArray("tasks") ?: JSONArray()
+        val settings = root.optJSONObject("settings") ?: JSONObject()
+        val hasTaskReminder = (0 until tasks.length()).any { index ->
+            val task = tasks.optJSONObject(index) ?: return@any false
+            task.optJSONArray("remind")?.length()?.let { it > 0 } == true &&
+                if (task.optJSONArray("days")?.length()?.let { it > 0 } == true) settings.optBoolean("habitRem", true)
+                else settings.optBoolean("taskRem", true)
+        }
+        val hasDailyReminder = settings.optString("daily", "").matches(Regex("\\d{2}:\\d{2}"))
+        if (!hasTaskReminder && !hasDailyReminder) {
+            scheduleNotificationsNow(payload)
+            return
+        }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             if (!notificationPermissionRequested) {
                 notificationPermissionRequested = true
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+            } else scheduleNotificationsNow(payload)
         } else scheduleNotificationsNow(payload)
     }
 
     private fun scheduleNotificationsNow(payload: String) {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val root = runCatching { JSONObject(payload) }.getOrNull() ?: return
         val tasks = root.optJSONArray("tasks") ?: JSONArray()
         val settings = root.optJSONObject("settings") ?: JSONObject()
@@ -290,6 +307,10 @@ class MainActivity : ComponentActivity() {
             val intent = Intent(this, ReminderReceiver::class.java)
             val pending = PendingIntent.getBroadcast(this, requestId, intent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
             pending?.let { alarm.cancel(it); it.cancel() }
+        }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            prefs.edit().putStringSet("request_ids", emptySet()).apply()
+            return
         }
         val newIds = mutableSetOf<String>()
         val zone = ZoneId.systemDefault()
