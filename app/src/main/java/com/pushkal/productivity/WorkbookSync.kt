@@ -9,7 +9,6 @@ import org.apache.poi.ss.usermodel.DataFormatter
 import org.apache.poi.ss.usermodel.Row
 import org.apache.poi.ss.usermodel.WorkbookFactory
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
-import java.time.LocalDateTime
 
 data class WorkbookSyncResult(
     val tasks: List<TaskItem>,
@@ -20,6 +19,8 @@ data class WorkbookSyncResult(
  * Two-way bridge between the app's local task list and a user-selected XLSX file.
  * The selected folder can be on device storage or a cloud document provider such as Drive.
  */
+enum class WorkbookStartMode { CREATE_NEW, IMPORT_EXISTING, NORMAL }
+
 object WorkbookSync {
     private const val FILE_NAME = "Productivity Tracker.xlsx"
     private val headers = listOf("ID", "Date", "Task", "Start", "End", "Category", "Priority", "Notes", "Completed")
@@ -31,7 +32,7 @@ object WorkbookSync {
         System.setProperty("org.apache.poi.javax.xml.stream.XMLEventFactory", "com.fasterxml.aalto.stax.EventFactoryImpl")
     }
 
-    suspend fun sync(context: Context, folderUri: Uri, localTasks: List<TaskItem>): Result<WorkbookSyncResult> =
+    suspend fun sync(context: Context, folderUri: Uri, localTasks: List<TaskItem>, mode: WorkbookStartMode = WorkbookStartMode.NORMAL): Result<WorkbookSyncResult> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val folder = requireNotNull(DocumentFile.fromTreeUri(context, folderUri)) {
@@ -40,6 +41,12 @@ object WorkbookSync {
                 require(folder.isDirectory) { "The selected location is not a folder." }
 
                 var file = folder.findFile(FILE_NAME)
+                if (mode == WorkbookStartMode.CREATE_NEW && file != null) {
+                    error("A Productivity Tracker.xlsx already exists in this folder. Choose another folder or import the existing workbook.")
+                }
+                if (mode == WorkbookStartMode.IMPORT_EXISTING && file == null) {
+                    error("No Productivity Tracker.xlsx was found in this folder. Choose the folder containing your existing workbook.")
+                }
                 val isNew = file == null
                 if (file == null) file = folder.createFile(
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -117,7 +124,7 @@ object WorkbookSync {
         XSSFWorkbook().use { workbook ->
             val sheet = workbook.createSheet("Tasks")
             val headerStyle = workbook.createCellStyle().apply {
-                fillForegroundColor = org.apache.poi.ss.usermodel.IndexedColors.DARK_GREEN.index
+                setFillForegroundColor(org.apache.poi.ss.usermodel.IndexedColors.DARK_GREEN.index)
                 fillPattern = org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND
                 setFont(workbook.createFont().apply {
                     bold = true
