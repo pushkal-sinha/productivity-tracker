@@ -39,7 +39,9 @@ import javax.crypto.spec.PBEKeySpec
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private var pendingSnapshot: String = ""
-    private var pendingSheetMode: String = "export"
+    private var pendingSheetMode: String = "import"
+    private var setupPromptShown = false
+    private val workbookPrefs by lazy { getSharedPreferences("workbook_sync", MODE_PRIVATE) }
     private val pickExistingSheet = 4101
     private val createNewSheet = 4102
     private lateinit var notificationPermissionLauncher: androidx.activity.result.ActivityResultLauncher<String>
@@ -52,27 +54,19 @@ class MainActivity : ComponentActivity() {
         fun syncWithSheet(snapshot: String) {
             runOnUiThread {
                 pendingSnapshot = snapshot
-                AlertDialog.Builder(this@MainActivity)
-                    .setTitle("Spreadsheet sync")
-                    .setItems(arrayOf(
-                        "Update an existing spreadsheet",
-                        "Create a new spreadsheet",
-                        "Import from a spreadsheet"
-                    )) { _, choice ->
-                        when (choice) {
-                            0 -> { pendingSheetMode = "export"; pickSpreadsheet() }
-                            1 -> { pendingSheetMode = "export"; createSpreadsheet() }
-                            2 -> { pendingSheetMode = "import"; pickSpreadsheet() }
-                        }
-                    }
-                    .setNegativeButton("Cancel", null)
-                    .show()
+                val linked = workbookPrefs.getString("workbook_uri", null)
+                if (linked.isNullOrBlank()) showWorkbookSetupDialog(snapshot)
+                else syncLinkedWorkbook(Uri.parse(linked), snapshot)
             }
         }
 
         @JavascriptInterface
         fun importFromSheet() {
-            runOnUiThread { pendingSheetMode = "import"; pickSpreadsheet() }
+            runOnUiThread {
+                val linked = workbookPrefs.getString("workbook_uri", null)
+                if (linked.isNullOrBlank()) showWorkbookSetupDialog("")
+                else importLinkedWorkbook(Uri.parse(linked))
+            }
         }
 
         @JavascriptInterface
@@ -113,6 +107,90 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun showWorkbookSetupDialog(snapshot: String) {
+        pendingSnapshot = snapshot
+        AlertDialog.Builder(this)
+            .setTitle("Connect an Excel workbook")
+            .setMessage("Create a new Productivity Tracker workbook or import an existing .xlsx file. You can sync it from Settings later.")
+            .setItems(arrayOf("Create a new workbook", "Import an existing workbook")) { _, choice ->
+                if (choice == 0) {
+                    pendingSheetMode = "create"
+                    createSpreadsheet()
+                } else {
+                    pendingSheetMode = "import"
+                    pickSpreadsheet()
+                }
+            }
+            .setNegativeButton("Not now") { _, _ ->
+                workbookPrefs.edit().putBoolean("setup_prompt_completed", true).apply()
+            }
+            .show()
+    }
+
+    private fun maybePromptWorkbookSetup() {
+        if (setupPromptShown || workbookPrefs.getBoolean("setup_prompt_completed", false)) return
+        setupPromptShown = true
+        webView.evaluateJavascript(
+            "JSON.stringify({tasks:JSON.parse(localStorage.getItem('tasks')||'[]')})"
+        ) { encoded ->
+            val snapshot = runCatching {
+                org.json.JSONTokener(encoded).nextValue() as String
+            }.getOrDefault("{\\"tasks\\":[]}")
+            showWorkbookSetupDialog(snapshot)
+        }
+    }
+
+    private fun saveWorkbookLink(uri: Uri, baseline: JSONArray) {
+        workbookPrefs.edit()
+            .putString("workbook_uri", uri.toString())
+            .putString("baseline_tasks", baseline.toString())
+            .putBoolean("setup_prompt_completed", true)
+            .apply()
+    }
+
+    private fun updateLocalTasks(tasks: JSONArray, message: String) {
+        val quoted = JSONObject.quote(tasks.toString())
+        webView.evaluateJavascript(
+            "(function(v){localStorage.setItem('tasks',v);location.reload();})(JSON.parse($quoted));",
+            null
+        )
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    private fun syncLinkedWorkbook(uri: Uri, snapshot: String) {
+        Thread {
+            val result = runCatching {
+                val baseline = workbookPrefs.getString("baseline_tasks", "[]") ?: "[]"
+                SheetSync.sync(this, uri, snapshot, baseline)
+            }
+            runOnUiThread {
+                result.onSuccess { tasks ->
+                    saveWorkbookLink(uri, tasks)
+                    updateLocalTasks(tasks, "Spreadsheet synced successfully.")
+                }.onFailure {
+                    Toast.makeText(this, it.message ?: "Spreadsheet sync failed.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun importLinkedWorkbook(uri: Uri) {
+        Thread {
+            val result = runCatching {
+                val baseline = JSONArray(workbookPrefs.getString("baseline_tasks", "[]") ?: "[]")
+                SheetSync.readTasks(this, uri, baseline)
+            }
+            runOnUiThread {
+                result.onSuccess { tasks ->
+                    saveWorkbookLink(uri, tasks)
+                    updateLocalTasks(tasks, "Spreadsheet data imported.")
+                }.onFailure {
+                    Toast.makeText(this, it.message ?: "Spreadsheet import failed.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
     private fun pickSpreadsheet() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -127,6 +205,7 @@ class MainActivity : ComponentActivity() {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             putExtra(Intent.EXTRA_TITLE, "Productivity Tracker.xlsx")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         startActivityForResult(intent, createNewSheet)
     }
@@ -143,35 +222,30 @@ class MainActivity : ComponentActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != pickExistingSheet && requestCode != createNewSheet) return
         if (resultCode != RESULT_OK || data?.data == null) return
         val uri = data.data!!
-        runCatching {
-            contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            )
-        }
+        val grantedFlags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        runCatching { contentResolver.takePersistableUriPermission(uri, grantedFlags) }
+
         Thread {
             val result = runCatching {
-                if (pendingSheetMode == "import" && requestCode == pickExistingSheet) {
-                    val json = SheetSync.read(this, uri)
-                    runOnUiThread {
-                        val quoted = org.json.JSONObject.quote(json)
-                        webView.evaluateJavascript(
-                            "(function(d){localStorage.setItem('tasks',JSON.stringify(d.tasks||[]));localStorage.setItem('lz-library',JSON.stringify(d.library||{movies:[],books:[]}));localStorage.setItem('lz-downtime',JSON.stringify(d.downtime||[]));localStorage.setItem('lz-autolog',JSON.stringify(d.autoLog||[]));location.reload();})(JSON.parse($quoted));",
-                            null
-                        )
-                        Toast.makeText(this, "Spreadsheet data imported.", Toast.LENGTH_LONG).show()
-                    }
+                if (requestCode == createNewSheet) {
+                    val tasks = SheetSync.parseTasks(pendingSnapshot)
+                    SheetSync.write(this, uri, pendingSnapshot, existingFile = false)
+                    Pair(tasks, "Spreadsheet created and connected.")
                 } else {
-                    SheetSync.write(this, uri, pendingSnapshot, existingFile = requestCode == pickExistingSheet)
-                    runOnUiThread {
-                        Toast.makeText(this, "Spreadsheet synced successfully.", Toast.LENGTH_LONG).show()
-                    }
+                    val tasks = SheetSync.readTasks(this, uri)
+                    Pair(tasks, "Spreadsheet data imported.")
                 }
             }
-            if (result.isFailure) runOnUiThread {
-                Toast.makeText(this, result.exceptionOrNull()?.message ?: "Spreadsheet sync failed.", Toast.LENGTH_LONG).show()
+            runOnUiThread {
+                result.onSuccess { (tasks, message) ->
+                    saveWorkbookLink(uri, tasks)
+                    updateLocalTasks(tasks, message)
+                }.onFailure {
+                    Toast.makeText(this, it.message ?: "Spreadsheet setup failed.", Toast.LENGTH_LONG).show()
+                }
             }
         }.start()
     }
@@ -200,7 +274,12 @@ class MainActivity : ComponentActivity() {
             overScrollMode = WebView.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    maybePromptWorkbookSetup()
+                }
+            }
             webChromeClient = object : WebChromeClient() {
                 override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
                     Log.e("ProductivityWebView", message.message() + " -- line " + message.lineNumber() + " (" + message.sourceId() + ")")
