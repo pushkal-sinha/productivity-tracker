@@ -34,5 +34,5 @@ dependencies {
     implementation("com.github.SUPERCILEX.poi-android:poi:3.17")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.json:json:20240303")
 }
