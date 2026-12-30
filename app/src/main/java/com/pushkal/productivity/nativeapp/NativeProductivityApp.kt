@@ -273,7 +273,8 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                         val baseDone = (0 until doneDates.length()).any { doneDates.optString(it) == task.date }
                         dao.updateTask(task.copy(completed = baseDone, payloadJson = payload.toString(), updatedAt = System.currentTimeMillis()))
                     } },
-                    onDelete = { task -> scope.launch { dao.deleteTask(task.id) } }
+                    onDelete = { task -> scope.launch { dao.deleteTask(task.id) } },
+                    onEdit = { task -> openEditor(task) }
                 )
                 NativeDestination.INSIGHTS -> InsightsScreen(tasks, downtime, sessions, Modifier.padding(padding))
                 NativeDestination.DOWNTIME -> RecordScreen(
@@ -506,7 +507,7 @@ private fun taskDoneOn(task: TaskRecord, dateText: String): Boolean {
 @Composable
 private fun HomeScreen(
     tasks: List<TaskRecord>, selectedDate: String, holiday: HolidayRecord?, onDateChange: (String) -> Unit,
-    modifier: Modifier = Modifier, onToggle: (TaskRecord) -> Unit, onDelete: (TaskRecord) -> Unit
+    modifier: Modifier = Modifier, onToggle: (TaskRecord) -> Unit, onDelete: (TaskRecord) -> Unit, onEdit: (TaskRecord) -> Unit
 ) {
     val done = tasks.count { taskDoneOn(it, selectedDate) }
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
@@ -550,6 +551,7 @@ private fun HomeScreen(
                             Text(task.title, style = MaterialTheme.typography.titleMedium)
                             Text("${task.startTime}–${task.endTime} · ${task.category} · ${task.priority}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        IconButton(onClick = { onEdit(task) }) { Icon(Icons.Default.Edit, "Edit task") }
                         IconButton(onClick = { onDelete(task) }) { Icon(Icons.Default.DeleteOutline, "Delete task") }
                     }
                 }
