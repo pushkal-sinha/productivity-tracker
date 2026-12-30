@@ -30,6 +30,7 @@ import android.widget.Toast
 import android.graphics.Color
 import android.view.Window
 import androidx.activity.ComponentActivity
+import androidx.documentfile.provider.DocumentFile
 import androidx.core.view.WindowCompat
 import android.util.Base64
 import android.util.Log
@@ -204,11 +205,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun createSpreadsheet() {
-        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            putExtra(Intent.EXTRA_TITLE, "Productivity Tracker.xlsx")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+            )
         }
         startActivityForResult(intent, createNewSheet)
     }
@@ -233,19 +236,34 @@ class MainActivity : ComponentActivity() {
 
         Thread {
             val result = runCatching {
-                if (requestCode == createNewSheet) {
-                    val tasks = SheetSync.parseTasks(pendingSnapshot)
-                    SheetSync.write(this, uri, pendingSnapshot, existingFile = false)
-                    Pair(tasks, "Spreadsheet created and connected.")
+                val workbookUri = if (requestCode == createNewSheet) {
+                    val folder = DocumentFile.fromTreeUri(this, uri)
+                        ?: error("The selected folder is not available.")
+                    require(folder.isDirectory) { "Choose a folder for the new workbook." }
+                    require(folder.findFile("Productivity Tracker.xlsx") == null) {
+                        "A Productivity Tracker.xlsx already exists in this folder. Import it or choose another folder."
+                    }
+                    folder.createFile(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "Productivity Tracker.xlsx"
+                    )?.uri ?: error("Could not create the workbook in the selected folder.")
+                } else uri
+
+                val tasks = if (requestCode == createNewSheet) {
+                    SheetSync.parseTasks(pendingSnapshot).also {
+                        SheetSync.write(this, workbookUri, pendingSnapshot, existingFile = false)
+                    }
                 } else {
-                    val tasks = SheetSync.readTasks(this, uri)
-                    SheetSync.write(this, uri, JSONObject().put("tasks", tasks).toString(), existingFile = true)
-                    Pair(tasks, "Spreadsheet data imported.")
+                    SheetSync.readTasks(this, workbookUri).also {
+                        SheetSync.write(this, workbookUri, JSONObject().put("tasks", it).toString(), existingFile = true)
+                    }
                 }
+                Pair(workbookUri, tasks to if (requestCode == createNewSheet) "Spreadsheet created and connected." else "Spreadsheet data imported.")
             }
             runOnUiThread {
-                result.onSuccess { (tasks, message) ->
-                    saveWorkbookLink(uri, tasks)
+                result.onSuccess { (workbookUri, resultData) ->
+                    val (tasks, message) = resultData
+                    saveWorkbookLink(workbookUri, tasks)
                     updateLocalTasks(tasks, message)
                 }.onFailure {
                     Toast.makeText(this, it.message ?: "Spreadsheet setup failed.", Toast.LENGTH_LONG).show()
