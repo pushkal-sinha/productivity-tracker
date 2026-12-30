@@ -24,6 +24,13 @@ object SheetSync {
     private const val METADATA_HEADER = "__AppData"
     private val legacySheets = listOf("App Data")
 
+    init {
+        // poi-android supplies Aalto's StAX implementation on Android.
+        System.setProperty("org.apache.poi.javax.xml.stream.XMLInputFactory", "com.fasterxml.aalto.stax.InputFactoryImpl")
+        System.setProperty("org.apache.poi.javax.xml.stream.XMLOutputFactory", "com.fasterxml.aalto.stax.OutputFactoryImpl")
+        System.setProperty("org.apache.poi.javax.xml.stream.XMLEventFactory", "com.fasterxml.aalto.stax.EventFactoryImpl")
+    }
+
     fun write(context: Context, uri: Uri, snapshot: String, existingFile: Boolean = true) {
         val tasks = parseTasks(snapshot)
         val workbook = if (existingFile) {
