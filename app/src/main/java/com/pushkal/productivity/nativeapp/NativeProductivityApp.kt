@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -597,6 +598,31 @@ private fun MoreScreen(modifier: Modifier, onNavigate: (NativeDestination) -> Un
                     Column(Modifier.weight(1f)) { Text(destination.label, style = MaterialTheme.typography.titleMedium); Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     Icon(Icons.Default.ChevronRight, contentDescription = null)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HabitScreen(habits: List<HabitRecord>, modifier: Modifier, onToggle: (HabitRecord) -> Unit, onDelete: (String) -> Unit) {
+    val today = LocalDate.now().toString()
+    Column(modifier.fillMaxSize().padding(18.dp)) {
+        Text("Your habits", style = MaterialTheme.typography.headlineMedium)
+        Text("Check in as you complete each habit.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        if (habits.isEmpty()) EmptyState("No habits yet. Use + to create a routine.")
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(habits, key = { it.id }) { habit ->
+                val history = remember(habit.historyJson) { runCatching { org.json.JSONObject(habit.historyJson) }.getOrElse { org.json.JSONObject() } }
+                val checked = history.optBoolean(today, false)
+                Card { Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked, { onToggle(habit) })
+                    Column(Modifier.weight(1f)) {
+                        Text(habit.title, style = MaterialTheme.typography.titleMedium)
+                        Text(if (checked) "Completed today" else habit.scheduleJson.ifBlank { "Daily habit" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = { onDelete(habit.id) }) { Icon(Icons.Default.DeleteOutline, "Delete habit") }
+                } }
             }
         }
     }
