@@ -30,9 +30,15 @@ class SheetSyncTest {
 
     private fun array(vararg values: JSONObject) = JSONArray().apply { values.forEach { put(it) } }
 
+    private fun newWorkbook(): XSSFWorkbook {
+        // Trigger SheetSync's Android-compatible StAX configuration first.
+        SheetSync.parseTasks("""{"tasks":[]}""")
+        return XSSFWorkbook()
+    }
+
     @Test fun createsOneBasicTasksSheetWithHiddenMetadata() {
         val tasks = array(task("task-1", "Workout"))
-        XSSFWorkbook().use { book ->
+        newWorkbook().use { book ->
             SheetSync.populateWorkbook(book, tasks)
             assertEquals(1, book.numberOfSheets)
             val sheet = book.getSheet("Tasks")
