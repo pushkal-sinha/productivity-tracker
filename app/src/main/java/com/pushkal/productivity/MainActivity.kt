@@ -281,7 +281,9 @@ class MainActivity : ComponentActivity() {
                 else settings.optBoolean("taskRem", true)
         }
         val hasDailyReminder = settings.optString("daily", "").matches(Regex("\\d{2}:\\d{2}"))
-        if (!hasTaskReminder && !hasDailyReminder) {
+        val events = root.optJSONArray("events") ?: JSONArray()
+        val hasEventReminder = (0 until events.length()).any { index -> events.optJSONObject(index)?.optBoolean("notify", false) == true }
+        if (!hasTaskReminder && !hasDailyReminder && !hasEventReminder) {
             scheduleNotificationsNow(payload)
             return
         }
@@ -315,10 +317,10 @@ class MainActivity : ComponentActivity() {
         val newIds = mutableSetOf<String>()
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
-        fun schedule(title: String, triggerAt: Long, unique: String) {
+        fun schedule(title: String, triggerAt: Long, unique: String, body: String = "Your scheduled task is coming up.") {
             if (triggerAt <= System.currentTimeMillis() + 5_000L) return
             val requestId = (unique.hashCode() and 0x7fffffff).let { if (it == 0) 1 else it }
-            val intent = Intent(this, ReminderReceiver::class.java).putExtra("title", title).putExtra("body", "Your scheduled task is coming up.")
+            val intent = Intent(this, ReminderReceiver::class.java).putExtra("title", title).putExtra("body", body)
             val pending = PendingIntent.getBroadcast(this, requestId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
             newIds += requestId.toString()
@@ -350,6 +352,23 @@ class MainActivity : ComponentActivity() {
                     val fireAt = LocalDateTime.of(date, start).atZone(zone).toInstant().toEpochMilli() - minutes * 60_000L
                     schedule(title, fireAt, "${task.optString("id", index.toString())}|${date}|${minutes}")
                 }
+            }
+        }
+        val events = root.optJSONArray("events") ?: JSONArray()
+        for (index in 0 until events.length()) {
+            val event = events.optJSONObject(index) ?: continue
+            if (!event.optBoolean("notify", false)) continue
+            val dateText = event.optString("date", "")
+            val originalDate = runCatching { LocalDate.parse(dateText) }.getOrNull() ?: continue
+            val title = event.optString("name", "Special date").ifBlank { "Special date" }
+            val type = event.optString("type", "Event")
+            for (yearOffset in 0..1) {
+                val year = today.year + yearOffset
+                val day = minOf(originalDate.dayOfMonth, originalDate.lengthOfMonth())
+                val occurrence = runCatching { LocalDate.of(year, originalDate.monthValue, day) }.getOrNull() ?: continue
+                if (occurrence.isBefore(today)) continue
+                val fireAt = LocalDateTime.of(occurrence, LocalTime.of(9, 0)).atZone(zone).toInstant().toEpochMilli()
+                schedule("$type: $title", fireAt, "special|${event.optString("id", index.toString())}|${occurrence}", "Today is $title's $type.")
             }
         }
         if (dailyTime.matches(Regex("\\d{2}:\\d{2}"))) {
