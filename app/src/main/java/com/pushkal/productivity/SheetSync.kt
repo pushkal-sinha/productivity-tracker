@@ -256,13 +256,6 @@ object SheetSync {
     }
 
     private fun writeTasks(context: Context, uri: Uri, tasks: JSONArray) {
-        val output = context.contentResolver.openOutputStream(uri, "wt")
-            ?: error("Cannot write to the selected spreadsheet. Check its permissions.")
-        output.use { stream ->
-            XSSFWorkbook().use { book ->
-                populateWorkbook(book, tasks)
-                book.write(stream)
-            }
-        }
+        write(context, uri, JSONObject().put("tasks", tasks).toString(), existingFile = true)
     }
 }
