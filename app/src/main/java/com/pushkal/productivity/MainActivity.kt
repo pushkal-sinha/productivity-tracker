@@ -3,6 +3,7 @@ package com.pushkal.productivity
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
+import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,11 +24,17 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 
 private val Paper = Color(0xFFFBFAF5)
 private val Card = Color(0xFFF0EFE8)
@@ -48,6 +55,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             var tasks by remember { mutableStateOf(loadTasks()) }
+            val prefs = getSharedPreferences("myday", MODE_PRIVATE)
+            var setupComplete by remember { mutableStateOf(prefs.getBoolean("setup_complete", false)) }
+            var pendingStartMode by remember { mutableStateOf<WorkbookStartMode?>(null) }
+            var lockEnabled by remember { mutableStateOf(prefs.contains("pin_hash")) }
+            var unlocked by remember { mutableStateOf(!prefs.contains("pin_hash")) }
+            var enteredPin by remember { mutableStateOf("") }
+            var lockError by remember { mutableStateOf("") }
             var dark by remember { mutableStateOf(false) }
             var tab by remember { mutableIntStateOf(0) }
             var selectedDate by remember { mutableStateOf(LocalDate.now()) }
@@ -82,14 +96,45 @@ class MainActivity : ComponentActivity() {
                     val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
                     workbookFolderUri = uri
-                    getSharedPreferences("myday", MODE_PRIVATE).edit().putString("workbook_folder_uri", uri.toString()).apply()
-                    workbookStatus = "Folder connected. Preparing workbook…"
+                    prefs.edit().putString("workbook_folder_uri", uri.toString()).apply()
+                    val initialMode = pendingStartMode
+                    pendingStartMode = null
+                    if (initialMode != null) {
+                        scope.launch {
+                            workbookStatus = "Setting up your workbook…"
+                            val result = WorkbookSync.sync(this@MainActivity, uri, tasks, initialMode)
+                            result.fold(
+                                onSuccess = { synced ->
+                                    tasks = synced.tasks
+                                    persist()
+                                    setupComplete = true
+                                    prefs.edit().putBoolean("setup_complete", true).apply()
+                                    workbookStatus = synced.message
+                                },
+                                onFailure = { error ->
+                                    workbookStatus = "Setup failed: " + (error.localizedMessage ?: "Check the selected folder.")
+                                    workbookFolderUri = null
+                                    prefs.edit().remove("workbook_folder_uri").apply()
+                                }
+                            )
+                        }
+                    } else {
+                        workbookStatus = "Folder connected. Preparing workbook…"
+                    }
                 }
             }
-            LaunchedEffect(workbookFolderUri) { if (workbookFolderUri != null) runWorkbookSync() }
+            LaunchedEffect(workbookFolderUri, setupComplete) {
+                if (setupComplete && workbookFolderUri != null) runWorkbookSync()
+            }
             val colors = if (dark) darkColorScheme(primary=Lime, background=Color(0xFF0E1A16), surface=Color(0xFF182822), onBackground=Color(0xFFEEF3E9), onSurface=Color(0xFFEEF3E9)) else lightColorScheme(primary=Forest, background=Paper, surface=Card, onBackground=Ink, onSurface=Ink)
             MaterialTheme(colorScheme=colors) {
                 Surface(Modifier.fillMaxSize(), color=MaterialTheme.colorScheme.background) {
+                    if (!setupComplete) {
+                        WorkbookWelcomeScreen(
+                            onCreate = { pendingStartMode = WorkbookStartMode.CREATE_NEW; folderPicker.launch(null) },
+                            onImport = { pendingStartMode = WorkbookStartMode.IMPORT_EXISTING; folderPicker.launch(null) }
+                        )
+                    } else {
                     Box(Modifier.fillMaxSize()) {
                         Column(Modifier.fillMaxSize().padding(bottom=88.dp)) {
                             when(tab) {
@@ -97,7 +142,15 @@ class MainActivity : ComponentActivity() {
                                 1 -> CalendarScreen(tasks, selectedDate, { selectedDate=it }, { item -> editing=item; showEditor=true })
                                 2 -> TimerScreen()
                                 3 -> InsightsScreen(tasks)
-                                else -> PlanScreen(tasks, { item -> editing=item; showEditor=true }, { dark=!dark }, dark, workbookStatus, workbookFolderUri != null, { folderPicker.launch(workbookFolderUri) }, runWorkbookSync)
+                                else -> PlanScreen(tasks, { item -> editing=item; showEditor=true }, { dark=!dark }, dark, workbookStatus, workbookFolderUri != null, { folderPicker.launch(workbookFolderUri) }, runWorkbookSync, lockEnabled, { pin ->
+                                    savePin(pin)
+                                    lockEnabled = true
+                                    unlocked = true
+                                }, {
+                                    prefs.edit().remove("pin_hash").remove("pin_salt").apply()
+                                    lockEnabled = false
+                                    unlocked = true
+                                })
                             }
                         }
                         if(tab==0) FloatingActionButton(onClick={ showQuick=true }, modifier=Modifier.align(Alignment.BottomEnd).padding(bottom=98.dp,end=22.dp), containerColor=Lime, contentColor=Ink) { Icon(Icons.Default.Add,"Quick actions") }
@@ -116,6 +169,13 @@ class MainActivity : ComponentActivity() {
                             tasks=if(tasks.any{it.id==item.id}) tasks.map{if(it.id==item.id)item else it} else tasks+item
                             persist(); showEditor=false; runWorkbookSync()
                         }, onDelete={ item -> tasks=tasks.filterNot{it.id==item.id}; persist(); showEditor=false; runWorkbookSync() })
+                        if (lockEnabled && !unlocked) {
+                            PinUnlockDialog(enteredPin, { enteredPin=it }, lockError, {
+                                if (verifyPin(it)) { unlocked=true; enteredPin=""; lockError="" }
+                                else { enteredPin=""; lockError="Incorrect PIN. Try again." }
+                            })
+                        }
+                    }
                     }
                 }
             }
@@ -242,7 +302,7 @@ private val BrushPlaceholder = Forest
     }
 }
 @Composable private fun MetricCard(label:String,value:String,modifier:Modifier=Modifier) { Column(modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(16.dp)){Text(label,color=Muted,fontSize=12.sp);Text(value,fontSize=27.sp,fontWeight=FontWeight.ExtraBold)} }
-@Composable private fun PlanScreen(tasks:List<TaskItem>,edit:(TaskItem)->Unit,toggleTheme:()->Unit,dark:Boolean,workbookStatus:String,workbookConnected:Boolean,onConnect:()->Unit,onSync:()->Unit) {
+@Composable private fun PlanScreen(tasks:List<TaskItem>,edit:(TaskItem)->Unit,toggleTheme:()->Unit,dark:Boolean,workbookStatus:String,workbookConnected:Boolean,onConnect:()->Unit,onSync:()->Unit,lockEnabled:Boolean,onSetPin:(String)->Unit,onDisableLock:()->Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         Text("Plan",fontSize=28.sp,fontWeight=FontWeight.ExtraBold)
         Text("Shape your day and stay consistent.",color=Muted)
@@ -271,6 +331,17 @@ private val BrushPlaceholder = Forest
         tasks.sortedBy{it.date}.forEach{TaskRow(it,{}, {edit(it)})}
         Spacer(Modifier.height(20.dp))
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).clickable{toggleTheme()}.padding(16.dp),horizontalArrangement=Arrangement.SpaceBetween){Text("Dark theme");Text(if(dark)"On" else "Off",color=Muted)}
+        var showPinSetup by remember { mutableStateOf(false) }
+        Text("Security",Modifier.padding(top=20.dp,bottom=8.dp),fontWeight=FontWeight.ExtraBold,fontSize=18.sp)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).padding(16.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("App lock",fontWeight=FontWeight.Bold)
+                Text(if(lockEnabled) "PIN protection is enabled" else "Protect the app with a PIN",fontSize=12.sp,color=Muted)
+            }
+            TextButton(onClick={ if(lockEnabled) onDisableLock() else showPinSetup=true }) { Text(if(lockEnabled) "Disable" else "Set PIN") }
+        }
+        if(lockEnabled) TextButton(onClick={showPinSetup=true}) { Text("Change PIN") }
+        if(showPinSetup) PinSetupDialog(onDismiss={showPinSetup=false},onSave={pin->onSetPin(pin);showPinSetup=false})
     }
 }
 @OptIn(ExperimentalMaterial3Api::class)
