@@ -57,7 +57,7 @@ class SheetSyncTest {
         val original = task("task-1", "Workout").put("customField", "keep me")
             .put("days", JSONArray().put("Mon").put("Wed"))
             .put("done", JSONArray().put("2026-12-30"))
-        XSSFWorkbook().use { book ->
+        newWorkbook().use { book ->
             SheetSync.populateWorkbook(book, array(original))
             val restored = SheetSync.readWorkbook(book).getJSONObject(0)
             assertEquals("Workout", restored.getString("title"))
@@ -69,7 +69,7 @@ class SheetSyncTest {
 
     @Test fun importsVisibleExcelEditsIntoTaskRecords() {
         val original = task("task-1", "Old title")
-        XSSFWorkbook().use { book ->
+        newWorkbook().use { book ->
             SheetSync.populateWorkbook(book, array(original))
             val row = book.getSheet("Tasks").getRow(1)
             row.getCell(2).setCellValue("Edited in Excel")
@@ -85,7 +85,7 @@ class SheetSyncTest {
     }
 
     @Test fun importsLegacySnapshotWorkbooks() {
-        XSSFWorkbook().use { book ->
+        newWorkbook().use { book ->
             val legacy = book.createSheet("App Data")
             legacy.createRow(0).createCell(0).setCellValue("Snapshot JSON (do not edit)")
             val json = JSONObject().put("tasks", array(task("legacy-1", "Legacy task")))
