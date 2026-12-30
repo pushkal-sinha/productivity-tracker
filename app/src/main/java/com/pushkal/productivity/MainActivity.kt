@@ -222,6 +222,7 @@ private val BrushPlaceholder = Forest
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).clickable{toggleTheme()}.padding(16.dp),horizontalArrangement=Arrangement.SpaceBetween){Text("Dark theme");Text(if(dark)"On" else "Off",color=Muted)}
     }
 }
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun TaskEditor(task:TaskItem?,date:LocalDate,onClose:()->Unit,onSave:(TaskItem)->Unit,onDelete:(TaskItem)->Unit) {
     var title by remember(task?.id){mutableStateOf(task?.title ?: "")}
     var day by remember(task?.id){mutableStateOf(task?.date ?: date.toString())}
