@@ -1,6 +1,8 @@
 package com.pushkal.productivity.nativeapp
 
 import android.content.Context
+import android.os.Build
+import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -63,6 +65,20 @@ fun NativeProductivityApp(context: Context) {
     var paletteExpanded by remember { mutableStateOf(false) }
     var appearanceExpanded by remember { mutableStateOf(false) }
     var workbookStatus by remember { mutableStateOf("No workbook synced yet.") }
+    var notificationStatus by remember { mutableStateOf("Reminders are not scheduled yet.") }
+    var reminderMinutes by remember { mutableStateOf("") }
+
+    val notificationPayload = remember(tasks, events) {
+        val root = org.json.JSONObject(NativeWorkbookBridge.snapshot(tasks))
+        val eventArray = org.json.JSONArray()
+        events.forEach { event -> eventArray.put(org.json.JSONObject().put("id", event.id).put("date", event.date).put("name", event.title).put("type", event.eventType).put("notify", event.notificationEnabled)) }
+        root.put("events", eventArray).put("settings", org.json.JSONObject().put("taskRem", true).put("habitRem", true))
+        root.toString()
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { NativeReminderScheduler.schedule(context, notificationPayload); notificationStatus = "Task and event reminders scheduled." }
+        else notificationStatus = "Notification permission is disabled. Enable it in Android settings."
+    }
 
     val createWorkbookLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { uri ->
         if (uri != null) scope.launch {
@@ -98,7 +114,7 @@ fun NativeProductivityApp(context: Context) {
     fun openEditor() {
         title = ""; notes = ""; start = "09:00"; end = "10:00"; date = selectedDate
         category = categories.firstOrNull { !it.isDowntime }?.name ?: "Personal"
-        kind = "sleep"; priority = "normal"; occursOnHoliday = false; editId = null
+        kind = "sleep"; priority = "normal"; occursOnHoliday = false; editId = null; reminderMinutes = ""
         showEditor = true
     }
 
@@ -189,6 +205,11 @@ fun NativeProductivityApp(context: Context) {
                     onPalette = { value -> palette = value; scope.launch { dao.putSetting(AppSettingRecord("app_theme", value.name.lowercase())) } },
                     onAppearance = { value -> appearance = value; scope.launch { dao.putSetting(AppSettingRecord("appearance_mode", value.name.lowercase())) } },
                     notificationCount = rules.size,
+                    notificationStatus = notificationStatus,
+                    onScheduleReminders = {
+                        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        else { NativeReminderScheduler.schedule(context, notificationPayload); notificationStatus = "Task and event reminders scheduled." }
+                    },
                     workbookStatus = workbookStatus,
                     onCreateWorkbook = { createWorkbookLauncher.launch("Productivity Tracker.xlsx") },
                     onConnectWorkbook = { openWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) },
@@ -229,6 +250,7 @@ fun NativeProductivityApp(context: Context) {
                                     OutlinedTextField(end, { end = it }, label = { Text("End") }, modifier = Modifier.weight(1f), singleLine = true)
                                 }
                                 OutlinedTextField(priority, { priority = it }, label = { Text("Priority: normal / high") }, singleLine = true)
+                                OutlinedTextField(reminderMinutes, { reminderMinutes = it.filter(Char::isDigit).take(3) }, label = { Text("Reminder minutes before (optional)") }, singleLine = true)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Checkbox(occursOnHoliday, { occursOnHoliday = it })
                                     Text("Occurs on holidays")
@@ -270,7 +292,7 @@ fun NativeProductivityApp(context: Context) {
                             when (destination) {
                                 NativeDestination.HOME -> runCatching {
                                     dao.insertTask(TaskRecord(title = clean, date = date, startTime = start, endTime = end,
-                                        category = category, priority = priority.lowercase(), occursOnHoliday = occursOnHoliday, notes = notes))
+                                        category = category, priority = priority.lowercase(), occursOnHoliday = occursOnHoliday, notes = notes, reminderJson = if (reminderMinutes.isBlank()) "" else org.json.JSONArray().put(reminderMinutes.toInt()).toString()))
                                 }
                                 NativeDestination.DOWNTIME -> runCatching {
                                     dao.insertDowntime(DowntimeRecord(title = clean, kind = kind, date = date, startTime = start, endTime = end, notes = notes))
@@ -496,7 +518,7 @@ private fun SettingsScreen(
     palette: AppPalette, appearance: AppearanceMode, paletteExpanded: Boolean, appearanceExpanded: Boolean,
     onPaletteExpanded: (Boolean) -> Unit, onAppearanceExpanded: (Boolean) -> Unit,
     onPalette: (AppPalette) -> Unit, onAppearance: (AppearanceMode) -> Unit,
-    notificationCount: Int, workbookStatus: String,
+    notificationCount: Int, notificationStatus: String, onScheduleReminders: () -> Unit, workbookStatus: String,
     onCreateWorkbook: () -> Unit, onConnectWorkbook: () -> Unit, onSyncWorkbook: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -517,7 +539,8 @@ private fun SettingsScreen(
         Card { Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text("Notifications", style = MaterialTheme.typography.titleMedium)
             Text("$notificationCount reminder rules configured", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Notification scheduling will be connected to the native reminder receiver in the integration pass.", style = MaterialTheme.typography.bodySmall)
+            Text(notificationStatus, style = MaterialTheme.typography.bodySmall)
+            Button(onClick = onScheduleReminders, modifier = Modifier.fillMaxWidth()) { Text("Schedule task and event reminders") }
         } }
         Card { Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text("Data & sync", style = MaterialTheme.typography.titleMedium)
