@@ -108,6 +108,7 @@ private fun PinUnlockScreen(onUnlock: (String) -> Boolean) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onLockNow: () -> Unit, onConfigurePin: () -> Unit) {
     val database = remember { ProductivityDatabase.get(context) }
