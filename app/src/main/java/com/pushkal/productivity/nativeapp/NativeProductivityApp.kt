@@ -347,7 +347,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
         if (showEditor) {
             AlertDialog(
                 onDismissRequest = { showEditor = false },
-                title = { Text(when (destination) {
+                title = { Text(if (destination == NativeDestination.HOME && editId != null) "Edit task" else when (destination) {
                     NativeDestination.DOWNTIME -> "Add downtime"
                     NativeDestination.EVENTS -> "Add event"
                     NativeDestination.HABITS -> "Add habit"
@@ -409,12 +409,20 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                         if (clean.isNotEmpty()) scope.launch {
                             when (destination) {
                                 NativeDestination.HOME -> runCatching {
-                                    dao.insertTask(TaskRecord(title = clean, date = date, startTime = start, endTime = end,
-                                        category = category, priority = priority.lowercase(), occursOnHoliday = occursOnHoliday, notes = notes,
-                                        reminderJson = if (reminderMinutes.isBlank()) "" else org.json.JSONArray().put(reminderMinutes.toInt()).toString(),
-                                        recurrenceJson = org.json.JSONArray().apply {
-                                            repeatDays.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in 0..6 }.distinct().forEach { put(it) }
-                                        }.let { if (repeatDays.isBlank()) "" else it.toString() }))
+                                    val reminders = if (reminderMinutes.isBlank()) "" else org.json.JSONArray().put(reminderMinutes.toInt()).toString()
+                                    val recurrence = org.json.JSONArray().apply {
+                                        repeatDays.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in 0..6 }.distinct().forEach { put(it) }
+                                    }.let { if (repeatDays.isBlank()) "" else it.toString() }
+                                    val existing = tasks.firstOrNull { it.id == editId }
+                                    if (existing == null) {
+                                        dao.insertTask(TaskRecord(title = clean, date = date, startTime = start, endTime = end,
+                                            category = category, priority = priority.lowercase(), occursOnHoliday = occursOnHoliday, notes = notes,
+                                            reminderJson = reminders, recurrenceJson = recurrence))
+                                    } else {
+                                        dao.updateTask(existing.copy(title = clean, date = date, startTime = start, endTime = end,
+                                            category = category, priority = priority.lowercase(), occursOnHoliday = occursOnHoliday, notes = notes,
+                                            reminderJson = reminders, recurrenceJson = recurrence, updatedAt = System.currentTimeMillis()))
+                                    }
                                 }
                                 NativeDestination.DOWNTIME -> runCatching {
                                     dao.insertDowntime(DowntimeRecord(title = clean, kind = kind, date = date, startTime = start, endTime = end, notes = notes))
