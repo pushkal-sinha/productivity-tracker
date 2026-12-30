@@ -32,15 +32,16 @@ object WorkbookSync {
         System.setProperty("org.apache.poi.javax.xml.stream.XMLEventFactory", "com.fasterxml.aalto.stax.EventFactoryImpl")
     }
 
-    suspend fun sync(context: Context, folderUri: Uri, localTasks: List<TaskItem>, mode: WorkbookStartMode = WorkbookStartMode.NORMAL): Result<WorkbookSyncResult> =
+    suspend fun sync(context: Context, folderUri: Uri, localTasks: List<TaskItem>, mode: WorkbookStartMode = WorkbookStartMode.NORMAL, isFile: Boolean = false): Result<WorkbookSyncResult> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val folder = requireNotNull(DocumentFile.fromTreeUri(context, folderUri)) {
-                    "The selected workbook folder is no longer available. Connect it again."
+                val folder = if (isFile) null else DocumentFile.fromTreeUri(context, folderUri)
+                if (!isFile) {
+                    requireNotNull(folder) { "The selected workbook folder is no longer available. Connect it again." }
+                    require(folder!!.isDirectory) { "The selected location is not a folder." }
                 }
-                require(folder.isDirectory) { "The selected location is not a folder." }
-
-                var file = folder.findFile(FILE_NAME)
+                var file = if (isFile) DocumentFile.fromSingleUri(context, folderUri) else folder!!.findFile(FILE_NAME)
+                if (isFile) require(file != null && file!!.exists()) { "The selected workbook could not be found." }
                 if (mode == WorkbookStartMode.CREATE_NEW && file != null) {
                     error("A Productivity Tracker.xlsx already exists in this folder. Choose another folder or import the existing workbook.")
                 }
@@ -48,7 +49,7 @@ object WorkbookSync {
                     error("No Productivity Tracker.xlsx was found in this folder. Choose the folder containing your existing workbook.")
                 }
                 val isNew = file == null
-                if (file == null) file = folder.createFile(
+                if (file == null) file = requireNotNull(folder).createFile(
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     FILE_NAME
                 )
