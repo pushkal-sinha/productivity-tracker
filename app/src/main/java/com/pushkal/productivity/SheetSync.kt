@@ -11,15 +11,17 @@ import org.json.JSONObject
 object SheetSync {
     private val managedSheets = listOf("App Data", "Tasks", "Movies & Shows", "Books", "Downtime", "Automation")
 
-    fun write(context: Context, uri: Uri, snapshot: String) {
+    fun write(context: Context, uri: Uri, snapshot: String, existingFile: Boolean = true) {
         val data = JSONObject(snapshot)
-        val workbook = context.contentResolver.openInputStream(uri)?.use { input ->
-            val existing = WorkbookFactory.create(input)
-            existing as? XSSFWorkbook ?: run {
-                existing.close()
-                error("Please select an .xlsx workbook.")
-            }
-        } ?: XSSFWorkbook()
+        val workbook = if (existingFile) {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val existing = WorkbookFactory.create(input)
+                existing as? XSSFWorkbook ?: run {
+                    existing.close()
+                    error("Please select an .xlsx workbook.")
+                }
+            } ?: XSSFWorkbook()
+        } else XSSFWorkbook()
 
         workbook.use { book ->
             managedSheets.forEach { name ->
