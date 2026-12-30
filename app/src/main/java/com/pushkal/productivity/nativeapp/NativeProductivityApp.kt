@@ -352,6 +352,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                                 }
                                 OutlinedTextField(priority, { priority = it }, label = { Text("Priority: normal / high") }, singleLine = true)
                                 OutlinedTextField(reminderMinutes, { reminderMinutes = it.filter(Char::isDigit).take(3) }, label = { Text("Reminder minutes before (optional)") }, singleLine = true)
+                                OutlinedTextField(repeatDays, { repeatDays = it }, label = { Text("Repeat weekdays: 0–6, comma separated (optional)") }, singleLine = true)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Checkbox(occursOnHoliday, { occursOnHoliday = it })
                                     Text("Occurs on holidays")
@@ -393,7 +394,11 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                             when (destination) {
                                 NativeDestination.HOME -> runCatching {
                                     dao.insertTask(TaskRecord(title = clean, date = date, startTime = start, endTime = end,
-                                        category = category, priority = priority.lowercase(), occursOnHoliday = occursOnHoliday, notes = notes, reminderJson = if (reminderMinutes.isBlank()) "" else org.json.JSONArray().put(reminderMinutes.toInt()).toString()))
+                                        category = category, priority = priority.lowercase(), occursOnHoliday = occursOnHoliday, notes = notes,
+                                        reminderJson = if (reminderMinutes.isBlank()) "" else org.json.JSONArray().put(reminderMinutes.toInt()).toString(),
+                                        recurrenceJson = org.json.JSONArray().apply {
+                                            repeatDays.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in 0..6 }.distinct().forEach { put(it) }
+                                        }.let { if (repeatDays.isBlank()) "" else it.toString() }))
                                 }
                                 NativeDestination.DOWNTIME -> runCatching {
                                     dao.insertDowntime(DowntimeRecord(title = clean, kind = kind, date = date, startTime = start, endTime = end, notes = notes))
