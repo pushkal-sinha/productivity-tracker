@@ -572,6 +572,7 @@ private fun taskDoneOn(task: TaskRecord, dateText: String): Boolean {
     return task.date == dateText && task.completed
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeScreen(
     tasks: List<TaskRecord>, selectedDate: String, holiday: HolidayRecord?, onDateChange: (String) -> Unit,
