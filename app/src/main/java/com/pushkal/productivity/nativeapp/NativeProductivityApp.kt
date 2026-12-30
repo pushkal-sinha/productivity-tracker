@@ -735,13 +735,17 @@ private fun HomeScreen(
                     isActive -> ((nowMinutes - startMinutes).toFloat() / duration).coerceIn(0f, 1f)
                     else -> 0f
                 }
-                val categoryColor = when {
+                // Category identity remains visible even when a task is overdue or complete.
+                val categoryColor = when (cat) {
+                    "work", "team", "product" -> androidx.compose.ui.graphics.Color(0xFF1C7ED6)
+                    "learning", "personal" -> androidx.compose.ui.graphics.Color(0xFF8E44D6)
+                    "health" -> androidx.compose.ui.graphics.Color(0xFF0C9B9B)
+                    else -> androidx.compose.ui.graphics.Color(0xFF868E96)
+                }
+                val taskColor = when {
                     complete -> if (MaterialTheme.colorScheme.background.red < 0.2f) androidx.compose.ui.graphics.Color(0xFF1D3B30) else androidx.compose.ui.graphics.Color(0xFF0F2A22)
                     isOverdue -> androidx.compose.ui.graphics.Color(0xFFF08C00)
-                    cat in listOf("work", "team", "product") -> androidx.compose.ui.graphics.Color(0xFF1C7ED6)
-                    cat in listOf("learning", "personal") -> androidx.compose.ui.graphics.Color(0xFF8E44D6)
-                    cat == "health" -> androidx.compose.ui.graphics.Color(0xFF0C9B9B)
-                    else -> androidx.compose.ui.graphics.Color(0xFF868E96)
+                    else -> categoryColor
                 }
                 if (index > 0) {
                     val previous = dayTasks[index - 1]
@@ -749,11 +753,10 @@ private fun HomeScreen(
                     val gapMinutes = (startMinutes - previousEnd).coerceAtLeast(0)
                     val gapHeight = (36f + gapMinutes * .25f).coerceAtMost(80f)
                     val previousCategory = previous.category.lowercase()
-                    val connectorColor = when {
-                        taskDoneOn(previous, selectedDate) -> if (MaterialTheme.colorScheme.background.red < 0.2f) androidx.compose.ui.graphics.Color(0xFF1D3B30) else androidx.compose.ui.graphics.Color(0xFF0F2A22)
-                        previousCategory in listOf("work", "team", "product") -> androidx.compose.ui.graphics.Color(0xFF1C7ED6)
-                        previousCategory in listOf("learning", "personal") -> androidx.compose.ui.graphics.Color(0xFF8E44D6)
-                        previousCategory == "health" -> androidx.compose.ui.graphics.Color(0xFF0C9B9B)
+                    val connectorColor = when (previousCategory) {
+                        "work", "team", "product" -> androidx.compose.ui.graphics.Color(0xFF1C7ED6)
+                        "learning", "personal" -> androidx.compose.ui.graphics.Color(0xFF8E44D6)
+                        "health" -> androidx.compose.ui.graphics.Color(0xFF0C9B9B)
                         else -> androidx.compose.ui.graphics.Color(0xFF868E96)
                     }
                     Row(Modifier.fillMaxWidth().height(gapHeight.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -799,19 +802,19 @@ private fun HomeScreen(
                     }
                     Box(
                         Modifier.width(48.dp).fillMaxHeight().clip(RoundedCornerShape(50))
-                            .background(categoryColor.copy(alpha = .18f)),
+                            .background(taskColor.copy(alpha = .18f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
                             Modifier.fillMaxWidth().fillMaxHeight(progress)
-                                .background(categoryColor, RoundedCornerShape(50))
+                                .background(taskColor, RoundedCornerShape(50))
                                 .align(Alignment.TopCenter)
                         )
                         Icon(
                             if (complete) Icons.Default.Check else taskIcon,
                             null,
                             Modifier.size(20.dp),
-                            tint = if (progress > .5f) androidx.compose.ui.graphics.Color.White else categoryColor
+                            tint = if (progress > .5f) androidx.compose.ui.graphics.Color.White else taskColor
                         )
                     }
                     Row(
@@ -830,7 +833,7 @@ private fun HomeScreen(
                                     else -> if (duration < 60) "$duration min" else "${duration / 60} h${if (duration % 60 > 0) " ${duration % 60} min" else ""}"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = categoryColor
+                                color = taskColor
                             )
                             Text(
                                 task.title,
@@ -854,7 +857,7 @@ private fun HomeScreen(
                                 Icon(Icons.Default.KeyboardArrowUp, "Move up", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             IconButton(onClick = { onToggle(task) }, modifier = Modifier.size(36.dp)) {
-                                Icon(if (complete) Icons.Default.Check else Icons.Default.Circle, "Complete task", modifier = Modifier.size(25.dp), tint = if (complete) MaterialTheme.colorScheme.primary else categoryColor)
+                                Icon(if (complete) Icons.Default.Check else Icons.Default.Circle, "Complete task", modifier = Modifier.size(25.dp), tint = if (complete) MaterialTheme.colorScheme.primary else taskColor)
                             }
                             IconButton(onClick = { if (index < dayTasks.lastIndex) onMove(task, dayTasks[index + 1]) }, enabled = index < dayTasks.lastIndex, modifier = Modifier.size(25.dp)) {
                                 Icon(Icons.Default.KeyboardArrowDown, "Move down", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
