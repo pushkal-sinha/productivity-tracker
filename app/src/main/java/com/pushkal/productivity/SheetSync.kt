@@ -144,21 +144,28 @@ object SheetSync {
     }
 
     internal fun readWorkbook(book: org.apache.poi.ss.usermodel.Workbook, baseline: JSONArray = JSONArray()): JSONArray {
-        val sheet = book.getSheet("Tasks")
-        if (sheet == null) {
-            val legacy = book.getSheet("App Data")
-                ?: error("This workbook has no Tasks sheet. Choose a Productivity Tracker workbook.")
+        val formatter = DataFormatter()
+        fun readLegacySnapshot(): JSONArray? {
+            val legacy = book.getSheet("App Data") ?: return null
             val chunks = (1..legacy.lastRowNum).map { rowIndex ->
-                DataFormatter().formatCellValue(legacy.getRow(rowIndex)?.getCell(0)).orEmpty()
+                formatter.formatCellValue(legacy.getRow(rowIndex)?.getCell(0)).orEmpty()
             }
-            val legacyTasks = parseTasks(chunks.joinToString(""))
-            return legacyTasks
+            return parseTasks(chunks.joinToString(""))
         }
 
-        val formatter = DataFormatter()
+        val sheet = book.getSheet("Tasks")
+        if (sheet == null) {
+            return readLegacySnapshot()
+                ?: error("This workbook has no Tasks sheet. Choose a Productivity Tracker workbook.")
+        }
+
         val header = sheet.getRow(0) ?: error("The Tasks sheet has no header row.")
         val columns = (0 until header.lastCellNum.toInt().coerceAtLeast(0)).associate { index ->
             formatter.formatCellValue(header.getCell(index)).trim().lowercase() to index
+        }
+        if (!columns.containsKey("task") || !columns.containsKey("date")) {
+            return readLegacySnapshot()
+                ?: error("The Tasks sheet must contain Task and Date columns.")
         }
         val baselineById = (0 until baseline.length()).mapNotNull { index ->
             baseline.optJSONObject(index)?.let { it.optString("id") to it }
