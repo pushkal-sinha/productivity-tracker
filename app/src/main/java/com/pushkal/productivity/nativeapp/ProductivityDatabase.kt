@@ -18,7 +18,8 @@ interface ProductivityDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertDowntime(item: DowntimeRecord)
     @Update suspend fun updateDowntime(item: DowntimeRecord)
     @Query("DELETE FROM downtime WHERE id = :id") suspend fun deleteDowntime(id: String)
-    @Query("SELECT * FROM downtime WHERE id = :id") suspend fun getDowntime(id: String): DowntimeRecord?\n    @Query("SELECT * FROM downtime ORDER BY date, startTime") fun observeDowntime(): Flow<List<DowntimeRecord>>
+    @Query("SELECT * FROM downtime WHERE id = :id") suspend fun getDowntime(id: String): DowntimeRecord?
+    @Query("SELECT * FROM downtime ORDER BY date, startTime") fun observeDowntime(): Flow<List<DowntimeRecord>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertEvent(item: EventRecord)
     @Update suspend fun updateEvent(item: EventRecord)
