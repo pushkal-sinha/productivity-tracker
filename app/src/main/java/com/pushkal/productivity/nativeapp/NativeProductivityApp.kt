@@ -630,16 +630,16 @@ private fun HomeScreen(
                 val count = tasks.count { taskOccursOn(it, key) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Surface(onClick = { if (selectedDay) onOpenDatePicker() else onDateChange(key) }, shape = RoundedCornerShape(13.dp),
-                        color = if (selectedDay) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface) {
+                        color = if (selectedDay) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, shadowElevation = if (selectedDay) 3.dp else 0.dp) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(date.dayOfWeek.name.take(3), style = MaterialTheme.typography.labelSmall,
-                                color = if (selectedDay) androidx.compose.ui.graphics.Color.White.copy(alpha = .75f) else MaterialTheme.colorScheme.onSurfaceVariant)
+                                color = if (selectedDay) MaterialTheme.colorScheme.onPrimary.copy(alpha = .75f) else MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                                 Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold),
-                                    color = if (selectedDay) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface)
+                                    color = if (selectedDay) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
                                 if (selectedDay) {
                                     Spacer(Modifier.width(2.dp))
-                                    Icon(Icons.Default.CalendarMonth, contentDescription = "Choose date", modifier = Modifier.size(12.dp), tint = androidx.compose.ui.graphics.Color.White)
+                                    Icon(Icons.Default.CalendarMonth, contentDescription = "Choose date", modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onPrimary)
                                 }
                             }
                             Row(Modifier.height(5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -667,8 +667,8 @@ private fun HomeScreen(
             }
         }
         Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.primary, shadowElevation = 8.dp) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            color = androidx.compose.ui.graphics.Color(0xFF142F27), shadowElevation = 6.dp) {
+            Column(Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF142F27), androidx.compose.ui.graphics.Color(0xFF285943)))).padding(horizontal = 18.dp, vertical = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Surface(Modifier.size(8.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondary) {}
@@ -678,7 +678,9 @@ private fun HomeScreen(
                 }
                 if (focus != null) {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(featuredIcon, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(48.dp).scale(artScale))
+                        Surface(shape = RoundedCornerShape(18.dp), color = androidx.compose.ui.graphics.Color.White.copy(alpha = .12f)) {
+                            Icon(featuredIcon, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(12.dp).size(36.dp).scale(artScale))
+                        }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(focus.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, lineHeight = 25.sp), color = androidx.compose.ui.graphics.Color.White)
@@ -713,7 +715,7 @@ private fun HomeScreen(
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Your day", style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), modifier = Modifier.weight(1f))
+            Text("Task timeline", style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), modifier = Modifier.weight(1f))
             Text("${dayTasks.size} planned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (dayTasks.isEmpty()) EmptyState("Nothing planned. Tap + to add your first task.")
@@ -830,8 +832,10 @@ private fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(
-                            Modifier.weight(1f).fillMaxHeight().clickable { onEdit(task) }
-                                .padding(vertical = 7.dp, horizontal = 2.dp),
+                            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp))
+                                .background(categoryColor.copy(alpha = if (complete) .05f else .10f))
+                                .clickable { onEdit(task) }
+                                .padding(vertical = 6.dp, horizontal = 10.dp),
                             verticalArrangement = Arrangement.Center
                         ) {
                             Text(
