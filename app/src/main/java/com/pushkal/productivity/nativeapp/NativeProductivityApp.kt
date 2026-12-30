@@ -1101,9 +1101,15 @@ private fun InsightsScreen(tasks: List<TaskRecord>, downtime: List<DowntimeRecor
                             Text(name, Modifier.weight(1f))
                             Text("$count / $total", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        val categoryTarget = if (total == 0) 0f else count.toFloat() / total
+                        val categoryProgress by androidx.compose.animation.core.animateFloatAsState(
+                            categoryTarget, tween(550), label = "category-progress-$name"
+                        )
                         LinearProgressIndicator(
-                            progress = { if (total == 0) 0f else count.toFloat() / total },
-                            modifier = Modifier.fillMaxWidth().padding(top = 5.dp)
+                            progress = { categoryProgress },
+                            modifier = Modifier.fillMaxWidth().padding(top = 5.dp).height(8.dp).clip(RoundedCornerShape(50)),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
                         )
                     }
                     if (categories.isEmpty()) Text("Add tasks to see category insights.", color = MaterialTheme.colorScheme.onSurfaceVariant)
