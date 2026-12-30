@@ -76,7 +76,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applySystemBarTheme(dark: Boolean) {
-        window.statusBarColor = if (dark) Color.rgb(14, 26, 22) else Color.rgb(251, 250, 245)
+        // Match the status bar to the app's card surface; keep the navigation bar on the page surface.
+        window.statusBarColor = if (dark) Color.rgb(24, 40, 34) else Color.rgb(240, 239, 232)
         window.navigationBarColor = if (dark) Color.rgb(14, 26, 22) else Color.rgb(251, 250, 245)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = if (dark) 0 else
