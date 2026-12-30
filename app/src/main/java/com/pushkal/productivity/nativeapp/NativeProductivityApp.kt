@@ -42,7 +42,7 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 private enum class NativeDestination(val label: String) {
-    HOME("My Day"), INSIGHTS("Insights"), DOWNTIME("Downtime"), EVENTS("Events"),
+    HOME("My Day"), CALENDAR("Calendar"), INSIGHTS("Insights"), DOWNTIME("Downtime"), EVENTS("Events"),
     MORE("More"), HABITS("Habits"), LIBRARY("Library"), HOLIDAYS("Holidays"),
     CATEGORIES("Categories"), FOCUS("Focus"), SETTINGS("Settings")
 }
@@ -146,6 +146,8 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
     val scope = rememberCoroutineScope()
 
     var destination by remember { mutableStateOf(NativeDestination.HOME) }
+    var moreMenuExpanded by remember { mutableStateOf(false) }
+    var addMenuExpanded by remember { mutableStateOf(false) }
     var settingsInitialTab by remember { mutableIntStateOf(0) }
     var selectedDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var showEditor by remember { mutableStateOf(false) }
@@ -255,7 +257,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
-                if (destination != NativeDestination.HOME) Row(
+                Row(
                     Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -297,16 +299,23 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                             val morePages = listOf(NativeDestination.MORE, NativeDestination.HABITS, NativeDestination.LIBRARY, NativeDestination.HOLIDAYS, NativeDestination.CATEGORIES, NativeDestination.FOCUS, NativeDestination.SETTINGS, NativeDestination.DOWNTIME)
                             val items = listOf(
                                 Triple(NativeDestination.HOME, Icons.Default.Home, "Home"),
-                                Triple(NativeDestination.EVENTS, Icons.Default.CalendarMonth, "Calendar"),
+                                Triple(NativeDestination.CALENDAR, Icons.Default.CalendarMonth, "Calendar"),
                                 Triple(NativeDestination.INSIGHTS, Icons.Default.BarChart, "Insights"),
                                 Triple(NativeDestination.MORE, Icons.Default.MoreHoriz, "More")
                             )
                             items.forEachIndexed { index, (target, icon, label) ->
                                 if (index == 2) {
                                     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                                        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primary, shadowElevation = 4.dp) {
-                                            IconButton(onClick = { openEditor() }, modifier = Modifier.size(48.dp)) {
-                                                Icon(Icons.Default.Add, "Add task", tint = MaterialTheme.colorScheme.onPrimary)
+                                        Box {
+                                            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primary, shadowElevation = 4.dp) {
+                                                IconButton(onClick = { addMenuExpanded = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Add, "Add", tint = MaterialTheme.colorScheme.onPrimary) }
+                                            }
+                                            DropdownMenu(expanded = addMenuExpanded, onDismissRequest = { addMenuExpanded = false }) {
+                                                DropdownMenuItem(text = { Text("Task") }, leadingIcon = { Icon(Icons.Default.TaskAlt, null) }, onClick = { addMenuExpanded = false; openEditor() })
+                                                DropdownMenuItem(text = { Text("Event / birthday") }, leadingIcon = { Icon(Icons.Default.Cake, null) }, onClick = { addMenuExpanded = false; destination = NativeDestination.EVENTS })
+                                                DropdownMenuItem(text = { Text("Downtime") }, leadingIcon = { Icon(Icons.Default.Bedtime, null) }, onClick = { addMenuExpanded = false; destination = NativeDestination.DOWNTIME })
+                                                DropdownMenuItem(text = { Text("Habit") }, leadingIcon = { Icon(Icons.Default.CheckCircle, null) }, onClick = { addMenuExpanded = false; destination = NativeDestination.HABITS })
+                                                DropdownMenuItem(text = { Text("Day off / holiday") }, leadingIcon = { Icon(Icons.Default.BeachAccess, null) }, onClick = { addMenuExpanded = false; showHolidayEditor = true })
                                             }
                                         }
                                     }
@@ -316,7 +325,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                                     targetValue = if (selected) 1.08f else 1f,
                                     animationSpec = tween(220), label = "dock-icon-scale"
                                 )
-                                Column(Modifier.weight(1f).fillMaxHeight().clickable { destination = target },
+                                Column(Modifier.weight(1f).fillMaxHeight().clickable { if (target == NativeDestination.MORE) moreMenuExpanded = !moreMenuExpanded else destination = target },
                                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                     Surface(
                                         shape = RoundedCornerShape(16.dp),
@@ -338,7 +347,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
             androidx.compose.animation.Crossfade(targetState = destination, label = "screen-transition") { screen ->
             when (screen) {
                 NativeDestination.HOME -> HomeScreen(
-                    tasks, selectedDate, holidays.firstOrNull { it.date == selectedDate }, downtime, holidays,
+                    tasks, selectedDate, holidays.firstOrNull { it.date == selectedDate }, downtime, holidays, palette, dark,
                     onDateChange = { selectedDate = it },
                     onOpenDatePicker = { showDatePicker = true },
                     onNavigate = { destination = it },
@@ -365,6 +374,11 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                 NativeDestination.DOWNTIME -> DowntimeScreen(
                     downtime, Modifier.padding(padding),
                     onDelete = { id -> scope.launch { dao.deleteDowntime(id) } }
+                )
+                NativeDestination.CALENDAR -> CalendarScreen(
+                    selectedDate = selectedDate, tasks = tasks, events = events, holidays = holidays,
+                    onDateChange = { selectedDate = it }, onAddHoliday = { showHolidayEditor = true },
+                    modifier = Modifier.padding(padding)
                 )
                 NativeDestination.EVENTS -> EventsScreen(
                     events, Modifier.padding(padding),
@@ -603,7 +617,7 @@ private fun taskDoneOn(task: TaskRecord, dateText: String): Boolean {
 @Composable
 private fun HomeScreen(
     tasks: List<TaskRecord>, selectedDate: String, holiday: HolidayRecord?,
-    downtime: List<DowntimeRecord>, holidays: List<HolidayRecord>,
+    downtime: List<DowntimeRecord>, holidays: List<HolidayRecord>, palette: AppPalette, darkMode: Boolean,
     onDateChange: (String) -> Unit, onNavigate: (NativeDestination) -> Unit,
     onOpenNotifications: () -> Unit, onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier, onToggle: (TaskRecord) -> Unit, onDelete: (TaskRecord) -> Unit, onEdit: (TaskRecord) -> Unit, onMove: (TaskRecord, TaskRecord) -> Unit, onOpenDatePicker: () -> Unit
