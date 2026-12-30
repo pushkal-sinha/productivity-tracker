@@ -1201,9 +1201,7 @@ private fun EventsScreen(events: List<EventRecord>, modifier: Modifier, onDelete
             Text("Events", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             TextButton(onClick = onMarkHoliday) { Text("Days off") }
         }
-        TabRow(selectedTabIndex = selectedTab) {
-            tabs.forEachIndexed { index, label -> Tab(selectedTab == index, onClick = { selectedTab = index }, text = { Text(label) }) }
-        }
+        WorkspaceTabs(tabs, selectedTab) { selectedTab = it }
         if (filtered.isEmpty()) EmptyState(if (events.isEmpty()) "No events added yet." else "No events in this section.")
         else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(filtered, key = { it.id }) { event ->
@@ -1431,10 +1429,14 @@ private fun WorkspaceTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> 
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         tabs.forEachIndexed { index, label ->
+            val selectedColor by androidx.compose.animation.animateColorAsState(
+                targetValue = if (index == selected) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
+                animationSpec = tween(220), label = "workspace-tab-color"
+            )
             Surface(
                 onClick = { onSelect(index) },
                 shape = RoundedCornerShape(16.dp),
-                color = if (index == selected) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent
+                color = selectedColor
             ) {
                 Text(label, Modifier.padding(horizontal = 15.dp, vertical = 10.dp),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
