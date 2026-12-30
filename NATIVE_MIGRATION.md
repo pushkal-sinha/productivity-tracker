@@ -22,3 +22,8 @@ Room is the native source of truth. Structured columns support common queries; e
 
 ## Native theme set
 Seven named palettes have light and dark tokens: Forest, Ocean, Lavender, Sunset, Rose, Midnight and Monochrome. Appearance mode supports System, Light and Dark. Screens and reusable components must use the shared Material 3 color scheme rather than hard-coded screen colors.
+
+
+## Demo data
+
+`DemoDataSeeder` provides a one-time sample dataset for a fresh Room database: tasks, downtime, an event, a marked sample holiday, task and downtime categories, habits, library items, appearance settings, a notification rule, and a focus session. It checks that the database is completely empty and records a seed marker in the same transaction, so it will not merge examples into existing user data or seed twice. Tests cover population, repeat calls, and the existing-data guard. The seeder is intentionally not invoked by the current WebView launcher: the current screens still read their existing LocalStorage data. It must be invoked when the native Compose repository becomes the active data source, after the legacy LocalStorage migration is in place.
