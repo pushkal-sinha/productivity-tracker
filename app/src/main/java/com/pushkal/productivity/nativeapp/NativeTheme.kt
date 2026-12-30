@@ -43,6 +43,9 @@ object NativePalettes {
         fun c(value: Long) = Color(value)
         return if (darkMode) darkColorScheme(
             primary=c(p.primary), secondary=c(p.secondary), tertiary=c(p.accent),
+            primaryContainer=c(p.surfaceVariant), onPrimaryContainer=c(p.onBackground),
+            secondaryContainer=c(p.surfaceVariant), onSecondaryContainer=c(p.onBackground),
+            onSecondary=Color.White, onTertiary=Color(0xFF17251C),
             background=c(p.background), surface=c(p.surface), surfaceVariant=c(p.surfaceVariant),
             onBackground=c(p.onBackground), onSurface=c(p.onBackground),
             onSurfaceVariant=c(p.onSurfaceVariant), onPrimary=c(p.background)
