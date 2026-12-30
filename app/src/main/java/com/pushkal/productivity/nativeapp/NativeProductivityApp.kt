@@ -4,6 +4,10 @@ import android.content.Context
 import android.os.Build
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,6 +33,82 @@ private enum class NativeDestination(val label: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NativeProductivityApp(context: Context) {
+    var pinEnabled by remember { mutableStateOf(NativePinLock.isEnabled(context)) }
+    var locked by remember { mutableStateOf(pinEnabled) }
+    var showPinDialog by remember { mutableStateOf(false) }
+    var currentPin by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf("") }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, pinEnabled) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && pinEnabled) locked = true
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    BackHandler(enabled = locked) {}
+    MaterialTheme {
+        if (locked) {
+            PinUnlockScreen { pin -> if (NativePinLock.verify(context, pin)) { locked = false; true } else false }
+        } else {
+            NativeProductivityContent(context, pinEnabled, { locked = true }, {
+                currentPin = ""; newPin = ""; confirmPin = ""; pinError = ""; showPinDialog = true
+            })
+        }
+        if (showPinDialog) {
+            AlertDialog(
+                onDismissRequest = { showPinDialog = false },
+                title = { Text(if (pinEnabled) "Disable app lock" else "Set app lock") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (pinEnabled) {
+                            OutlinedTextField(currentPin, { currentPin = it.filter(Char::isDigit).take(8) }, label = { Text("Current PIN") }, singleLine = true)
+                        } else {
+                            OutlinedTextField(newPin, { newPin = it.filter(Char::isDigit).take(8) }, label = { Text("Create 4–8 digit PIN") }, singleLine = true)
+                            OutlinedTextField(confirmPin, { confirmPin = it.filter(Char::isDigit).take(8) }, label = { Text("Confirm PIN") }, singleLine = true)
+                        }
+                        if (pinError.isNotBlank()) Text(pinError, color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (pinEnabled) {
+                            if (NativePinLock.verify(context, currentPin)) {
+                                NativePinLock.disable(context); pinEnabled = false; showPinDialog = false
+                            } else pinError = "Incorrect PIN."
+                        } else if (newPin.length !in 4..8) pinError = "PIN must contain 4–8 digits."
+                        else if (newPin != confirmPin) pinError = "PINs do not match."
+                        else {
+                            NativePinLock.save(context, newPin); pinEnabled = true; showPinDialog = false
+                        }
+                    }) { Text(if (pinEnabled) "Disable" else "Enable") }
+                },
+                dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text("Cancel") } }
+            )
+        }
+    }
+}
+
+@Composable
+private fun PinUnlockScreen(onUnlock: (String) -> Boolean) {
+    var pin by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
+        Spacer(Modifier.height(16.dp))
+        Text("Productivity Tracker is locked", style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(8); error = "" }, label = { Text("Enter PIN") }, singleLine = true)
+        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = { if (!onUnlock(pin)) error = "Incorrect PIN." }, modifier = Modifier.fillMaxWidth()) { Text("Unlock") }
+    }
+}
+
+@Composable
+private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onLockNow: () -> Unit, onConfigurePin: () -> Unit) {
     val database = remember { ProductivityDatabase.get(context) }
     val dao = remember { database.productivityDao() }
     val tasks by dao.observeTasks().collectAsState(initial = emptyList())
