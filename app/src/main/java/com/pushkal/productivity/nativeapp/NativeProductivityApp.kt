@@ -147,6 +147,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
     var destination by remember { mutableStateOf(NativeDestination.HOME) }
     var selectedDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var showEditor by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
     var showHolidayEditor by remember { mutableStateOf(false) }
     var palette by remember { mutableStateOf(initialPalette) }
     var appearance by remember { mutableStateOf(initialAppearance) }
@@ -232,6 +233,18 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
         showEditor = true
     }
 
+    if (showDatePicker) {
+        val chosen = runCatching { LocalDate.parse(selectedDate) }.getOrDefault(LocalDate.now())
+        DisposableEffect(selectedDate) {
+            val dialog = android.app.DatePickerDialog(context, { _, year, month, day ->
+                selectedDate = LocalDate.of(year, month + 1, day).toString()
+                showDatePicker = false
+            }, chosen.year, chosen.monthValue - 1, chosen.dayOfMonth)
+            dialog.setOnDismissListener { showDatePicker = false }
+            dialog.show()
+            onDispose { dialog.dismiss() }
+        }
+    }
     MaterialTheme(colorScheme = NativePalettes.colorScheme(palette, dark)) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
@@ -243,18 +256,20 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
-                        IconButton(onClick = { destination = if (destination == NativeDestination.HOME) NativeDestination.MORE else NativeDestination.MORE }, modifier = Modifier.size(40.dp)) {
-                            Icon(if (destination == NativeDestination.HOME) Icons.Default.Settings else Icons.Default.ArrowBack, contentDescription = "Menu", tint = MaterialTheme.colorScheme.onSurface)
+                        IconButton(onClick = { destination = if (destination == NativeDestination.HOME) NativeDestination.MORE else NativeDestination.HOME }, modifier = Modifier.size(40.dp)) {
+                            Icon(if (destination == NativeDestination.HOME) Icons.Default.Menu else Icons.Default.ArrowBack, contentDescription = "Menu", tint = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(destination.label, style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold))
                         if (destination == NativeDestination.HOME) {
-                            Text(LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMM", java.util.Locale.getDefault())), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(LocalDate.parse(selectedDate).format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMM", java.util.Locale.getDefault())), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
                         IconButton(onClick = {
+                            if (destination == NativeDestination.HOME) showDatePicker = true
+                            else {
                             val uri = NativeWorkbookBridge.savedWorkbook(context)
                             if (uri == null) openWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"))
                             else scope.launch {
@@ -262,8 +277,9 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                                     .onSuccess { workbookStatus = "Workbook synced · $it tasks." }
                                     .onFailure { workbookStatus = "Workbook sync failed: ${it.message}" }
                             }
+                            }
                         }, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.Default.Sync, contentDescription = "Sync", tint = MaterialTheme.colorScheme.onSurface)
+                            Icon(if (destination == NativeDestination.HOME) Icons.Default.CalendarMonth else Icons.Default.Sync, contentDescription = if (destination == NativeDestination.HOME) "Choose date" else "Sync", tint = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
@@ -619,7 +635,9 @@ private fun HomeScreen(
     val pulse = rememberInfiniteTransition(label = "home-focus-art")
     val artScale by pulse.animateFloat(0.96f, 1.04f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "home-focus-scale")
     Column(modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.fillMaxWidth().swipeBetweenPages(1, 3) { index ->
+            if (index != 1) onDateChange(selected.plusWeeks((index - 1).toLong()).toString())
+        }.padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             (0..6).forEach { offset ->
                 val date = weekStart.plusDays(offset.toLong())
                 val key = date.toString()
@@ -1106,6 +1124,7 @@ private fun RecordScreen(
 @Composable
 private fun MoreScreen(modifier: Modifier, onNavigate: (NativeDestination) -> Unit) {
     val entries = listOf(
+        NativeDestination.DOWNTIME to "Track sleep, travel and breaks",
         NativeDestination.HABITS to "Build routines and track habits",
         NativeDestination.LIBRARY to "Books, films, series and saved items",
         NativeDestination.HOLIDAYS to "Mark date ranges as days off",
@@ -1113,7 +1132,7 @@ private fun MoreScreen(modifier: Modifier, onNavigate: (NativeDestination) -> Un
         NativeDestination.FOCUS to "Log focused work sessions",
         NativeDestination.SETTINGS to "Themes, appearance and app preferences"
     )
-    Column(modifier.fillMaxSize().padding(18.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         Text("More tools", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(12.dp))
         entries.forEach { (destination, description) ->
