@@ -111,22 +111,69 @@ class MainActivity : ComponentActivity() {
 
     private fun showWorkbookSetupDialog(snapshot: String) {
         pendingSnapshot = snapshot
-        AlertDialog.Builder(this)
-            .setTitle("Connect an Excel workbook")
-            .setMessage("Create a new Productivity Tracker workbook or import an existing .xlsx file. You can sync it from Settings later.")
-            .setItems(arrayOf("Create a new workbook", "Import an existing workbook")) { _, choice ->
-                if (choice == 0) {
-                    pendingSheetMode = "create"
-                    createSpreadsheet()
-                } else {
-                    pendingSheetMode = "import"
-                    pickSpreadsheet()
+        // Read the active planner palette so the setup dialog follows the selected theme.
+        webView.evaluateJavascript("""(function(){var c=getComputedStyle(document.documentElement);return JSON.stringify(['--card','--ink','--mute','--second','--paper'].map(k=>c.getPropertyValue(k).trim()))})()""") { encoded ->
+            val colors = runCatching {
+                val json = org.json.JSONArray(org.json.JSONTokener(encoded).nextValue() as String)
+                (0 until json.length()).map { android.graphics.Color.parseColor(json.getString(it)) }
+            }.getOrElse { listOf(Color.WHITE, Color.rgb(24,40,34), Color.DKGRAY, Color.rgb(35,110,80), Color.WHITE) }
+            val density = resources.displayMetrics.density
+            fun dp(v: Int) = (v * density + 0.5f).toInt()
+            fun rounded(color: Int, radius: Int) = android.graphics.drawable.GradientDrawable().apply {
+                setColor(color); cornerRadius = dp(radius).toFloat()
+            }
+            val dialog = android.app.Dialog(this)
+            val panel = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(dp(22), dp(22), dp(22), dp(16))
+                background = rounded(colors[0], 28)
+            }
+            fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
+                android.widget.TextView(this).apply {
+                    text = value; textSize = size; setTextColor(color)
+                    if (bold) typeface = android.graphics.Typeface.DEFAULT_BOLD
+                }
+            fun add(view: android.view.View, top: Int) {
+                panel.addView(view, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) })
+            }
+            add(label("PRODUCTIVITY TRACKER", 11f, colors[3], true), 0)
+            add(label("Set up your workbook", 24f, colors[1], true), 8)
+            add(label("Choose where to save your planner data. You can also connect a workbook later in Settings.", 14f, colors[2]), 8)
+            fun option(title: String, description: String, create: Boolean) {
+                val item = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    setPadding(dp(16), dp(14), dp(16), dp(14))
+                    background = rounded(colors[4], 16)
+                    isClickable = true; isFocusable = true
+                    setOnClickListener {
+                        dialog.dismiss()
+                        pendingSheetMode = if (create) "create" else "import"
+                        if (create) createSpreadsheet() else pickSpreadsheet()
+                    }
+                }
+                item.addView(label(title, 16f, colors[1], true))
+                item.addView(label(description, 13f, colors[2]), android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+                add(item, 12)
+            }
+            option("Create a new workbook", "Start with a new Excel file", true)
+            option("Connect an existing workbook", "Import an existing .xlsx file", false)
+            val later = label("Not now", 14f, colors[3], true).apply {
+                gravity = android.view.Gravity.CENTER
+                setPadding(0, dp(12), 0, dp(4))
+                setOnClickListener {
+                    workbookPrefs.edit().putBoolean("setup_prompt_completed", true).apply()
+                    dialog.dismiss()
                 }
             }
-            .setNegativeButton("Not now") { _, _ ->
-                workbookPrefs.edit().putBoolean("setup_prompt_completed", true).apply()
+            add(later, 8)
+            dialog.setContentView(panel)
+            dialog.window?.apply {
+                setBackgroundDrawableResource(android.R.color.transparent)
+                setLayout((resources.displayMetrics.widthPixels - dp(40)).coerceAtMost(dp(420)), android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+                setDimAmount(0.55f)
             }
-            .show()
+            dialog.show()
+        }
     }
 
     private fun maybePromptWorkbookSetup() {
