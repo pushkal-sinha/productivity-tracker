@@ -343,7 +343,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                                 .onSuccess { workbookStatus = "Workbook synced · $it tasks." }
                                 .onFailure { workbookStatus = "Workbook sync failed: ${it.message}" }
                         }
-                    },,
+                    },
                     modifier = Modifier.padding(padding)
                 )
             }
@@ -592,6 +592,7 @@ private fun Modifier.swipeBetweenPages(current: Int, pageCount: Int, onPageChang
         )
     }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InsightsScreen(tasks: List<TaskRecord>, downtime: List<DowntimeRecord>, sessions: List<FocusSessionRecord>, modifier: Modifier = Modifier) {
     val tabs = listOf("Overview", "Categories", "Focus")
@@ -674,6 +675,7 @@ private fun InsightsScreen(tasks: List<TaskRecord>, downtime: List<DowntimeRecor
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDelete: (String) -> Unit) {
     val tabs = listOf("All", "Sleep", "Travel", "Relax", "Break", "Other")
