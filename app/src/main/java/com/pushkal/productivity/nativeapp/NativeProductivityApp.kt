@@ -29,6 +29,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -744,22 +746,20 @@ private fun HomeScreen(
                     val previousEnd = toMinutes(previous.endTime)
                     val gapMinutes = (startMinutes - previousEnd).coerceAtLeast(0)
                     val gapHeight = (36f + gapMinutes * .25f).coerceAtMost(80f)
+                    val connectorColor = if (taskDoneOn(previous, selectedDate)) MaterialTheme.colorScheme.primary else when (previous.category.lowercase()) {
+                        "work" -> androidx.compose.ui.graphics.Color(0xFFE99A55)
+                        "learning", "study" -> androidx.compose.ui.graphics.Color(0xFF5798E8)
+                        "health", "gym" -> androidx.compose.ui.graphics.Color(0xFF9B6BEB)
+                        "sleep" -> androidx.compose.ui.graphics.Color(0xFF8B83D9)
+                        "travel" -> androidx.compose.ui.graphics.Color(0xFF53BDA0)
+                        else -> MaterialTheme.colorScheme.primary
+                    }
                     Row(Modifier.fillMaxWidth().height(gapHeight.dp), verticalAlignment = Alignment.CenterVertically) {
                         Spacer(Modifier.width(44.dp))
                         Box(Modifier.width(48.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
                             androidx.compose.foundation.Canvas(Modifier.fillMaxHeight().width(2.dp)) {
                                 drawLine(
-                                    color = when {
-                                        taskDoneOn(previous, selectedDate) -> MaterialTheme.colorScheme.primary
-                                        else -> when (previous.category.lowercase()) {
-                                            "work" -> androidx.compose.ui.graphics.Color(0xFFE99A55)
-                                            "learning", "study" -> androidx.compose.ui.graphics.Color(0xFF5798E8)
-                                            "health", "gym" -> androidx.compose.ui.graphics.Color(0xFF9B6BEB)
-                                            "sleep" -> androidx.compose.ui.graphics.Color(0xFF8B83D9)
-                                            "travel" -> androidx.compose.ui.graphics.Color(0xFF53BDA0)
-                                            else -> MaterialTheme.colorScheme.primary
-                                        }
-                                    }.copy(alpha = .75f),
+                                    color = connectorColor.copy(alpha = .75f),
                                     start = androidx.compose.ui.geometry.Offset(size.width / 2, 0f),
                                     end = androidx.compose.ui.geometry.Offset(size.width / 2, size.height),
                                     strokeWidth = 2.dp.toPx(),
@@ -788,7 +788,7 @@ private fun HomeScreen(
                 val rowHeight = (64f + duration * .6f).coerceAtMost(132f)
                 Row(
                     Modifier.fillMaxWidth().height(rowHeight.dp),
-                    verticalAlignment = Alignment.Stretch
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(
                         Modifier.width(44.dp).fillMaxHeight().padding(vertical = 2.dp),
