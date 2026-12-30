@@ -223,8 +223,10 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
 
     MaterialTheme(colorScheme = NativePalettes.colorScheme(palette, dark)) {
         Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 TopAppBar(
+                    windowInsets = WindowInsets(0, 0, 0, 0),
                     title = { Text(destination.label, style = MaterialTheme.typography.titleLarge) },
                     navigationIcon = {
                         if (destination !in listOf(NativeDestination.HOME, NativeDestination.INSIGHTS, NativeDestination.DOWNTIME, NativeDestination.EVENTS, NativeDestination.MORE)) {
@@ -239,7 +241,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                 )
             },
             bottomBar = {
-                NavigationBar {
+                NavigationBar(windowInsets = WindowInsets(0, 0, 0, 0)) {
                     listOf(NativeDestination.HOME, NativeDestination.INSIGHTS, NativeDestination.DOWNTIME, NativeDestination.EVENTS, NativeDestination.MORE).forEach { item ->
                         val icon = when (item) {
                             NativeDestination.HOME -> Icons.Default.Home
