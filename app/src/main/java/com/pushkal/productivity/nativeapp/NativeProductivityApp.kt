@@ -770,8 +770,11 @@ private fun HomeScreen(
                             Text("${focus.startTime} – ${focus.endTime}  ·  ${focus.category}", style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFF486255))
                             Spacer(Modifier.height(9.dp))
                             val progressValue = if (dayTasks.isEmpty()) 0f else doneTasks.size.toFloat() / dayTasks.size
+                            val animatedFocusProgress by androidx.compose.animation.core.animateFloatAsState(
+                                targetValue = progressValue, animationSpec = tween(650), label = "focus-card-progress"
+                            )
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                LinearProgressIndicator(progress = { progressValue }, modifier = Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(50)), color = androidx.compose.ui.graphics.Color(0xFF159653), trackColor = androidx.compose.ui.graphics.Color(0xFFB8D8C1))
+                                LinearProgressIndicator(progress = { animatedFocusProgress }, modifier = Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(50)), color = androidx.compose.ui.graphics.Color(0xFF159653), trackColor = androidx.compose.ui.graphics.Color(0xFFB8D8C1))
                                 Text("${(progressValue * 100).toInt()}%", style = MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = androidx.compose.ui.graphics.Color(0xFF1A5037))
                             }
                         }
@@ -870,11 +873,14 @@ private fun HomeScreen(
                 val duration = endMinutes - startMinutes
                 val isActive = selected == today && !complete && nowMinutes in startMinutes until endMinutes
                 val isOverdue = !complete && selected == today && endMinutes <= nowMinutes
-                val progress = when {
+                val progressTarget = when {
                     complete -> 1f
                     isActive -> ((nowMinutes - startMinutes).toFloat() / duration).coerceIn(0f, 1f)
                     else -> 0f
                 }
+                val progress by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = progressTarget, animationSpec = tween(500), label = "timeline-task-progress"
+                )
                 // Category identity remains visible even when a task is overdue or complete.
                 val categoryColor = when (cat) {
                     "work", "team", "product" -> androidx.compose.ui.graphics.Color(0xFF1C7ED6)
