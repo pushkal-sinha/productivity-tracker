@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ProductivityDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertTask(task: TaskRecord)
+    @Update suspend fun updateTask(task: TaskRecord)
     @Query("SELECT * FROM tasks WHERE id = :id") suspend fun getTask(id: String): TaskRecord?
     @Query("SELECT (SELECT COUNT(*) FROM tasks) + (SELECT COUNT(*) FROM downtime) + (SELECT COUNT(*) FROM events) + (SELECT COUNT(*) FROM holidays) + (SELECT COUNT(*) FROM categories) + (SELECT COUNT(*) FROM library_items) + (SELECT COUNT(*) FROM habits) + (SELECT COUNT(*) FROM app_settings) + (SELECT COUNT(*) FROM notification_rules) + (SELECT COUNT(*) FROM focus_sessions)") suspend fun totalRecordCount(): Int
     @Query("SELECT * FROM tasks ORDER BY date, startTime") fun observeTasks(): Flow<List<TaskRecord>>
