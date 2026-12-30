@@ -1,0 +1,56 @@
+package com.pushkal.productivity.nativeapp
+
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
+
+enum class AppPalette(val label: String) {
+    FOREST("Forest"), OCEAN("Ocean"), LAVENDER("Lavender"), SUNSET("Sunset"),
+    ROSE("Rose"), MIDNIGHT("Midnight"), MONOCHROME("Monochrome")
+}
+enum class AppearanceMode { SYSTEM, LIGHT, DARK }
+
+data class PaletteTokens(
+    val primary: Long, val secondary: Long, val background: Long, val surface: Long,
+    val surfaceVariant: Long, val onBackground: Long, val onSurfaceVariant: Long, val accent: Long
+)
+
+object NativePalettes {
+    private val light = mapOf(
+        AppPalette.FOREST to PaletteTokens(0xFF245B45,0xFF8FBF1F,0xFFFBFAF5,0xFFF0EFE8,0xFFE5E9DF,0xFF14231D,0xFF66736B,0xFF8FBF1F),
+        AppPalette.OCEAN to PaletteTokens(0xFF176B87,0xFF36A9C5,0xFFF3FAFC,0xFFE5F1F5,0xFFD8EAF0,0xFF102B35,0xFF58717A,0xFF36A9C5),
+        AppPalette.LAVENDER to PaletteTokens(0xFF6850A4,0xFFAA91E8,0xFFFAF8FF,0xFFF0ECF8,0xFFE8E0F4,0xFF251C38,0xFF746B83,0xFFAA91E8),
+        AppPalette.SUNSET to PaletteTokens(0xFFB6532D,0xFFE7A33E,0xFFFFF8F1,0xFFF7EADF,0xFFF0DDCE,0xFF382116,0xFF806B5D,0xFFE7A33E),
+        AppPalette.ROSE to PaletteTokens(0xFF9C4566,0xFFE58BA9,0xFFFFF7FA,0xFFF6E9EE,0xFFF0DCE4,0xFF351D27,0xFF806875,0xFFE58BA9),
+        AppPalette.MIDNIGHT to PaletteTokens(0xFF465DAB,0xFF8EA5FF,0xFFF5F6FF,0xFFE9ECF8,0xFFDDE2F3,0xFF171D35,0xFF68718F,0xFF8EA5FF),
+        AppPalette.MONOCHROME to PaletteTokens(0xFF343434,0xFF858585,0xFFFAFAFA,0xFFEFEFEF,0xFFE3E3E3,0xFF171717,0xFF666666,0xFF858585)
+    )
+    private val dark = mapOf(
+        AppPalette.FOREST to PaletteTokens(0xFF8FBF1F,0xFF6FAE8A,0xFF0E1A16,0xFF182822,0xFF22362D,0xFFEEF3E9,0xFF93A49B,0xFFB2D85B),
+        AppPalette.OCEAN to PaletteTokens(0xFF62C4E0,0xFF398DA8,0xFF081A21,0xFF102A34,0xFF193A46,0xFFEAF8FC,0xFF91B4C0,0xFF62C4E0),
+        AppPalette.LAVENDER to PaletteTokens(0xFFC2AEFF,0xFF8871C4,0xFF171322,0xFF292137,0xFF392D4A,0xFFF5F0FF,0xFFB4A9C9,0xFFC2AEFF),
+        AppPalette.SUNSET to PaletteTokens(0xFFFFB477,0xFFB86C43,0xFF21140F,0xFF382319,0xFF4A3022,0xFFFFF1E6,0xFFC5A18A,0xFFFFB477),
+        AppPalette.ROSE to PaletteTokens(0xFFFFA9C4,0xFFB85F80,0xFF21131A,0xFF38212C,0xFF4A2B39,0xFFFFF0F5,0xFFC5A0AF,0xFFFFA9C4),
+        AppPalette.MIDNIGHT to PaletteTokens(0xFFAAB9FF,0xFF6679C5,0xFF101426,0xFF1C2440,0xFF293354,0xFFF0F2FF,0xFFA0AACB,0xFFAAB9FF),
+        AppPalette.MONOCHROME to PaletteTokens(0xFFE0E0E0,0xFF929292,0xFF111111,0xFF222222,0xFF303030,0xFFF5F5F5,0xFFB0B0B0,0xFFE0E0E0)
+    )
+    fun tokens(palette: AppPalette, darkMode: Boolean): PaletteTokens =
+        (if (darkMode) dark else light).getValue(palette)
+
+    fun colorScheme(palette: AppPalette, darkMode: Boolean): ColorScheme {
+        val p = tokens(palette, darkMode)
+        fun c(value: Long) = Color(value)
+        return if (darkMode) darkColorScheme(
+            primary=c(p.primary), secondary=c(p.secondary), tertiary=c(p.accent),
+            background=c(p.background), surface=c(p.surface), surfaceVariant=c(p.surfaceVariant),
+            onBackground=c(p.onBackground), onSurface=c(p.onBackground),
+            onSurfaceVariant=c(p.onSurfaceVariant), onPrimary=c(p.background)
+        ) else lightColorScheme(
+            primary=c(p.primary), secondary=c(p.secondary), tertiary=c(p.accent),
+            background=c(p.background), surface=c(p.surface), surfaceVariant=c(p.surfaceVariant),
+            onBackground=c(p.onBackground), onSurface=c(p.onBackground),
+            onSurfaceVariant=c(p.onSurfaceVariant), onPrimary=Color.White
+        )
+    }
+}
