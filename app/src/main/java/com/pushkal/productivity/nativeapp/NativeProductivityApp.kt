@@ -139,6 +139,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
     var fromDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var toDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var removeTasksForHoliday by remember { mutableStateOf(false) }
+    var holidayDeleteCategories by remember { mutableStateOf(setOf<String>()) }
     var occursOnHoliday by remember { mutableStateOf(false) }
     var editId by remember { mutableStateOf<String?>(null) }
     var focusMinutes by remember { mutableIntStateOf(25) }
@@ -406,9 +407,19 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                         OutlinedTextField(toDate, { toDate = it }, label = { Text("To (YYYY-MM-DD)") }, singleLine = true)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(removeTasksForHoliday, { removeTasksForHoliday = it })
-                            Text("Remove tasks during this period")
+                            Text("Choose task categories to remove")
                         }
-                        Text("Downtime entries are always kept. Tasks can be added on these dates later if marked as occurring on holidays.", style = MaterialTheme.typography.bodySmall)
+                        if (removeTasksForHoliday) {
+                            categories.filter { !it.isDowntime }.forEach { item ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(item.name in holidayDeleteCategories, { checked ->
+                                        holidayDeleteCategories = if (checked) holidayDeleteCategories + item.name else holidayDeleteCategories - item.name
+                                    })
+                                    Text(item.name)
+                                }
+                            }
+                        }
+                        Text("Downtime is always kept. Tasks marked as occurring on holidays are also kept.", style = MaterialTheme.typography.bodySmall)
                     }
                 },
                 confirmButton = {
@@ -421,12 +432,13 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                             scope.launch {
                             var day = startDay
                             while (!day.isAfter(endDay)) {
-                                dao.insertHoliday(HolidayRecord(date = day.toString(), title = "Day off", isMarkedByUser = true))
+                                dao.insertHoliday(HolidayRecord(date = day.toString(), title = "Day off", isMarkedByUser = true, markedCategoriesJson = org.json.JSONArray(holidayDeleteCategories.toList()).toString()))
                                 day = day.plusDays(1)
                             }
                             if (removeTasksForHoliday) dao.deleteTasksInRange(startDay.toString(), endDay.toString())
                             showHolidayEditor = false
                             removeTasksForHoliday = false
+                            holidayDeleteCategories = emptySet()
                             }
                         }
                     }) { Text("Mark days") }
