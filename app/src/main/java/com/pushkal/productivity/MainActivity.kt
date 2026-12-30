@@ -32,6 +32,8 @@ import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.documentfile.provider.DocumentFile
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.util.Base64
 import android.util.Log
 import java.security.SecureRandom
@@ -52,6 +54,19 @@ class MainActivity : ComponentActivity() {
     private var pendingNotificationPayload = ""
     private var notificationPermissionRequested = false
     private var needsUnlockAfterBackground = false
+
+    private fun applyImmersiveFullscreen() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyImmersiveFullscreen()
+    }
 
     private inner class AndroidBridge {
         @JavascriptInterface
@@ -337,6 +352,7 @@ class MainActivity : ComponentActivity() {
         // Keep Android system bars visually aligned with the original My Day web design.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         applySystemBarTheme(false)
+        applyImmersiveFullscreen()
         notificationPermissionLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
             if (granted && pendingNotificationPayload.isNotBlank()) scheduleNotificationsNow(pendingNotificationPayload)
             else if (!granted) {
