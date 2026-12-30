@@ -260,9 +260,15 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     onMarkHoliday = { showHolidayEditor = true }
                 )
                 NativeDestination.MORE -> MoreScreen(Modifier.padding(padding), onNavigate = { destination = it })
-                NativeDestination.HABITS -> RecordScreen(
-                    "Your habits", habits.map { Triple(it.id, it.title, it.scheduleJson) },
-                    onDelete = { id -> scope.launch { dao.deleteHabit(id) } }, modifier = Modifier.padding(padding)
+                NativeDestination.HABITS -> HabitScreen(
+                    habits, modifier = Modifier.padding(padding),
+                    onToggle = { habit -> scope.launch {
+                        val history = runCatching { org.json.JSONObject(habit.historyJson) }.getOrElse { org.json.JSONObject() }
+                        val today = LocalDate.now().toString()
+                        history.put(today, !history.optBoolean(today, false))
+                        dao.updateHabit(habit.copy(historyJson = history.toString()))
+                    } },
+                    onDelete = { id -> scope.launch { dao.deleteHabit(id) } }
                 )
                 NativeDestination.LIBRARY -> RecordScreen(
                     "Your library", library.map { Triple(it.id, it.title, "${it.itemType} · ${it.genre}") },
