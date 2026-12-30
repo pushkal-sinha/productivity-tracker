@@ -1158,7 +1158,11 @@ private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDe
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filtered, key = { it.id }) { item ->
-                    Card {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = true,
+                        enter = androidx.compose.animation.fadeIn(tween(320)) + androidx.compose.animation.slideInVertically(tween(320)) { it / 8 }
+                    ) {
+                    Card(shape = RoundedCornerShape(22.dp), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 when (item.kind.lowercase()) {
@@ -1178,6 +1182,7 @@ private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDe
                             }
                             IconButton(onClick = { onDelete(item.id) }) { Icon(Icons.Default.DeleteOutline, "Delete") }
                         }
+                    }
                     }
                 }
             }
@@ -1220,7 +1225,11 @@ private fun EventsScreen(events: List<EventRecord>, modifier: Modifier, onDelete
         if (filtered.isEmpty()) EmptyState(if (events.isEmpty()) "No events added yet." else "No events in this section.")
         else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(filtered, key = { it.id }) { event ->
-                Card {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = true,
+                    enter = androidx.compose.animation.fadeIn(tween(320)) + androidx.compose.animation.slideInVertically(tween(320)) { it / 8 }
+                ) {
+                Card(shape = RoundedCornerShape(22.dp), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(event.title, style = MaterialTheme.typography.titleMedium)
@@ -1228,6 +1237,7 @@ private fun EventsScreen(events: List<EventRecord>, modifier: Modifier, onDelete
                         }
                         IconButton(onClick = { onDelete(event.id) }) { Icon(Icons.Default.DeleteOutline, "Delete event") }
                     }
+                }
                 }
             }
         }
@@ -1315,7 +1325,11 @@ private fun HabitScreen(habits: List<HabitRecord>, modifier: Modifier, onToggle:
             items(habits, key = { it.id }) { habit ->
                 val history = remember(habit.historyJson) { runCatching { org.json.JSONObject(habit.historyJson) }.getOrElse { org.json.JSONObject() } }
                 val checked = history.optBoolean(today, false)
-                Card { Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = true,
+                    enter = androidx.compose.animation.fadeIn(tween(320)) + androidx.compose.animation.slideInVertically(tween(320)) { it / 8 }
+                ) {
+                Card(shape = RoundedCornerShape(22.dp), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) { Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked, { onToggle(habit) })
                     Column(Modifier.weight(1f)) {
                         Text(habit.title, style = MaterialTheme.typography.titleMedium)
@@ -1323,6 +1337,7 @@ private fun HabitScreen(habits: List<HabitRecord>, modifier: Modifier, onToggle:
                     }
                     IconButton(onClick = { onDelete(habit.id) }) { Icon(Icons.Default.DeleteOutline, "Delete habit") }
                 } }
+                }
             }
         }
     }
