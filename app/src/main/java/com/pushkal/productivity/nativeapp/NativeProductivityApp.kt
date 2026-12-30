@@ -6,31 +6,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.SelfImprovement
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.room.Room
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 private enum class NativeDestination(val label: String) {
-    HOME("My Day"), INSIGHTS("Insights"), DOWNTIME("Downtime"), EVENTS("Events"), SETTINGS("Settings")
+    HOME("My Day"), INSIGHTS("Insights"), DOWNTIME("Downtime"), EVENTS("Events"),
+    MORE("More"), HABITS("Habits"), LIBRARY("Library"), HOLIDAYS("Holidays"),
+    CATEGORIES("Categories"), FOCUS("Focus"), SETTINGS("Settings")
 }
 
-/**
- * Native Compose application shell. This is the first screen layer of the staged
- * migration; the legacy launcher remains active until every workflow and import path
- * has been migrated and verified.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NativeProductivityApp(context: Context) {
@@ -39,25 +30,53 @@ fun NativeProductivityApp(context: Context) {
     val tasks by dao.observeTasks().collectAsState(initial = emptyList())
     val downtime by dao.observeDowntime().collectAsState(initial = emptyList())
     val events by dao.observeEvents().collectAsState(initial = emptyList())
+    val holidays by dao.observeHolidays().collectAsState(initial = emptyList())
+    val categories by dao.observeCategories().collectAsState(initial = emptyList())
+    val habits by dao.observeHabits().collectAsState(initial = emptyList())
+    val library by dao.observeLibraryItems().collectAsState(initial = emptyList())
+    val sessions by dao.observeFocusSessions().collectAsState(initial = emptyList())
+    val rules by dao.observeNotificationRules().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+
     var destination by remember { mutableStateOf(NativeDestination.HOME) }
-    var showAddTask by remember { mutableStateOf(false) }
-    var taskTitle by remember { mutableStateOf("") }
-    var taskCategory by remember { mutableStateOf("Personal") }
+    var selectedDate by remember { mutableStateOf(LocalDate.now().toString()) }
+    var showEditor by remember { mutableStateOf(false) }
+    var showHolidayEditor by remember { mutableStateOf(false) }
     var palette by remember { mutableStateOf(AppPalette.FOREST) }
     var appearance by remember { mutableStateOf(AppearanceMode.SYSTEM) }
+    var title by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Personal") }
+    var start by remember { mutableStateOf("09:00") }
+    var end by remember { mutableStateOf("10:00") }
+    var notes by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf("sleep") }
+    var date by remember { mutableStateOf(LocalDate.now().toString()) }
+    var priority by remember { mutableStateOf("normal") }
+    var fromDate by remember { mutableStateOf(LocalDate.now().toString()) }
+    var toDate by remember { mutableStateOf(LocalDate.now().toString()) }
+    var removeTasksForHoliday by remember { mutableStateOf(false) }
+    var occursOnHoliday by remember { mutableStateOf(false) }
+    var editId by remember { mutableStateOf<String?>(null) }
+    var focusMinutes by remember { mutableIntStateOf(25) }
+    var paletteExpanded by remember { mutableStateOf(false) }
+    var appearanceExpanded by remember { mutableStateOf(false) }
+
     val dark = when (appearance) {
         AppearanceMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
         AppearanceMode.LIGHT -> false
         AppearanceMode.DARK -> true
     }
-
     LaunchedEffect(Unit) {
         DemoDataSeeder(database).seedIfEmpty()
-        val savedPalette = dao.getSetting("app_theme")?.value
-        palette = AppPalette.entries.firstOrNull { it.name.equals(savedPalette, true) } ?: AppPalette.FOREST
-        val savedAppearance = dao.getSetting("appearance_mode")?.value
-        appearance = AppearanceMode.entries.firstOrNull { it.name.equals(savedAppearance, true) } ?: AppearanceMode.SYSTEM
+        palette = AppPalette.entries.firstOrNull { it.name.equals(dao.getSetting("app_theme")?.value, true) } ?: AppPalette.FOREST
+        appearance = AppearanceMode.entries.firstOrNull { it.name.equals(dao.getSetting("appearance_mode")?.value, true) } ?: AppearanceMode.SYSTEM
+    }
+
+    fun openEditor() {
+        title = ""; notes = ""; start = "09:00"; end = "10:00"; date = selectedDate
+        category = categories.firstOrNull { !it.isDowntime }?.name ?: "Personal"
+        kind = "sleep"; priority = "normal"; occursOnHoliday = false; editId = null
+        showEditor = true
     }
 
     MaterialTheme(colorScheme = NativePalettes.colorScheme(palette, dark)) {
@@ -65,27 +84,30 @@ fun NativeProductivityApp(context: Context) {
             topBar = {
                 TopAppBar(
                     title = { Text(destination.label, style = MaterialTheme.typography.titleLarge) },
+                    navigationIcon = {
+                        if (destination !in listOf(NativeDestination.HOME, NativeDestination.INSIGHTS, NativeDestination.DOWNTIME, NativeDestination.EVENTS, NativeDestination.MORE)) {
+                            IconButton(onClick = { destination = NativeDestination.MORE }) { Icon(Icons.Default.ArrowBack, "Back") }
+                        }
+                    },
                     actions = {
                         if (destination == NativeDestination.HOME) {
-                            IconButton(onClick = { showAddTask = true }) {
-                                Icon(Icons.Default.Add, contentDescription = "Add task")
-                            }
+                            IconButton(onClick = { selectedDate = LocalDate.now().toString() }) { Icon(Icons.Default.Today, "Today") }
                         }
                     }
                 )
             },
             bottomBar = {
                 NavigationBar {
-                    NativeDestination.entries.forEach { item ->
+                    listOf(NativeDestination.HOME, NativeDestination.INSIGHTS, NativeDestination.DOWNTIME, NativeDestination.EVENTS, NativeDestination.MORE).forEach { item ->
                         val icon = when (item) {
                             NativeDestination.HOME -> Icons.Default.Home
                             NativeDestination.INSIGHTS -> Icons.Default.BarChart
                             NativeDestination.DOWNTIME -> Icons.Default.SelfImprovement
                             NativeDestination.EVENTS -> Icons.Default.CalendarMonth
-                            NativeDestination.SETTINGS -> Icons.Default.Settings
+                            else -> Icons.Default.Menu
                         }
                         NavigationBarItem(
-                            selected = destination == item,
+                            selected = destination == item || (item == NativeDestination.MORE && destination in listOf(NativeDestination.HABITS, NativeDestination.LIBRARY, NativeDestination.HOLIDAYS, NativeDestination.CATEGORIES, NativeDestination.FOCUS, NativeDestination.SETTINGS)),
                             onClick = { destination = item },
                             icon = { Icon(icon, contentDescription = item.label) },
                             label = { Text(item.label) }
@@ -94,82 +116,200 @@ fun NativeProductivityApp(context: Context) {
                 }
             },
             floatingActionButton = {
-                if (destination == NativeDestination.HOME) {
-                    FloatingActionButton(onClick = { showAddTask = true }) {
-                        Icon(Icons.Default.Add, contentDescription = "Add task")
-                    }
+                if (destination in listOf(NativeDestination.HOME, NativeDestination.DOWNTIME, NativeDestination.EVENTS, NativeDestination.HABITS, NativeDestination.LIBRARY, NativeDestination.CATEGORIES)) {
+                    FloatingActionButton(onClick = { openEditor() }) { Icon(Icons.Default.Add, "Add") }
                 }
             }
         ) { padding ->
             when (destination) {
                 NativeDestination.HOME -> HomeScreen(
-                    tasks.filter { it.date == LocalDate.now().toString() },
+                    tasks.filter { it.date == selectedDate }, selectedDate,
+                    onDateChange = { selectedDate = it },
                     modifier = Modifier.padding(padding),
-                    onToggle = { task -> scope.launch { dao.updateTask(task.copy(completed = !task.completed, updatedAt = System.currentTimeMillis())) } }
+                    onToggle = { task -> scope.launch { dao.updateTask(task.copy(completed = !task.completed, updatedAt = System.currentTimeMillis())) } },
+                    onDelete = { task -> scope.launch { dao.deleteTask(task.id) } }
                 )
-                NativeDestination.INSIGHTS -> InsightsScreen(tasks, Modifier.padding(padding))
-                NativeDestination.DOWNTIME -> SimpleRecordScreen(
-                    title = "Your downtime", empty = "No downtime logged yet.",
-                    rows = downtime.map { "${it.title} · ${it.kind} · ${it.date}" },
-                    modifier = Modifier.padding(padding)
+                NativeDestination.INSIGHTS -> InsightsScreen(tasks, downtime, sessions, Modifier.padding(padding))
+                NativeDestination.DOWNTIME -> RecordScreen(
+                    "Downtime log", downtime.map { Triple(it.id, "${it.title} · ${it.kind}", "${it.date}  ${it.startTime}–${it.endTime}") },
+                    onDelete = { id -> scope.launch { dao.deleteDowntime(id) } }, modifier = Modifier.padding(padding)
                 )
-                NativeDestination.EVENTS -> SimpleRecordScreen(
-                    title = "Upcoming events", empty = "No events added yet.",
-                    rows = events.sortedBy { it.date }.map { "${it.title} · ${it.date}" },
-                    modifier = Modifier.padding(padding)
+                NativeDestination.EVENTS -> EventsScreen(
+                    events, Modifier.padding(padding),
+                    onDelete = { id -> scope.launch { dao.deleteEvent(id) } },
+                    onMarkHoliday = { showHolidayEditor = true }
                 )
+                NativeDestination.MORE -> MoreScreen(Modifier.padding(padding), onNavigate = { destination = it })
+                NativeDestination.HABITS -> RecordScreen(
+                    "Your habits", habits.map { Triple(it.id, it.title, it.scheduleJson) },
+                    onDelete = { id -> scope.launch { dao.deleteHabit(id) } }, modifier = Modifier.padding(padding)
+                )
+                NativeDestination.LIBRARY -> RecordScreen(
+                    "Your library", library.map { Triple(it.id, it.title, "${it.itemType} · ${it.genre}") },
+                    onDelete = { id -> scope.launch { dao.deleteLibraryItem(id) } }, modifier = Modifier.padding(padding)
+                )
+                NativeDestination.HOLIDAYS -> RecordScreen(
+                    "Marked holidays", holidays.map { Triple(it.id, it.title, it.date) },
+                    onDelete = { id -> scope.launch { dao.deleteHoliday(id) } }, modifier = Modifier.padding(padding),
+                    headerAction = { TextButton(onClick = { showHolidayEditor = true }) { Text("Mark days off") } }
+                )
+                NativeDestination.CATEGORIES -> RecordScreen(
+                    "Categories", categories.map { Triple(it.id, it.name, if (it.isDowntime) "Downtime" else "Task") },
+                    onDelete = { id -> scope.launch { dao.deleteCategory(id) } }, modifier = Modifier.padding(padding)
+                )
+                NativeDestination.FOCUS -> FocusScreen(sessions, focusMinutes, { focusMinutes = it }, {
+                    scope.launch { dao.insertFocusSession(FocusSessionRecord(startedAt = System.currentTimeMillis(), durationMinutes = focusMinutes, completed = true)) }
+                }, Modifier.padding(padding))
                 NativeDestination.SETTINGS -> SettingsScreen(
-                    palette, appearance,
-                    onPalette = { value ->
-                        palette = value
-                        scope.launch { dao.putSetting(AppSettingRecord("app_theme", value.name.lowercase())) }
-                    },
-                    onAppearance = { value ->
-                        appearance = value
-                        scope.launch { dao.putSetting(AppSettingRecord("appearance_mode", value.name.lowercase())) }
-                    },
-                    modifier = Modifier.padding(padding)
+                    palette, appearance, paletteExpanded, appearanceExpanded,
+                    onPaletteExpanded = { paletteExpanded = it }, onAppearanceExpanded = { appearanceExpanded = it },
+                    onPalette = { value -> palette = value; scope.launch { dao.putSetting(AppSettingRecord("app_theme", value.name.lowercase())) } },
+                    onAppearance = { value -> appearance = value; scope.launch { dao.putSetting(AppSettingRecord("appearance_mode", value.name.lowercase())) } },
+                    notificationCount = rules.size, modifier = Modifier.padding(padding)
                 )
             }
         }
-    }
 
-    if (showAddTask) {
-        AlertDialog(
-            onDismissRequest = { showAddTask = false },
-            title = { Text("New task") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(taskTitle, { taskTitle = it }, label = { Text("Task name") }, singleLine = true)
-                    OutlinedTextField(taskCategory, { taskCategory = it }, label = { Text("Category") }, singleLine = true)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val title = taskTitle.trim()
-                    if (title.isNotEmpty()) scope.launch {
-                        dao.insertTask(TaskRecord(title = title, date = LocalDate.now().toString(), category = taskCategory.trim().ifBlank { "Personal" }))
-                        taskTitle = ""
-                        taskCategory = "Personal"
-                        showAddTask = false
+        if (showEditor) {
+            AlertDialog(
+                onDismissRequest = { showEditor = false },
+                title = { Text(when (destination) {
+                    NativeDestination.DOWNTIME -> "Add downtime"
+                    NativeDestination.EVENTS -> "Add event"
+                    NativeDestination.HABITS -> "Add habit"
+                    NativeDestination.LIBRARY -> "Add to library"
+                    NativeDestination.CATEGORIES -> "Add category"
+                    else -> "New task"
+                }) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(title, { title = it }, label = { Text("Name") }, singleLine = true)
+                        when (destination) {
+                            NativeDestination.HOME -> {
+                                OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true)
+                                OutlinedTextField(category, { category = it }, label = { Text("Category") }, singleLine = true)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(start, { start = it }, label = { Text("Start") }, modifier = Modifier.weight(1f), singleLine = true)
+                                    OutlinedTextField(end, { end = it }, label = { Text("End") }, modifier = Modifier.weight(1f), singleLine = true)
+                                }
+                                OutlinedTextField(priority, { priority = it }, label = { Text("Priority: normal / high") }, singleLine = true)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(occursOnHoliday, { occursOnHoliday = it })
+                                    Text("Occurs on holidays")
+                                }
+                            }
+                            NativeDestination.DOWNTIME -> {
+                                OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true)
+                                OutlinedTextField(kind, { kind = it }, label = { Text("Type: sleep, travel, relax, etc.") }, singleLine = true)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(start, { start = it }, label = { Text("Start") }, modifier = Modifier.weight(1f), singleLine = true)
+                                    OutlinedTextField(end, { end = it }, label = { Text("End") }, modifier = Modifier.weight(1f), singleLine = true)
+                                }
+                            }
+                            NativeDestination.EVENTS -> {
+                                OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true)
+                                OutlinedTextField(kind, { kind = it }, label = { Text("Event type") }, singleLine = true)
+                            }
+                            NativeDestination.HABITS -> OutlinedTextField(notes, { notes = it }, label = { Text("Schedule / frequency") })
+                            NativeDestination.LIBRARY -> {
+                                OutlinedTextField(kind, { kind = it }, label = { Text("Type: book, movie, series, etc.") }, singleLine = true)
+                                OutlinedTextField(category, { category = it }, label = { Text("Genre") }, singleLine = true)
+                                OutlinedTextField(notes, { notes = it }, label = { Text("Notes") })
+                            }
+                            NativeDestination.CATEGORIES -> {
+                                OutlinedTextField(category, { category = it }, label = { Text("Color hex") }, singleLine = true)
+                                OutlinedTextField(kind, { kind = it }, label = { Text("Icon name") }, singleLine = true)
+                            }
+                            else -> Unit
+                        }
+                        if (destination !in listOf(NativeDestination.HABITS, NativeDestination.LIBRARY, NativeDestination.CATEGORIES)) {
+                            OutlinedTextField(notes, { notes = it }, label = { Text("Notes") })
+                        }
                     }
-                }) { Text("Add task") }
-            },
-            dismissButton = { TextButton(onClick = { showAddTask = false }) { Text("Cancel") } }
-        )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val clean = title.trim()
+                        if (clean.isNotEmpty()) scope.launch {
+                            when (destination) {
+                                NativeDestination.HOME -> runCatching {
+                                    dao.insertTask(TaskRecord(title = clean, date = date, startTime = start, endTime = end,
+                                        category = category, priority = priority.lowercase(), occursOnHoliday = occursOnHoliday, notes = notes))
+                                }
+                                NativeDestination.DOWNTIME -> runCatching {
+                                    dao.insertDowntime(DowntimeRecord(title = clean, kind = kind, date = date, startTime = start, endTime = end, notes = notes))
+                                }
+                                NativeDestination.EVENTS -> runCatching {
+                                    dao.insertEvent(EventRecord(title = clean, eventType = kind, date = date))
+                                }
+                                NativeDestination.HABITS -> dao.insertHabit(HabitRecord(title = clean, scheduleJson = notes))
+                                NativeDestination.LIBRARY -> dao.insertLibraryItem(LibraryRecord(title = clean, itemType = kind, genre = category, notes = notes))
+                                NativeDestination.CATEGORIES -> dao.insertCategory(CategoryRecord(name = clean, color = category, icon = kind, isDowntime = false))
+                                else -> Unit
+                            }
+                            showEditor = false
+                        }
+                    }) { Text("Save") }
+                },
+                dismissButton = { TextButton(onClick = { showEditor = false }) { Text("Cancel") } }
+            )
+        }
+
+        if (showHolidayEditor) {
+            AlertDialog(
+                onDismissRequest = { showHolidayEditor = false },
+                title = { Text("Mark holidays / days off") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(fromDate, { fromDate = it }, label = { Text("From (YYYY-MM-DD)") }, singleLine = true)
+                        OutlinedTextField(toDate, { toDate = it }, label = { Text("To (YYYY-MM-DD)") }, singleLine = true)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(removeTasksForHoliday, { removeTasksForHoliday = it })
+                            Text("Remove tasks during this period")
+                        }
+                        Text("Downtime entries are always kept. Tasks can be added on these dates later if marked as occurring on holidays.", style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val from = runCatching { LocalDate.parse(fromDate) }.getOrNull()
+                        val to = runCatching { LocalDate.parse(toDate) }.getOrNull()
+                        if (from != null && to != null && !to.isBefore(from) && ChronoUnit.DAYS.between(from, to) <= 366) scope.launch {
+                            var day = from
+                            while (!day.isAfter(to)) {
+                                dao.insertHoliday(HolidayRecord(date = day.toString(), title = "Day off", isMarkedByUser = true))
+                                day = day.plusDays(1)
+                            }
+                            if (removeTasksForHoliday) dao.deleteTasksInRange(from.toString(), to.toString())
+                            showHolidayEditor = false
+                            removeTasksForHoliday = false
+                        }
+                    }) { Text("Mark days") }
+                },
+                dismissButton = { TextButton(onClick = { showHolidayEditor = false }) { Text("Cancel") } }
+            )
+        }
     }
 }
 
 @Composable
-private fun HomeScreen(tasks: List<TaskRecord>, modifier: Modifier = Modifier, onToggle: (TaskRecord) -> Unit) {
+private fun HomeScreen(
+    tasks: List<TaskRecord>, selectedDate: String, onDateChange: (String) -> Unit,
+    modifier: Modifier = Modifier, onToggle: (TaskRecord) -> Unit, onDelete: (TaskRecord) -> Unit
+) {
     val done = tasks.count { it.completed }
-    Column(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
-        Text(LocalDate.now().toString(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
+    Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(selectedDate, onDateChange, label = { Text("Selected day") }, modifier = Modifier.weight(1f), singleLine = true)
+            IconButton(onClick = { onDateChange(LocalDate.now().toString()) }) { Icon(Icons.Default.Today, "Today") }
+            IconButton(onClick = { runCatching { onDateChange(LocalDate.parse(selectedDate).minusDays(1).toString()) } }) { Icon(Icons.Default.ChevronLeft, "Previous day") }
+            IconButton(onClick = { runCatching { onDateChange(LocalDate.parse(selectedDate).plusDays(1).toString()) } }) { Icon(Icons.Default.ChevronRight, "Next day") }
+        }
+        Spacer(Modifier.height(12.dp))
         Text("Today’s focus", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(Modifier.fillMaxWidth().padding(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp)) {
                 Text("Daily progress", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 LinearProgressIndicator(progress = { if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size }, modifier = Modifier.fillMaxWidth())
@@ -177,23 +317,20 @@ private fun HomeScreen(tasks: List<TaskRecord>, modifier: Modifier = Modifier, o
                 Text("$done of ${tasks.size} tasks completed", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
         Text("Tasks", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
-        if (tasks.isEmpty()) {
-            EmptyState("Nothing planned for today. Add a task to get started.")
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(tasks, key = { it.id }) { task ->
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = task.completed, onCheckedChange = { onToggle(task) })
-                            Column(Modifier.weight(1f)) {
-                                Text(task.title, style = MaterialTheme.typography.titleMedium)
-                                Text("${task.startTime}–${task.endTime} · ${task.category}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            if (task.completed) Icon(Icons.Default.CheckCircle, contentDescription = "Completed", tint = MaterialTheme.colorScheme.primary)
+        if (tasks.isEmpty()) EmptyState("Nothing planned for this date. Add a task to get started.")
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(tasks, key = { it.id }) { task ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(task.completed, { onToggle(task) })
+                        Column(Modifier.weight(1f)) {
+                            Text(task.title, style = MaterialTheme.typography.titleMedium)
+                            Text("${task.startTime}–${task.endTime} · ${task.category} · ${task.priority}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        IconButton(onClick = { onDelete(task) }) { Icon(Icons.Default.DeleteOutline, "Delete task") }
                     }
                 }
             }
@@ -202,30 +339,117 @@ private fun HomeScreen(tasks: List<TaskRecord>, modifier: Modifier = Modifier, o
 }
 
 @Composable
-private fun InsightsScreen(tasks: List<TaskRecord>, modifier: Modifier = Modifier) {
+private fun InsightsScreen(tasks: List<TaskRecord>, downtime: List<DowntimeRecord>, sessions: List<FocusSessionRecord>, modifier: Modifier = Modifier) {
     val completed = tasks.count { it.completed }
     val rate = if (tasks.isEmpty()) 0 else completed * 100 / tasks.size
-    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Your consistency", style = MaterialTheme.typography.headlineMedium)
-        Card(shape = RoundedCornerShape(24.dp)) {
-            Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                Text("$rate%", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
-                Text("Completion across ${tasks.size} recorded tasks")
-                Spacer(Modifier.height(12.dp))
-                LinearProgressIndicator(progress = { rate / 100f }, modifier = Modifier.fillMaxWidth())
+    val categories = tasks.groupBy { it.category }.mapValues { it.value.count { task -> task.completed } }
+    Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Your productivity", style = MaterialTheme.typography.headlineMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricCard("Completion", "$rate%", Modifier.weight(1f))
+            MetricCard("Tasks", tasks.size.toString(), Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricCard("Downtime", downtime.size.toString(), Modifier.weight(1f))
+            MetricCard("Focus sessions", sessions.size.toString(), Modifier.weight(1f))
+        }
+        Card {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text("Completion by category", style = MaterialTheme.typography.titleMedium)
+                categories.forEach { (name, count) ->
+                    Text("$name · $count completed", modifier = Modifier.padding(top = 8.dp))
+                }
+                if (categories.isEmpty()) Text("Add tasks to see category insights.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Text("$completed completed", style = MaterialTheme.typography.titleMedium)
-        Text("${tasks.size - completed} remaining", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun SimpleRecordScreen(title: String, empty: String, rows: List<String>, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineMedium)
-        if (rows.isEmpty()) EmptyState(empty) else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(rows) { row -> Card { Text(row, Modifier.fillMaxWidth().padding(16.dp)) } }
+private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier) { Column(Modifier.padding(16.dp)) { Text(value, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary); Text(label, style = MaterialTheme.typography.bodySmall) } }
+}
+
+@Composable
+private fun EventsScreen(events: List<EventRecord>, modifier: Modifier, onDelete: (String) -> Unit, onMarkHoliday: () -> Unit) {
+    Column(modifier.fillMaxSize().padding(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Upcoming events", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = onMarkHoliday) { Text("Days off") }
+        }
+        if (events.isEmpty()) EmptyState("No events added yet.")
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(events, key = { it.id }) { event ->
+                Card { Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text(event.title, style = MaterialTheme.typography.titleMedium); Text("${event.date} · ${event.eventType}", style = MaterialTheme.typography.bodySmall) }
+                    IconButton(onClick = { onDelete(event.id) }) { Icon(Icons.Default.DeleteOutline, "Delete event") }
+                } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordScreen(
+    title: String, rows: List<Triple<String, String, String>>, onDelete: (String) -> Unit,
+    modifier: Modifier = Modifier, headerAction: (@Composable () -> Unit)? = null
+) {
+    Column(modifier.fillMaxSize().padding(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            headerAction?.invoke()
+        }
+        Spacer(Modifier.height(8.dp))
+        if (rows.isEmpty()) EmptyState("Nothing here yet. Use + to add your first item.")
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(rows, key = { it.first }) { (id, heading, detail) ->
+                Card { Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text(heading, style = MaterialTheme.typography.titleMedium); Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    IconButton(onClick = { onDelete(id) }) { Icon(Icons.Default.DeleteOutline, "Delete") }
+                } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreScreen(modifier: Modifier, onNavigate: (NativeDestination) -> Unit) {
+    val entries = listOf(
+        NativeDestination.HABITS to "Build routines and track habits",
+        NativeDestination.LIBRARY to "Books, films, series and saved items",
+        NativeDestination.HOLIDAYS to "Mark date ranges as days off",
+        NativeDestination.CATEGORIES to "Manage task and downtime categories",
+        NativeDestination.FOCUS to "Log focused work sessions",
+        NativeDestination.SETTINGS to "Themes, appearance and app preferences"
+    )
+    Column(modifier.fillMaxSize().padding(18.dp)) {
+        Text("More tools", style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(12.dp))
+        entries.forEach { (destination, description) ->
+            Card(onClick = { onNavigate(destination) }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text(destination.label, style = MaterialTheme.typography.titleMedium); Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FocusScreen(sessions: List<FocusSessionRecord>, minutes: Int, onMinutes: (Int) -> Unit, onLog: () -> Unit, modifier: Modifier) {
+    Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Focus sessions", style = MaterialTheme.typography.headlineMedium)
+        Text("Choose a session length and log a completed focus block.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf(15, 25, 45, 60).forEach { value ->
+                FilterChip(selected = minutes == value, onClick = { onMinutes(value) }, label = { Text("$value min") })
+            }
+        }
+        Button(onClick = onLog, modifier = Modifier.fillMaxWidth()) { Text("Log completed session") }
+        Text("History · ${sessions.size} sessions", style = MaterialTheme.typography.titleMedium)
+        sessions.take(30).forEach { session ->
+            Card { Text("${session.durationMinutes} minutes · ${java.time.Instant.ofEpochMilli(session.startedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()}", Modifier.fillMaxWidth().padding(14.dp)) }
         }
     }
 }
@@ -233,27 +457,35 @@ private fun SimpleRecordScreen(title: String, empty: String, rows: List<String>,
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsScreen(
-    palette: AppPalette, appearance: AppearanceMode,
+    palette: AppPalette, appearance: AppearanceMode, paletteExpanded: Boolean, appearanceExpanded: Boolean,
+    onPaletteExpanded: (Boolean) -> Unit, onAppearanceExpanded: (Boolean) -> Unit,
     onPalette: (AppPalette) -> Unit, onAppearance: (AppearanceMode) -> Unit,
-    modifier: Modifier = Modifier
+    notificationCount: Int, modifier: Modifier = Modifier
 ) {
-    var paletteExpanded by remember { mutableStateOf(false) }
-    var appearanceExpanded by remember { mutableStateOf(false) }
-    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Appearance", style = MaterialTheme.typography.headlineMedium)
-        ExposedDropdownMenuBox(expanded = paletteExpanded, onExpandedChange = { paletteExpanded = it }) {
-            OutlinedTextField(palette.label, {}, readOnly = true, label = { Text("Theme") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(paletteExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
-            ExposedDropdownMenu(expanded = paletteExpanded, onDismissRequest = { paletteExpanded = false }) {
-                AppPalette.entries.forEach { value -> DropdownMenuItem(text = { Text(value.label) }, onClick = { onPalette(value); paletteExpanded = false }) }
+        ExposedDropdownMenuBox(expanded = paletteExpanded, onExpandedChange = onPaletteExpanded) {
+            OutlinedTextField(palette.label, {}, readOnly = true, label = { Text("Color theme") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(paletteExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+            ExposedDropdownMenu(expanded = paletteExpanded, onDismissRequest = { onPaletteExpanded(false) }) {
+                AppPalette.entries.forEach { value -> DropdownMenuItem(text = { Text(value.label) }, onClick = { onPalette(value); onPaletteExpanded(false) }) }
             }
         }
-        ExposedDropdownMenuBox(expanded = appearanceExpanded, onExpandedChange = { appearanceExpanded = it }) {
+        ExposedDropdownMenuBox(expanded = appearanceExpanded, onExpandedChange = onAppearanceExpanded) {
             OutlinedTextField(appearance.name.lowercase().replaceFirstChar { it.uppercase() }, {}, readOnly = true, label = { Text("Appearance mode") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(appearanceExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
-            ExposedDropdownMenu(expanded = appearanceExpanded, onDismissRequest = { appearanceExpanded = false }) {
-                AppearanceMode.entries.forEach { value -> DropdownMenuItem(text = { Text(value.name.lowercase().replaceFirstChar { it.uppercase() }) }, onClick = { onAppearance(value); appearanceExpanded = false }) }
+            ExposedDropdownMenu(expanded = appearanceExpanded, onDismissRequest = { onAppearanceExpanded(false) }) {
+                AppearanceMode.entries.forEach { value -> DropdownMenuItem(text = { Text(value.name.lowercase().replaceFirstChar { it.uppercase() }) }, onClick = { onAppearance(value); onAppearanceExpanded(false) }) }
             }
         }
-        Text("Native Android interface · Jetpack Compose + Material 3", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Card { Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text("Notifications", style = MaterialTheme.typography.titleMedium)
+            Text("$notificationCount reminder rules configured", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Notification scheduling will be connected to the native reminder receiver in the integration pass.", style = MaterialTheme.typography.bodySmall)
+        } }
+        Card { Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text("Data & sync", style = MaterialTheme.typography.titleMedium)
+            Text("Excel workbook linking and full two-way sync are being moved into the native Android storage picker.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } }
+        Text("Native Android · Jetpack Compose · Material 3", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
