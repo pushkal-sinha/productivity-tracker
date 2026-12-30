@@ -424,22 +424,25 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        val from = runCatching { LocalDate.parse(fromDate) }.getOrNull()
-                        val to = runCatching { LocalDate.parse(toDate) }.getOrNull()
-                        if (from != null && to != null && !to.isBefore(from) && ChronoUnit.DAYS.between(from, to) <= 366) {
-                            val startDay = from
-                            val endDay = to
-                            scope.launch {
+                        val parsedFrom = runCatching { LocalDate.parse(fromDate) }.getOrNull()
+                        val parsedTo = runCatching { LocalDate.parse(toDate) }.getOrNull()
+                        val range = if (parsedFrom != null && parsedTo != null && !parsedTo.isBefore(parsedFrom) &&
+                            ChronoUnit.DAYS.between(parsedFrom, parsedTo) <= 366) Pair(parsedFrom, parsedTo) else null
+                        if (range != null) scope.launch {
+                            val startDay = range.first
+                            val endDay = range.second
                             var day = startDay
                             while (!day.isAfter(endDay)) {
-                                dao.insertHoliday(HolidayRecord(date = day.toString(), title = "Day off", isMarkedByUser = true, markedCategoriesJson = org.json.JSONArray(holidayDeleteCategories.toList()).toString()))
+                                dao.insertHoliday(HolidayRecord(date = day.toString(), title = "Day off", isMarkedByUser = true,
+                                    markedCategoriesJson = org.json.JSONArray(holidayDeleteCategories.toList()).toString()))
                                 day = day.plusDays(1)
                             }
-                            if (removeTasksForHoliday) dao.deleteTasksInRange(startDay.toString(), endDay.toString())
+                            if (removeTasksForHoliday && holidayDeleteCategories.isNotEmpty()) {
+                                dao.deleteTasksInRange(startDay.toString(), endDay.toString(), holidayDeleteCategories.toList())
+                            }
                             showHolidayEditor = false
                             removeTasksForHoliday = false
                             holidayDeleteCategories = emptySet()
-                            }
                         }
                     }) { Text("Mark days") }
                 },
