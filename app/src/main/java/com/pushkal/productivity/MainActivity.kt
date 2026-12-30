@@ -201,8 +201,10 @@ class MainActivity : ComponentActivity() {
 
     private fun updateLocalTasks(tasks: JSONArray, message: String) {
         val quoted = JSONObject.quote(tasks.toString())
+        // Update the mounted React state directly. Reloading the WebView briefly paints
+        // its default light background before the saved appearance preferences initialise.
         webView.evaluateJavascript(
-            "(function(v){localStorage.setItem('tasks',v);location.reload();})(JSON.parse($quoted));",
+            "(function(v){localStorage.setItem('tasks',v);var data=JSON.parse(v);if(typeof window.__applySyncedTasks==='function'){window.__applySyncedTasks(data);}else{location.reload();}})($quoted);",
             null
         )
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
