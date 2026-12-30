@@ -30,6 +30,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build APK
+        id: build_apk
         run: gradle :app:assembleDebug
 
       - name: Run unit tests
@@ -43,6 +44,7 @@ jobs:
           exit $result
 
       - name: Upload APK artifact
+        if: always() && steps.build_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: productivity-tracker-debug-apk
