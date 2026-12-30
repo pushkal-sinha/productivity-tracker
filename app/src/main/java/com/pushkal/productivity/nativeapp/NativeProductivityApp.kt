@@ -332,15 +332,19 @@ fun NativeProductivityApp(context: Context) {
                     TextButton(onClick = {
                         val from = runCatching { LocalDate.parse(fromDate) }.getOrNull()
                         val to = runCatching { LocalDate.parse(toDate) }.getOrNull()
-                        if (from != null && to != null && !to.isBefore(from) && ChronoUnit.DAYS.between(from, to) <= 366) scope.launch {
-                            var day = from
-                            while (!day.isAfter(to)) {
+                        if (from != null && to != null && !to.isBefore(from) && ChronoUnit.DAYS.between(from, to) <= 366) {
+                            val startDay = from
+                            val endDay = to
+                            scope.launch {
+                            var day = startDay
+                            while (!day.isAfter(endDay)) {
                                 dao.insertHoliday(HolidayRecord(date = day.toString(), title = "Day off", isMarkedByUser = true))
                                 day = day.plusDays(1)
                             }
-                            if (removeTasksForHoliday) dao.deleteTasksInRange(from.toString(), to.toString())
+                            if (removeTasksForHoliday) dao.deleteTasksInRange(startDay.toString(), endDay.toString())
                             showHolidayEditor = false
                             removeTasksForHoliday = false
+                            }
                         }
                     }) { Text("Mark days") }
                 },
