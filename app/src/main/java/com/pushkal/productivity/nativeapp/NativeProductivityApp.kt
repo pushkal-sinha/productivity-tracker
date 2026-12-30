@@ -285,6 +285,9 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     onPalette = { value -> palette = value; scope.launch { dao.putSetting(AppSettingRecord("app_theme", value.name.lowercase())) } },
                     onAppearance = { value -> appearance = value; scope.launch { dao.putSetting(AppSettingRecord("appearance_mode", value.name.lowercase())) } },
                     notificationCount = rules.size,
+                    pinEnabled = pinEnabled,
+                    onConfigurePin = onConfigurePin,
+                    onLockNow = onLockNow,
                     notificationStatus = notificationStatus,
                     onScheduleReminders = {
                         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -602,7 +605,8 @@ private fun SettingsScreen(
     palette: AppPalette, appearance: AppearanceMode, paletteExpanded: Boolean, appearanceExpanded: Boolean,
     onPaletteExpanded: (Boolean) -> Unit, onAppearanceExpanded: (Boolean) -> Unit,
     onPalette: (AppPalette) -> Unit, onAppearance: (AppearanceMode) -> Unit,
-    notificationCount: Int, notificationStatus: String, onScheduleReminders: () -> Unit, workbookStatus: String,
+    notificationCount: Int, notificationStatus: String, onScheduleReminders: () -> Unit,
+    pinEnabled: Boolean, onConfigurePin: () -> Unit, onLockNow: () -> Unit, workbookStatus: String,
     onCreateWorkbook: () -> Unit, onConnectWorkbook: () -> Unit, onSyncWorkbook: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -620,6 +624,14 @@ private fun SettingsScreen(
                 AppearanceMode.entries.forEach { value -> DropdownMenuItem(text = { Text(value.name.lowercase().replaceFirstChar { it.uppercase() }) }, onClick = { onAppearance(value); onAppearanceExpanded(false) }) }
             }
         }
+        Card { Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text("Security", style = MaterialTheme.typography.titleMedium)
+            Text(if (pinEnabled) "App lock is enabled." else "Protect the app with a 4–8 digit PIN.", style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onConfigurePin, modifier = Modifier.weight(1f)) { Text(if (pinEnabled) "Disable lock" else "Set PIN lock") }
+                if (pinEnabled) OutlinedButton(onClick = onLockNow, modifier = Modifier.weight(1f)) { Text("Lock now") }
+            }
+        } }
         Card { Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text("Notifications", style = MaterialTheme.typography.titleMedium)
             Text("$notificationCount reminder rules configured", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
