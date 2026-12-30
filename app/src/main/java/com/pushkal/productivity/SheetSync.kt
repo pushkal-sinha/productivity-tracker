@@ -81,7 +81,7 @@ object SheetSync {
         val sheet = book.createSheet("Tasks")
         val headerStyle = book.createCellStyle().apply {
             setFillForegroundColor(org.apache.poi.ss.usermodel.IndexedColors.DARK_GREEN.index)
-            fillPattern = org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND
+            setFillPattern(1.toShort())
             setFont(book.createFont().apply {
                 bold = true
                 color = org.apache.poi.ss.usermodel.IndexedColors.WHITE.index
@@ -226,9 +226,9 @@ object SheetSync {
             val selected = when {
                 before == null -> localTask ?: sheetTask
                 localTask == null && sheetTask == null -> null
-                localTask == null -> if (sheetTask?.similar(before) == true) null else sheetTask
-                sheetTask == null -> if (localTask.similar(before)) null else localTask
-                localTask.similar(before) && !sheetTask.similar(before) -> sheetTask
+                localTask == null -> if (sameRecord(sheetTask, before)) null else sheetTask
+                sheetTask == null -> if (sameRecord(localTask, before)) null else localTask
+                localTask.similar(before) && !sameRecord(sheetTask, before) -> sheetTask
                 sheetTask.similar(before) && !localTask.similar(before) -> localTask
                 else -> localTask // app wins simultaneous edits
             }
@@ -236,6 +236,23 @@ object SheetSync {
         }.sortedWith(compareBy<JSONObject> { it.optString("date") }.thenBy { it.optString("start") })
 
         return JSONArray().apply { merged.forEach { put(it) } }
+    }
+
+    private fun sameRecord(left: JSONObject?, right: JSONObject?): Boolean {
+        if (left == null || right == null) return left == right
+        return normalized(left) == normalized(right)
+    }
+
+    private fun normalized(value: Any?): String = when (value) {
+        is JSONObject -> value.keys().asSequence().toList().sorted().joinToString(
+            prefix = "{", postfix = "}", separator = ","
+        ) { key -> "$key:${normalized(value.opt(key))}" }
+        is JSONArray -> (0 until value.length()).joinToString(
+            prefix = "[", postfix = "]", separator = ","
+        ) { index -> normalized(value.opt(index)) }
+        JSONObject.NULL -> "null"
+        null -> "null"
+        else -> value.toString()
     }
 
     private fun writeTasks(context: Context, uri: Uri, tasks: JSONArray) {
