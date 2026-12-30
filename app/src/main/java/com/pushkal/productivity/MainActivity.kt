@@ -179,7 +179,9 @@ class MainActivity : ComponentActivity() {
         Thread {
             val result = runCatching {
                 val baseline = JSONArray(workbookPrefs.getString("baseline_tasks", "[]") ?: "[]")
-                SheetSync.readTasks(this, uri, baseline)
+                SheetSync.readTasks(this, uri, baseline).also { tasks ->
+                    SheetSync.write(this, uri, JSONObject().put("tasks", tasks).toString(), existingFile = true)
+                }
             }
             runOnUiThread {
                 result.onSuccess { tasks ->
@@ -237,6 +239,7 @@ class MainActivity : ComponentActivity() {
                     Pair(tasks, "Spreadsheet created and connected.")
                 } else {
                     val tasks = SheetSync.readTasks(this, uri)
+                    SheetSync.write(this, uri, JSONObject().put("tasks", tasks).toString(), existingFile = true)
                     Pair(tasks, "Spreadsheet data imported.")
                 }
             }
