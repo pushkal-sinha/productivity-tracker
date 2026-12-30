@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
                         Toast.makeText(this, "Spreadsheet data imported.", Toast.LENGTH_LONG).show()
                     }
                 } else {
-                    SheetSync.write(this, uri, pendingSnapshot)
+                    SheetSync.write(this, uri, pendingSnapshot, existingFile = requestCode == pickExistingSheet)
                     runOnUiThread {
                         Toast.makeText(this, "Spreadsheet synced successfully.", Toast.LENGTH_LONG).show()
                     }
