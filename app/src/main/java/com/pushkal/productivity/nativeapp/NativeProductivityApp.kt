@@ -900,44 +900,57 @@ private fun SettingsScreen(
     onCreateWorkbook: () -> Unit, onConnectWorkbook: () -> Unit, onSyncWorkbook: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Appearance", style = MaterialTheme.typography.headlineMedium)
-        ExposedDropdownMenuBox(expanded = paletteExpanded, onExpandedChange = onPaletteExpanded) {
-            OutlinedTextField(palette.label, {}, readOnly = true, label = { Text("Color theme") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(paletteExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
-            ExposedDropdownMenu(expanded = paletteExpanded, onDismissRequest = { onPaletteExpanded(false) }) {
-                AppPalette.entries.forEach { value -> DropdownMenuItem(text = { Text(value.label) }, onClick = { onPalette(value); onPaletteExpanded(false) }) }
-            }
+    val tabs = listOf("Appearance", "Security", "Notifications", "Data & sync")
+    var selectedTab by remember { mutableIntStateOf(0) }
+    Column(
+        modifier.fillMaxSize().swipeBetweenPages(selectedTab, tabs.size) { selectedTab = it }.padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        TabRow(selectedTabIndex = selectedTab) {
+            tabs.forEachIndexed { index, label -> Tab(selectedTab == index, onClick = { selectedTab = index }, text = { Text(label) }) }
         }
-        ExposedDropdownMenuBox(expanded = appearanceExpanded, onExpandedChange = onAppearanceExpanded) {
-            OutlinedTextField(appearance.name.lowercase().replaceFirstChar { it.uppercase() }, {}, readOnly = true, label = { Text("Appearance mode") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(appearanceExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
-            ExposedDropdownMenu(expanded = appearanceExpanded, onDismissRequest = { onAppearanceExpanded(false) }) {
-                AppearanceMode.entries.forEach { value -> DropdownMenuItem(text = { Text(value.name.lowercase().replaceFirstChar { it.uppercase() }) }, onClick = { onAppearance(value); onAppearanceExpanded(false) }) }
+        when (selectedTab) {
+            0 -> {
+                Text("Choose your app colors and appearance.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ExposedDropdownMenuBox(expanded = paletteExpanded, onExpandedChange = onPaletteExpanded) {
+                    OutlinedTextField(palette.label, {}, readOnly = true, label = { Text("Color theme") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(paletteExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                    ExposedDropdownMenu(expanded = paletteExpanded, onDismissRequest = { onPaletteExpanded(false) }) {
+                        AppPalette.entries.forEach { value -> DropdownMenuItem(text = { Text(value.label) }, onClick = { onPalette(value); onPaletteExpanded(false) }) }
+                    }
+                }
+                ExposedDropdownMenuBox(expanded = appearanceExpanded, onExpandedChange = onAppearanceExpanded) {
+                    OutlinedTextField(appearance.name.lowercase().replaceFirstChar { it.uppercase() }, {}, readOnly = true, label = { Text("Appearance mode") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(appearanceExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                    ExposedDropdownMenu(expanded = appearanceExpanded, onDismissRequest = { onAppearanceExpanded(false) }) {
+                        AppearanceMode.entries.forEach { value -> DropdownMenuItem(text = { Text(value.name.lowercase().replaceFirstChar { it.uppercase() }) }, onClick = { onAppearance(value); onAppearanceExpanded(false) }) }
+                    }
+                }
             }
+            1 -> Card { Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Security", style = MaterialTheme.typography.titleMedium)
+                Text(if (pinEnabled) "App lock is enabled." else "Protect the app with a 4–8 digit PIN.", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onConfigurePin, modifier = Modifier.weight(1f)) { Text(if (pinEnabled) "Disable lock" else "Set PIN lock") }
+                    if (pinEnabled) OutlinedButton(onClick = onLockNow, modifier = Modifier.weight(1f)) { Text("Lock now") }
+                }
+            } }
+            2 -> Card { Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Notifications", style = MaterialTheme.typography.titleMedium)
+                Text("$notificationCount reminder rules configured", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(notificationStatus, style = MaterialTheme.typography.bodySmall)
+                Button(onClick = onScheduleReminders, modifier = Modifier.fillMaxWidth()) { Text("Schedule task and event reminders") }
+            } }
+            else -> Card { Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Data & sync", style = MaterialTheme.typography.titleMedium)
+                Text(workbookStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onCreateWorkbook, modifier = Modifier.weight(1f)) { Text("Create") }
+                    OutlinedButton(onClick = onConnectWorkbook, modifier = Modifier.weight(1f)) { Text("Connect") }
+                }
+                OutlinedButton(onClick = onSyncWorkbook, modifier = Modifier.fillMaxWidth()) { Text("Sync workbook now") }
+            } }
         }
-        Card { Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text("Security", style = MaterialTheme.typography.titleMedium)
-            Text(if (pinEnabled) "App lock is enabled." else "Protect the app with a 4–8 digit PIN.", style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onConfigurePin, modifier = Modifier.weight(1f)) { Text(if (pinEnabled) "Disable lock" else "Set PIN lock") }
-                if (pinEnabled) OutlinedButton(onClick = onLockNow, modifier = Modifier.weight(1f)) { Text("Lock now") }
-            }
-        } }
-        Card { Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text("Notifications", style = MaterialTheme.typography.titleMedium)
-            Text("$notificationCount reminder rules configured", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(notificationStatus, style = MaterialTheme.typography.bodySmall)
-            Button(onClick = onScheduleReminders, modifier = Modifier.fillMaxWidth()) { Text("Schedule task and event reminders") }
-        } }
-        Card { Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text("Data & sync", style = MaterialTheme.typography.titleMedium)
-            Text(workbookStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onCreateWorkbook, modifier = Modifier.weight(1f)) { Text("Create") }
-                OutlinedButton(onClick = onConnectWorkbook, modifier = Modifier.weight(1f)) { Text("Connect") }
-            }
-            OutlinedButton(onClick = onSyncWorkbook, modifier = Modifier.fillMaxWidth()) { Text("Sync workbook now") }
-        } }
-        Text("Native Android · Jetpack Compose · Material 3", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Swipe horizontally or choose a tab to switch sections.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
