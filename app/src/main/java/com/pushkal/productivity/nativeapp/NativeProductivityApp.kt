@@ -1,6 +1,8 @@
 package com.pushkal.productivity.nativeapp
 
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -60,6 +62,27 @@ fun NativeProductivityApp(context: Context) {
     var focusMinutes by remember { mutableIntStateOf(25) }
     var paletteExpanded by remember { mutableStateOf(false) }
     var appearanceExpanded by remember { mutableStateOf(false) }
+    var workbookStatus by remember { mutableStateOf("No workbook synced yet.") }
+
+    val createWorkbookLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                NativeWorkbookBridge.create(context, uri, tasks)
+            }.onSuccess { workbookStatus = "New workbook created and linked." }
+             .onFailure { workbookStatus = "Workbook creation failed: ${it.message}" }
+        }
+    }
+    val openWorkbookLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                val count = NativeWorkbookBridge.sync(context, uri, dao, tasks)
+                count
+            }.onSuccess { workbookStatus = "Workbook connected and synced · $it tasks." }
+             .onFailure { workbookStatus = "Workbook sync failed: ${it.message}" }
+        }
+    }
 
     val dark = when (appearance) {
         AppearanceMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
@@ -165,7 +188,20 @@ fun NativeProductivityApp(context: Context) {
                     onPaletteExpanded = { paletteExpanded = it }, onAppearanceExpanded = { appearanceExpanded = it },
                     onPalette = { value -> palette = value; scope.launch { dao.putSetting(AppSettingRecord("app_theme", value.name.lowercase())) } },
                     onAppearance = { value -> appearance = value; scope.launch { dao.putSetting(AppSettingRecord("appearance_mode", value.name.lowercase())) } },
-                    notificationCount = rules.size, modifier = Modifier.padding(padding)
+                    notificationCount = rules.size,
+                    workbookStatus = workbookStatus,
+                    onCreateWorkbook = { createWorkbookLauncher.launch("Productivity Tracker.xlsx") },
+                    onConnectWorkbook = { openWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) },
+                    onSyncWorkbook = {
+                        val uri = NativeWorkbookBridge.savedWorkbook(context)
+                        if (uri == null) workbookStatus = "Choose or create a workbook first."
+                        else scope.launch {
+                            runCatching { NativeWorkbookBridge.sync(context, uri, dao, tasks) }
+                                .onSuccess { workbookStatus = "Workbook synced · $it tasks." }
+                                .onFailure { workbookStatus = "Workbook sync failed: ${it.message}" }
+                        }
+                    },
+                    modifier = Modifier.padding(padding)
                 )
             }
         }
@@ -460,7 +496,9 @@ private fun SettingsScreen(
     palette: AppPalette, appearance: AppearanceMode, paletteExpanded: Boolean, appearanceExpanded: Boolean,
     onPaletteExpanded: (Boolean) -> Unit, onAppearanceExpanded: (Boolean) -> Unit,
     onPalette: (AppPalette) -> Unit, onAppearance: (AppearanceMode) -> Unit,
-    notificationCount: Int, modifier: Modifier = Modifier
+    notificationCount: Int, workbookStatus: String,
+    onCreateWorkbook: () -> Unit, onConnectWorkbook: () -> Unit, onSyncWorkbook: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Appearance", style = MaterialTheme.typography.headlineMedium)
@@ -483,7 +521,12 @@ private fun SettingsScreen(
         } }
         Card { Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text("Data & sync", style = MaterialTheme.typography.titleMedium)
-            Text("Excel workbook linking and full two-way sync are being moved into the native Android storage picker.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(workbookStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onCreateWorkbook, modifier = Modifier.weight(1f)) { Text("Create") }
+                OutlinedButton(onClick = onConnectWorkbook, modifier = Modifier.weight(1f)) { Text("Connect") }
+            }
+            OutlinedButton(onClick = onSyncWorkbook, modifier = Modifier.fillMaxWidth()) { Text("Sync workbook now") }
         } }
         Text("Native Android · Jetpack Compose · Material 3", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
