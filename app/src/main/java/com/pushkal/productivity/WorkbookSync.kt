@@ -126,7 +126,7 @@ object WorkbookSync {
             val sheet = workbook.createSheet("Tasks")
             val headerStyle = workbook.createCellStyle().apply {
                 setFillForegroundColor(org.apache.poi.ss.usermodel.IndexedColors.DARK_GREEN.index)
-                fillPattern = org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND
+                setFillPattern(org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND)
                 setFont(workbook.createFont().apply {
                     bold = true
                     color = org.apache.poi.ss.usermodel.IndexedColors.WHITE.index
