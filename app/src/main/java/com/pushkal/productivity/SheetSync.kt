@@ -2,24 +2,30 @@ package com.pushkal.productivity
 
 import android.content.Context
 import android.net.Uri
+import org.apache.poi.ss.usermodel.DataFormatter
+import org.apache.poi.ss.usermodel.DateUtil
+import org.apache.poi.ss.util.CellRangeAddress
 import org.apache.poi.ss.usermodel.WorkbookFactory
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.ZoneId
+import java.util.UUID
 
-/** Stores a complete app snapshot plus readable data tabs in a user-selected XLSX file. */
-internal data class SheetTable(
-    val name: String,
-    val columns: List<String>,
-    val rows: List<List<String>>,
-    val fullRecords: List<String>
-)
-
+/**
+ * A deliberately simple, single-sheet workbook. The nine visible columns are
+ * user-editable; a hidden metadata column preserves recurrence and reminder
+ * fields that do not belong in the basic spreadsheet layout.
+ */
 object SheetSync {
-    private val managedSheets = listOf("App Data", "Tasks", "Movies & Shows", "Books", "Downtime", "Automation")
+    private val headers = listOf(
+        "ID", "Date", "Task", "Start", "End", "Category", "Priority", "Notes", "Completed"
+    )
+    private const val METADATA_HEADER = "__AppData"
+    private val legacySheets = listOf("App Data", "Movies & Shows", "Books", "Downtime", "Automation")
 
     fun write(context: Context, uri: Uri, snapshot: String, existingFile: Boolean = true) {
-        val data = ProductivitySnapshot.parseAndValidate(snapshot)
+        val tasks = parseTasks(snapshot)
         val workbook = if (existingFile) {
             context.contentResolver.openInputStream(uri)?.use { input ->
                 val existing = WorkbookFactory.create(input)
@@ -31,98 +37,215 @@ object SheetSync {
         } else XSSFWorkbook()
 
         workbook.use { book ->
-            populateWorkbook(book, data)
+            populateWorkbook(book, tasks)
             val output = context.contentResolver.openOutputStream(uri, "wt")
                 ?: error("Cannot write to the selected spreadsheet.")
             output.use { book.write(it) }
         }
     }
 
-    /** Converts the app snapshot to a stable, testable tabular representation. */
-    internal fun buildTables(data: JSONObject): List<SheetTable> {
-        val library = data.optJSONObject("library") ?: JSONObject()
-        return listOf(
-            table("Tasks", data.optJSONArray("tasks"), listOf("ID" to "id", "Title" to "title", "Date" to "date", "Start" to "start", "End" to "end", "Category" to "cat", "Completed dates" to "done")),
-            table("Movies & Shows", library.optJSONArray("movies"), listOf("ID" to "id", "Title" to "title", "Type" to "type", "Genre" to "genre", "Year" to "year", "Status" to "status", "Rating" to "rating")),
-            table("Books", library.optJSONArray("books"), listOf("ID" to "id", "Title" to "title", "Author" to "author", "Genre" to "genre", "Status" to "status", "Page" to "page", "Pages" to "pages", "Rating" to "rating")),
-            table("Downtime", data.optJSONArray("downtime"), listOf("ID" to "id", "Title" to "title", "Kind" to "kind", "Date" to "date", "Start" to "start", "Minutes" to "minutes", "Completed" to "done")),
-            table("Automation", data.optJSONArray("autoLog"), listOf("ID" to "id", "Task ID" to "taskId", "Title" to "title", "Date" to "date", "Reason" to "reason", "Status" to "status"))
-        )
+    /**
+     * Three-way sync using the last synced task list as a baseline.
+     * Excel-only edits/deletions are imported; app-only edits/deletions are
+     * retained; simultaneous edits to one task prefer the app copy.
+     */
+    fun sync(context: Context, uri: Uri, snapshot: String, baselineJson: String): JSONArray {
+        val local = parseTasks(snapshot)
+        val baseline = runCatching { JSONArray(baselineJson) }.getOrDefault(JSONArray())
+        val workbookTasks = readTasks(context, uri, baseline)
+        val merged = mergeTasks(baseline, local, workbookTasks)
+        writeTasks(context, uri, merged)
+        return merged
     }
 
-    private fun table(name: String, values: JSONArray?, columns: List<Pair<String, String>>): SheetTable {
-        val rows = mutableListOf<List<String>>()
-        val records = mutableListOf<String>()
-        for (i in 0 until (values?.length() ?: 0)) {
-            val item = values?.optJSONObject(i) ?: continue
-            rows += columns.map { (_, key) ->
-                when (val value = item.opt(key)) {
-                    null, JSONObject.NULL -> ""
-                    is String -> value
-                    is Number, is Boolean -> value.toString()
-                    else -> value.toString()
-                }
-            }
-            records += item.toString()
+    fun readTasks(context: Context, uri: Uri, baseline: JSONArray = JSONArray()): JSONArray {
+        val input = context.contentResolver.openInputStream(uri)
+            ?: error("Cannot read the selected spreadsheet.")
+        input.use {
+            WorkbookFactory.create(it).use { book -> return readWorkbook(book, baseline) }
         }
-        return SheetTable(name, columns.map { it.first }, rows, records)
     }
 
-    internal fun encodeSnapshot(data: JSONObject): List<String> =
-        data.toString().chunked(30000)
-
-    internal fun decodeSnapshot(chunks: List<String>): String {
-        val json = chunks.joinToString("")
-        ProductivitySnapshot.parseAndValidate(json)
-        return json
+    internal fun parseTasks(snapshot: String): JSONArray {
+        val root = JSONObject(snapshot)
+        return root.optJSONArray("tasks")
+            ?: throw IllegalArgumentException("Spreadsheet sync requires a tasks array.")
     }
 
-    /** Replaces app-managed tabs but leaves unrelated user workbook sheets untouched. */
-    internal fun populateWorkbook(book: XSSFWorkbook, data: JSONObject) {
-        managedSheets.forEach { name ->
+    internal fun populateWorkbook(book: XSSFWorkbook, tasks: JSONArray) {
+        (legacySheets + "Tasks").forEach { name ->
             val index = book.getSheetIndex(name)
             if (index >= 0) book.removeSheetAt(index)
         }
 
-        val raw = book.createSheet("App Data")
-        raw.createRow(0).createCell(0).setCellValue("Snapshot JSON (do not edit)")
-        encodeSnapshot(data).forEachIndexed { index, chunk ->
-            raw.createRow(index + 1).createCell(0).setCellValue(chunk)
+        val sheet = book.createSheet("Tasks")
+        val headerStyle = book.createCellStyle().apply {
+            setFillForegroundColor(org.apache.poi.ss.usermodel.IndexedColors.DARK_GREEN.index)
+            fillPattern = org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND
+            setFont(book.createFont().apply {
+                bold = true
+                color = org.apache.poi.ss.usermodel.IndexedColors.WHITE.index
+            })
         }
-        raw.setColumnWidth(0, 100 * 256)
-
-        buildTables(data).forEach { table ->
-            val sheet = book.createSheet(table.name)
-            val header = sheet.createRow(0)
-            table.columns.forEachIndexed { index, title -> header.createCell(index).setCellValue(title) }
-            val payloadColumn = table.columns.size
-            header.createCell(payloadColumn).setCellValue("Full record JSON")
-            table.rows.forEachIndexed { rowIndex, values ->
-                val row = sheet.createRow(rowIndex + 1)
-                values.forEachIndexed { col, value -> row.createCell(col).setCellValue(value) }
-                row.createCell(payloadColumn).setCellValue(table.fullRecords[rowIndex])
+        val header = sheet.createRow(0)
+        headers.forEachIndexed { index, title ->
+            header.createCell(index).apply {
+                setCellValue(title)
+                cellStyle = headerStyle
             }
-            sheet.createFreezePane(0, 1)
-            table.columns.indices.forEach { sheet.setColumnWidth(it, 20 * 256) }
-            sheet.setColumnWidth(payloadColumn, 50 * 256)
         }
+        header.createCell(headers.size).apply {
+            setCellValue(METADATA_HEADER)
+            cellStyle = headerStyle
+        }
+
+        for (index in 0 until tasks.length()) {
+            val task = tasks.optJSONObject(index) ?: continue
+            val row = sheet.createRow(index + 1)
+            val id = task.optString("id").ifBlank { UUID.randomUUID().toString() }
+            val date = task.optString("date")
+            val doneDates = task.optJSONArray("done") ?: JSONArray()
+            val completed = (0 until doneDates.length()).any { doneDates.optString(it) == date }
+            val values = listOf(
+                id,
+                date,
+                task.optString("title"),
+                task.optString("start", "09:00"),
+                task.optString("end", "09:30"),
+                task.optString("cat", "Work"),
+                if (task.optBoolean("high", false)) "High" else "Normal",
+                task.optString("notes"),
+                if (completed) "TRUE" else "FALSE"
+            )
+            values.forEachIndexed { column, value -> row.createCell(column).setCellValue(value) }
+            row.createCell(headers.size).setCellValue(task.toString())
+        }
+
+        sheet.setColumnWidth(0, 20 * 256)
+        sheet.setColumnWidth(1, 15 * 256)
+        sheet.setColumnWidth(2, 32 * 256)
+        sheet.setColumnWidth(3, 12 * 256)
+        sheet.setColumnWidth(4, 12 * 256)
+        sheet.setColumnWidth(5, 18 * 256)
+        sheet.setColumnWidth(6, 14 * 256)
+        sheet.setColumnWidth(7, 36 * 256)
+        sheet.setColumnWidth(8, 13 * 256)
+        sheet.setColumnWidth(headers.size, 4 * 256)
+        sheet.setColumnHidden(headers.size, true)
+        sheet.createFreezePane(0, 1)
+        sheet.setAutoFilter(CellRangeAddress(0, tasks.length(), 0, headers.lastIndex))
     }
 
-    fun read(context: Context, uri: Uri): String {
-        val input = context.contentResolver.openInputStream(uri)
-            ?: error("Cannot read the selected spreadsheet.")
-        input.use {
-            WorkbookFactory.create(it).use { book -> return readWorkbook(book) }
+    internal fun readWorkbook(book: org.apache.poi.ss.usermodel.Workbook, baseline: JSONArray = JSONArray()): JSONArray {
+        val sheet = book.getSheet("Tasks")
+        if (sheet == null) {
+            val legacy = book.getSheet("App Data")
+                ?: error("This workbook has no Tasks sheet. Choose a Productivity Tracker workbook.")
+            val chunks = (1..legacy.lastRowNum).map { rowIndex ->
+                DataFormatter().formatCellValue(legacy.getRow(rowIndex)?.getCell(0)).orEmpty()
+            }
+            val legacyTasks = parseTasks(chunks.joinToString(""))
+            return legacyTasks
         }
+
+        val formatter = DataFormatter()
+        val header = sheet.getRow(0) ?: error("The Tasks sheet has no header row.")
+        val columns = (0 until header.lastCellNum.toInt().coerceAtLeast(0)).associate { index ->
+            formatter.formatCellValue(header.getCell(index)).trim().lowercase() to index
+        }
+        val baselineById = (0 until baseline.length()).mapNotNull { index ->
+            baseline.optJSONObject(index)?.let { it.optString("id") to it }
+        }.toMap()
+
+        fun value(row: org.apache.poi.ss.usermodel.Row, name: String): String {
+            val index = columns[name.lowercase()] ?: return ""
+            val cell = row.getCell(index) ?: return ""
+            if (name.equals("Date", true) && DateUtil.isCellDateFormatted(cell)) {
+                return cell.dateCellValue.toInstant().atZone(ZoneId.systemDefault()).toLocalDate().toString()
+            }
+            return formatter.formatCellValue(cell).trim()
+        }
+
+        val result = JSONArray()
+        for (rowIndex in 1..sheet.lastRowNum) {
+            val row = sheet.getRow(rowIndex) ?: continue
+            val title = value(row, "Task")
+            val date = value(row, "Date")
+            if (title.isBlank() || date.isBlank()) continue
+
+            val id = value(row, "ID").ifBlank { UUID.randomUUID().toString() }
+            val metadataIndex = columns[METADATA_HEADER.lowercase()]
+            val metadataText = metadataIndex?.let { formatter.formatCellValue(row.getCell(it)).trim() }.orEmpty()
+            val record = runCatching {
+                if (metadataText.startsWith("{")) JSONObject(metadataText)
+                else baselineById[id]?.let { JSONObject(it.toString()) } ?: JSONObject()
+            }.getOrElse { baselineById[id]?.let { JSONObject(it.toString()) } ?: JSONObject() }
+
+            if (!record.has("days")) record.put("days", JSONArray())
+            if (!record.has("done")) record.put("done", JSONArray())
+            if (!record.has("remind")) record.put("remind", JSONArray())
+            if (!record.has("onHoliday")) record.put("onHoliday", false)
+            if (!record.has("subs")) record.put("subs", "")
+            if (!record.has("until")) record.put("until", "")
+
+            record.put("id", id)
+            record.put("title", title)
+            record.put("date", date)
+            record.put("start", value(row, "Start").ifBlank { "09:00" })
+            record.put("end", value(row, "End").ifBlank { "09:30" })
+            record.put("cat", value(row, "Category").ifBlank { "Work" })
+            record.put("high", value(row, "Priority").equals("High", true))
+            record.put("notes", value(row, "Notes"))
+
+            val done = record.optJSONArray("done") ?: JSONArray()
+            val completed = value(row, "Completed").lowercase() in setOf("true", "yes", "1", "completed", "done", "x")
+            val matchingDates = (0 until done.length()).filter { done.optString(it) == date }
+            if (completed && matchingDates.isEmpty()) done.put(date)
+            if (!completed) matchingDates.asReversed().forEach { done.remove(it) }
+            record.put("done", done)
+            result.put(record)
+        }
+        return result
     }
 
-    internal fun readWorkbook(book: org.apache.poi.ss.usermodel.Workbook): String {
-        val sheet = book.getSheet("App Data")
-            ?: error("This workbook has no Productivity Tracker app data. Sync to it first.")
-        val chunks = (1..sheet.lastRowNum).map { rowIndex ->
-            sheet.getRow(rowIndex)?.getCell(0)?.stringCellValue.orEmpty()
-        }
-        return decodeSnapshot(chunks)
+    internal fun mergeTasks(baseline: JSONArray, local: JSONArray, workbook: JSONArray): JSONArray {
+        fun index(items: JSONArray): Map<String, JSONObject> = (0 until items.length()).mapNotNull { i ->
+            items.optJSONObject(i)?.let { item ->
+                item.optString("id").takeIf(String::isNotBlank)?.let { it to item }
+            }
+        }.toMap()
+
+        val base = index(baseline)
+        val app = index(local)
+        val sheet = index(workbook)
+        val ids = (base.keys + app.keys + sheet.keys).toSortedSet()
+        val merged = ids.mapNotNull { id ->
+            val before = base[id]
+            val localTask = app[id]
+            val sheetTask = sheet[id]
+            val selected = when {
+                before == null -> localTask ?: sheetTask
+                localTask == null && sheetTask == null -> null
+                localTask == null -> if (sheetTask?.similar(before) == true) null else sheetTask
+                sheetTask == null -> if (localTask.similar(before)) null else localTask
+                localTask.similar(before) && !sheetTask.similar(before) -> sheetTask
+                sheetTask.similar(before) && !localTask.similar(before) -> localTask
+                else -> localTask // app wins simultaneous edits
+            }
+            selected
+        }.sortedWith(compareBy<JSONObject> { it.optString("date") }.thenBy { it.optString("start") })
+
+        return JSONArray().apply { merged.forEach { put(it) } }
     }
 
+    private fun writeTasks(context: Context, uri: Uri, tasks: JSONArray) {
+        val output = context.contentResolver.openOutputStream(uri, "wt")
+            ?: error("Cannot write to the selected spreadsheet. Check its permissions.")
+        output.use { stream ->
+            XSSFWorkbook().use { book ->
+                populateWorkbook(book, tasks)
+                book.write(stream)
+            }
+        }
+    }
 }
