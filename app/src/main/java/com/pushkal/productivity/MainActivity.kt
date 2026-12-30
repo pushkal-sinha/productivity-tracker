@@ -80,11 +80,11 @@ class MainActivity : ComponentActivity() {
             }
             val scope = rememberCoroutineScope()
             val runWorkbookSync: () -> Unit = {
-                val selectedFolder = workbookFolderUri
-                if (selectedFolder == null) workbookStatus = "Choose a workbook folder first."
+                val selectedTarget = if (workbookTargetIsFile) workbookFileUri else workbookFolderUri
+                if (selectedTarget == null) workbookStatus = "Choose a workbook first."
                 else scope.launch {
                     workbookStatus = "Syncing workbook…"
-                    val result = WorkbookSync.sync(this@MainActivity, selectedFolder, tasks)
+                    val result = WorkbookSync.sync(this@MainActivity, selectedTarget, tasks, isFile = workbookTargetIsFile)
                     result.fold(
                         onSuccess = { synced -> tasks = synced.tasks; persist(); workbookStatus = synced.message },
                         onFailure = { error -> workbookStatus = "Sync failed: " + (error.localizedMessage ?: "Check folder access.") }
@@ -96,7 +96,9 @@ class MainActivity : ComponentActivity() {
                     val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
                     workbookFolderUri = uri
-                    prefs.edit().putString("workbook_folder_uri", uri.toString()).apply()
+                    workbookFileUri = null
+                    workbookTargetIsFile = false
+                    prefs.edit().putString("workbook_folder_uri", uri.toString()).remove("workbook_file_uri").putBoolean("workbook_target_is_file", false).apply()
                     val initialMode = pendingStartMode
                     pendingStartMode = null
                     if (initialMode != null) {
@@ -123,8 +125,37 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            LaunchedEffect(workbookFolderUri, setupComplete) {
-                if (setupComplete && workbookFolderUri != null) runWorkbookSync()
+            val workbookFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+                if (uri != null) {
+                    val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
+                    workbookFileUri = uri
+                    workbookFolderUri = null
+                    workbookTargetIsFile = true
+                    prefs.edit().putString("workbook_file_uri", uri.toString()).remove("workbook_folder_uri").putBoolean("workbook_target_is_file", true).apply()
+                    scope.launch {
+                        workbookStatus = "Importing your workbook…"
+                        val result = WorkbookSync.sync(this@MainActivity, uri, tasks, WorkbookStartMode.IMPORT_EXISTING, isFile = true)
+                        result.fold(
+                            onSuccess = { synced ->
+                                tasks = synced.tasks
+                                persist()
+                                setupComplete = true
+                                prefs.edit().putBoolean("setup_complete", true).apply()
+                                workbookStatus = synced.message
+                            },
+                            onFailure = { error ->
+                                workbookStatus = "Import failed: " + (error.localizedMessage ?: "Check the selected workbook.")
+                                workbookFileUri = null
+                                workbookTargetIsFile = false
+                                prefs.edit().remove("workbook_file_uri").putBoolean("workbook_target_is_file", false).apply()
+                            }
+                        )
+                    }
+                }
+            }
+            LaunchedEffect(workbookFolderUri, workbookFileUri, workbookTargetIsFile, setupComplete) {
+                if (setupComplete && (workbookFileUri != null || workbookFolderUri != null)) runWorkbookSync()
             }
             val colors = if (dark) darkColorScheme(primary=Lime, background=Color(0xFF0E1A16), surface=Color(0xFF182822), onBackground=Color(0xFFEEF3E9), onSurface=Color(0xFFEEF3E9)) else lightColorScheme(primary=Forest, background=Paper, surface=Card, onBackground=Ink, onSurface=Ink)
             MaterialTheme(colorScheme=colors) {
@@ -132,7 +163,7 @@ class MainActivity : ComponentActivity() {
                     if (!setupComplete) {
                         WorkbookWelcomeScreen(
                             onCreate = { pendingStartMode = WorkbookStartMode.CREATE_NEW; folderPicker.launch(null) },
-                            onImport = { pendingStartMode = WorkbookStartMode.IMPORT_EXISTING; folderPicker.launch(null) }
+                            onImport = { workbookFilePicker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel")) }
                         )
                     } else {
                     Box(Modifier.fillMaxSize()) {
@@ -142,7 +173,7 @@ class MainActivity : ComponentActivity() {
                                 1 -> CalendarScreen(tasks, selectedDate, { selectedDate=it }, { item -> editing=item; showEditor=true })
                                 2 -> TimerScreen()
                                 3 -> InsightsScreen(tasks)
-                                else -> PlanScreen(tasks, { item -> editing=item; showEditor=true }, { dark=!dark }, dark, workbookStatus, workbookFolderUri != null, { folderPicker.launch(workbookFolderUri) }, runWorkbookSync, lockEnabled, { pin ->
+                                else -> PlanScreen(tasks, { item -> editing=item; showEditor=true }, { dark=!dark }, dark, workbookStatus, workbookFolderUri != null || workbookFileUri != null, { folderPicker.launch(workbookFolderUri) }, runWorkbookSync, lockEnabled, { pin ->
                                     savePin(pin)
                                     lockEnabled = true
                                     unlocked = true
