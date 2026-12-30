@@ -22,7 +22,7 @@ object SheetSync {
         "ID", "Date", "Task", "Start", "End", "Category", "Priority", "Notes", "Completed"
     )
     private const val METADATA_HEADER = "__AppData"
-    private val legacySheets = listOf("App Data", "Movies & Shows", "Books", "Downtime", "Automation")
+    private val legacySheets = listOf("App Data")
 
     fun write(context: Context, uri: Uri, snapshot: String, existingFile: Boolean = true) {
         val tasks = parseTasks(snapshot)
