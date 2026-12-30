@@ -31,6 +31,7 @@ import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
 import android.util.Base64
+import android.util.Log
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
@@ -195,7 +196,12 @@ class MainActivity : ComponentActivity() {
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             webViewClient = WebViewClient()
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                    Log.e("ProductivityWebView", message.message() + " -- line " + message.lineNumber() + " (" + message.sourceId() + ")")
+                    return true
+                }
+            }
             addJavascriptInterface(AndroidBridge(), "AndroidBridge")
             settings.apply {
                 javaScriptEnabled = true
@@ -441,7 +447,12 @@ class MainActivity : ComponentActivity() {
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             webViewClient = WebViewClient()
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                    Log.e("ProductivityWebView", message.message() + " -- line " + message.lineNumber() + " (" + message.sourceId() + ")")
+                    return true
+                }
+            }
             addJavascriptInterface(AndroidBridge(), "AndroidBridge")
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
