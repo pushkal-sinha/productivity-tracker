@@ -1419,9 +1419,16 @@ private fun CalendarScreen(
                                 Column(Modifier.fillMaxSize().padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (chosen) androidx.compose.ui.text.font.FontWeight.ExtraBold else androidx.compose.ui.text.font.FontWeight.Medium), color = when { chosen -> MaterialTheme.colorScheme.onPrimary; !inMonth -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .38f); else -> MaterialTheme.colorScheme.onSurface })
                                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        if (dayTasks.isNotEmpty()) repeat(minOf(dayTasks.size, 3)) { Box(Modifier.size(4.dp).background(if (chosen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary, RoundedCornerShape(50))) }
-                                        if (hasEvent) Box(Modifier.size(4.dp).background(if (chosen) MaterialTheme.colorScheme.onPrimary else androidx.compose.ui.graphics.Color(0xFFE28B42), RoundedCornerShape(50)))
-                                        if (hasHoliday) Box(Modifier.size(4.dp).background(if (chosen) MaterialTheme.colorScheme.onPrimary else androidx.compose.ui.graphics.Color(0xFF3B9B70), RoundedCornerShape(50)))
+                                        dayTasks.take(3).forEach { task ->
+                                            val done = taskDoneOn(task, key)
+                                            Box(Modifier.size(5.dp).background(
+                                                if (chosen) MaterialTheme.colorScheme.onPrimary.copy(alpha = if (done) 1f else .42f)
+                                                else if (done) androidx.compose.ui.graphics.Color(0xFF35A56D) else MaterialTheme.colorScheme.primary,
+                                                RoundedCornerShape(50)
+                                            ))
+                                        }
+                                        if (hasEvent) Box(Modifier.size(5.dp).background(if (chosen) MaterialTheme.colorScheme.onPrimary else androidx.compose.ui.graphics.Color(0xFFE28B42), RoundedCornerShape(50)))
+                                        if (hasHoliday) Box(Modifier.size(5.dp).background(if (chosen) MaterialTheme.colorScheme.onPrimary else androidx.compose.ui.graphics.Color(0xFF3B9B70), RoundedCornerShape(50)))
                                     }
                                 }
                             }
