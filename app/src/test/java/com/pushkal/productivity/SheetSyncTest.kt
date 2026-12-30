@@ -93,6 +93,20 @@ class SheetSyncTest {
         }
     }
 
+    @Test fun prefersLegacySnapshotWhenImportingThePreviousMultiTabFormat() {
+        newWorkbook().use { book ->
+            val oldTasks = book.createSheet("Tasks")
+            oldTasks.createRow(0).createCell(0).setCellValue("Title")
+            val legacy = book.createSheet("App Data")
+            legacy.createRow(0).createCell(0).setCellValue("Snapshot JSON (do not edit)")
+            val json = JSONObject().put("tasks", array(task("legacy-2", "Recovered task")))
+                .put("library", JSONObject().put("movies", JSONArray()).put("books", JSONArray()))
+                .put("downtime", JSONArray()).put("autoLog", JSONArray()).toString()
+            legacy.createRow(1).createCell(0).setCellValue(json)
+            assertEquals("Recovered task", SheetSync.readWorkbook(book).getJSONObject(0).getString("title"))
+        }
+    }
+
     @Test fun workbookOnlyEditsWinWhenAppTaskIsUnchanged() {
         val base = task("task-1", "Original")
         val local = task("task-1", "Original")
