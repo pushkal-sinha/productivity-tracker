@@ -42,20 +42,20 @@ object SheetSync {
     internal fun buildTables(data: JSONObject): List<SheetTable> {
         val library = data.optJSONObject("library") ?: JSONObject()
         return listOf(
-            table("Tasks", data.optJSONArray("tasks"), listOf("ID", "Title", "Date", "Start", "End", "Category", "Status")),
-            table("Movies & Shows", library.optJSONArray("movies"), listOf("ID", "Title", "Type", "Genre", "Year", "Status", "Rating")),
-            table("Books", library.optJSONArray("books"), listOf("ID", "Title", "Author", "Genre", "Status", "Page", "Pages", "Rating")),
-            table("Downtime", data.optJSONArray("downtime"), listOf("ID", "Title", "Kind", "Date", "Start", "Minutes", "Status")),
-            table("Automation", data.optJSONArray("autoLog"), listOf("ID", "Task ID", "Title", "Date", "Reason", "Status"))
+            table("Tasks", data.optJSONArray("tasks"), listOf("ID" to "id", "Title" to "title", "Date" to "date", "Start" to "start", "End" to "end", "Category" to "cat", "Completed dates" to "done")),
+            table("Movies & Shows", library.optJSONArray("movies"), listOf("ID" to "id", "Title" to "title", "Type" to "type", "Genre" to "genre", "Year" to "year", "Status" to "status", "Rating" to "rating")),
+            table("Books", library.optJSONArray("books"), listOf("ID" to "id", "Title" to "title", "Author" to "author", "Genre" to "genre", "Status" to "status", "Page" to "page", "Pages" to "pages", "Rating" to "rating")),
+            table("Downtime", data.optJSONArray("downtime"), listOf("ID" to "id", "Title" to "title", "Kind" to "kind", "Date" to "date", "Start" to "start", "Minutes" to "minutes", "Completed" to "done")),
+            table("Automation", data.optJSONArray("autoLog"), listOf("ID" to "id", "Task ID" to "taskId", "Title" to "title", "Date" to "date", "Reason" to "reason", "Status" to "status"))
         )
     }
 
-    private fun table(name: String, values: JSONArray?, columns: List<String>): SheetTable {
+    private fun table(name: String, values: JSONArray?, columns: List<Pair<String, String>>): SheetTable {
         val rows = mutableListOf<List<String>>()
         val records = mutableListOf<String>()
         for (i in 0 until (values?.length() ?: 0)) {
             val item = values?.optJSONObject(i) ?: continue
-            rows += columns.map { key ->
+            rows += columns.map { (_, key) ->
                 when (val value = item.opt(key)) {
                     null, JSONObject.NULL -> ""
                     is String -> value
@@ -65,7 +65,7 @@ object SheetSync {
             }
             records += item.toString()
         }
-        return SheetTable(name, columns, rows, records)
+        return SheetTable(name, columns.map { it.first }, rows, records)
     }
 
     internal fun encodeSnapshot(data: JSONObject): List<String> =
