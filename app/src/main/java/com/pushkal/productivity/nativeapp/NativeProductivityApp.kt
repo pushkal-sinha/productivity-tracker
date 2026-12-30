@@ -146,6 +146,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
     val scope = rememberCoroutineScope()
 
     var destination by remember { mutableStateOf(NativeDestination.HOME) }
+    var settingsInitialTab by remember { mutableIntStateOf(0) }
     var selectedDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var showEditor by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -332,8 +333,8 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     onDateChange = { selectedDate = it },
                     onOpenDatePicker = { showDatePicker = true },
                     onNavigate = { destination = it },
-                    onOpenNotifications = { destination = NativeDestination.SETTINGS },
-                    onOpenSettings = { destination = NativeDestination.SETTINGS },
+                    onOpenNotifications = { settingsInitialTab = 2; destination = NativeDestination.SETTINGS },
+                    onOpenSettings = { settingsInitialTab = 0; destination = NativeDestination.SETTINGS },
                     modifier = Modifier.padding(padding),
                     onToggle = { task -> scope.launch {
                         val payload = runCatching { org.json.JSONObject(task.payloadJson) }.getOrElse { org.json.JSONObject() }
@@ -389,7 +390,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     scope.launch { dao.insertFocusSession(FocusSessionRecord(startedAt = System.currentTimeMillis(), durationMinutes = focusMinutes, completed = true)) }
                 }, Modifier.padding(padding))
                 NativeDestination.SETTINGS -> SettingsScreen(
-                    palette, appearance, paletteExpanded, appearanceExpanded,
+                    palette, appearance, paletteExpanded, appearanceExpanded, settingsInitialTab,
                     onPaletteExpanded = { paletteExpanded = it }, onAppearanceExpanded = { appearanceExpanded = it },
                     onPalette = { value -> palette = value; scope.launch { dao.putSetting(AppSettingRecord("app_theme", value.name.lowercase())) } },
                     onAppearance = { value -> appearance = value; scope.launch { dao.putSetting(AppSettingRecord("appearance_mode", value.name.lowercase())) } },
@@ -1351,6 +1352,7 @@ private fun FocusScreen(sessions: List<FocusSessionRecord>, minutes: Int, onMinu
 @Composable
 private fun SettingsScreen(
     palette: AppPalette, appearance: AppearanceMode, paletteExpanded: Boolean, appearanceExpanded: Boolean,
+    initialTab: Int,
     onPaletteExpanded: (Boolean) -> Unit, onAppearanceExpanded: (Boolean) -> Unit,
     onPalette: (AppPalette) -> Unit, onAppearance: (AppearanceMode) -> Unit,
     notificationCount: Int, notificationStatus: String, onScheduleReminders: () -> Unit,
@@ -1359,7 +1361,7 @@ private fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val tabs = listOf("Appearance", "Security", "Notifications", "Data & sync")
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, tabs.lastIndex)) }
     Column(
         modifier.fillMaxSize().swipeBetweenPages(selectedTab, tabs.size) { selectedTab = it }.padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
