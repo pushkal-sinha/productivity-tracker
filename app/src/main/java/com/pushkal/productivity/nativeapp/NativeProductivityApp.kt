@@ -18,6 +18,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -919,11 +920,7 @@ private fun InsightsScreen(tasks: List<TaskRecord>, downtime: List<DowntimeRecor
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Your productivity", style = MaterialTheme.typography.headlineMedium)
-        TabRow(selectedTabIndex = selectedTab) {
-            tabs.forEachIndexed { index, label ->
-                Tab(selectedTab == index, onClick = { selectedTab = index }, text = { Text(label) })
-            }
-        }
+        WorkspaceTabs(tabs, selectedTab) { selectedTab = it }
         when (selectedTab) {
             0 -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1010,11 +1007,7 @@ private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDe
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("Downtime log", style = MaterialTheme.typography.headlineMedium)
-        ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
-            tabs.forEachIndexed { index, label ->
-                Tab(selectedTab == index, onClick = { selectedTab = index }, text = { Text(label) })
-            }
-        }
+        WorkspaceTabs(tabs, selectedTab) { selectedTab = it }
         if (filtered.isEmpty()) {
             EmptyState(if (items.isEmpty()) "No downtime recorded yet. Use + to add sleep, travel, breaks and more." else "No entries in this section.")
         } else {
@@ -1293,5 +1286,28 @@ private fun EmptyState(message: String) {
         Text(message, Modifier.fillMaxWidth().padding(18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
+    }
+}
+
+@Composable
+private fun WorkspaceTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .horizontalScroll(androidx.compose.foundation.rememberScrollState())
+            .padding(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        tabs.forEachIndexed { index, label ->
+            Surface(
+                onClick = { onSelect(index) },
+                shape = RoundedCornerShape(16.dp),
+                color = if (index == selected) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent
+            ) {
+                Text(label, Modifier.padding(horizontal = 15.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                    color = if (index == selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
