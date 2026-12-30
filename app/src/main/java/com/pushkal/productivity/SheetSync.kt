@@ -235,15 +235,45 @@ object SheetSync {
                 localTask == null && sheetTask == null -> null
                 localTask == null -> if (sameRecord(sheetTask, before)) null else sheetTask
                 sheetTask == null -> if (sameRecord(localTask, before)) null else localTask
-                sameRecord(localTask, before) && !sameRecord(sheetTask, before) -> sheetTask
-                sameRecord(sheetTask, before) && !sameRecord(localTask, before) -> localTask
-                else -> localTask // app wins simultaneous edits
+                else -> mergeRecord(before, localTask, sheetTask)
             }
             selected
         }.sortedWith(compareBy<JSONObject> { it.optString("date") }.thenBy { it.optString("start") })
 
         return JSONArray().apply { merged.forEach { put(it) } }
     }
+
+    private fun mergeRecord(
+        baseline: JSONObject,
+        local: JSONObject,
+        workbook: JSONObject
+    ): JSONObject {
+        val keys = (baseline.keys().asSequence().toList() +
+            local.keys().asSequence().toList() +
+            workbook.keys().asSequence().toList()).toSet()
+        val merged = JSONObject()
+        keys.forEach { key ->
+            val baseHas = baseline.has(key)
+            val localHas = local.has(key)
+            val workbookHas = workbook.has(key)
+            val baseValue = baseline.opt(key)
+            val localValue = local.opt(key)
+            val workbookValue = workbook.opt(key)
+            val localChanged = !sameValue(localHas, localValue, baseHas, baseValue)
+            val workbookChanged = !sameValue(workbookHas, workbookValue, baseHas, baseValue)
+            val useLocal = localChanged // app wins when both sides changed the same field
+            val present = if (useLocal) localHas else workbookHas
+            if (present) merged.put(key, if (useLocal) localValue ?: JSONObject.NULL else workbookValue ?: JSONObject.NULL)
+        }
+        return merged
+    }
+
+    private fun sameValue(
+        leftHas: Boolean,
+        left: Any?,
+        rightHas: Boolean,
+        right: Any?
+    ): Boolean = leftHas == rightHas && (!leftHas || normalized(left) == normalized(right))
 
     private fun sameRecord(left: JSONObject?, right: JSONObject?): Boolean {
         if (left == null || right == null) return left == right
