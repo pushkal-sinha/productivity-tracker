@@ -312,13 +312,22 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                                     }
                                 }
                                 val selected = if (target == NativeDestination.MORE) destination in morePages else destination == target
+                                val iconScale by androidx.compose.animation.core.animateFloatAsState(
+                                    targetValue = if (selected) 1.08f else 1f,
+                                    animationSpec = tween(220), label = "dock-icon-scale"
+                                )
                                 Column(Modifier.weight(1f).fillMaxHeight().clickable { destination = target },
                                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                    Surface(shape = RoundedCornerShape(16.dp), color = if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent) {
-                                        Icon(icon, label, Modifier.padding(horizontal = 12.dp, vertical = 4.dp).size(22.dp),
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent
+                                    ) {
+                                        Icon(icon, label, Modifier.padding(horizontal = 12.dp, vertical = 4.dp).size(22.dp).scale(iconScale),
                                             tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(label, style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal
+                                    ), color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
