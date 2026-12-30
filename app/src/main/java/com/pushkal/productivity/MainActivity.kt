@@ -1,6 +1,20 @@
 package com.pushkal.productivity
 
 import android.annotation.SuppressLint
+import android.Manifest
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import org.json.JSONObject
+import org.json.JSONArray
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 import android.app.AlertDialog
 import android.os.Bundle
 import android.content.Intent
@@ -27,6 +41,9 @@ class MainActivity : ComponentActivity() {
     private var pendingSheetMode: String = "export"
     private val pickExistingSheet = 4101
     private val createNewSheet = 4102
+    private lateinit var notificationPermissionLauncher: androidx.activity.result.ActivityResultLauncher<String>
+    private var pendingNotificationPayload = ""
+    private var needsUnlockAfterBackground = false
 
     private inner class AndroidBridge {
         @JavascriptInterface
@@ -49,6 +66,37 @@ class MainActivity : ComponentActivity() {
                     .setNegativeButton("Cancel", null)
                     .show()
             }
+        }
+
+        @JavascriptInterface
+        fun importFromSheet() {
+            runOnUiThread { pendingSheetMode = "import"; pickSpreadsheet() }
+        }
+
+        @JavascriptInterface
+        fun configureAppLock() {
+            runOnUiThread { showAppLockConfiguration() }
+        }
+
+        @JavascriptInterface
+        fun resetAppData() {
+            runOnUiThread {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Reset app data?")
+                    .setMessage("This permanently deletes all tasks, habits, movies, books, plans, settings and the app lock from this device. This cannot be undone.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Reset") { _, _ ->
+                        getSharedPreferences("myday", MODE_PRIVATE).edit().clear().apply()
+                        getSharedPreferences("myday_notifications", MODE_PRIVATE).edit().clear().apply()
+                        if (::webView.isInitialized) webView.evaluateJavascript("localStorage.clear();location.reload();", null)
+                        Toast.makeText(this@MainActivity, "App data reset.", Toast.LENGTH_LONG).show()
+                    }.show()
+            }
+        }
+
+        @JavascriptInterface
+        fun scheduleNotifications(payload: String) {
+            runOnUiThread { requestNotificationPermissionAndSchedule(payload) }
         }
 
         @JavascriptInterface
@@ -127,6 +175,9 @@ class MainActivity : ComponentActivity() {
         // Keep Android system bars visually aligned with the original My Day web design.
         WindowCompat.setDecorFitsSystemWindows(window, true)
         applySystemBarTheme(false)
+        notificationPermissionLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted && pendingNotificationPayload.isNotBlank()) scheduleNotificationsNow(pendingNotificationPayload)
+        }
 
         if (isPinEnabled() && !requestUnlock()) {
             return
@@ -163,6 +214,149 @@ class MainActivity : ComponentActivity() {
         webView.evaluateJavascript("window.__androidBack ? window.__androidBack() : false") { result ->
             if (result != "true") super@MainActivity.onBackPressed()
         }
+    }
+
+    private fun showAppLockConfiguration() {
+        if (isPinEnabled()) {
+            val input = EditText(this).apply {
+                hint = "Enter current PIN"
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            }
+            AlertDialog.Builder(this).setTitle("Disable app lock").setMessage("Enter your current PIN to disable the app lock.")
+                .setView(input).setNegativeButton("Cancel", null).setPositiveButton("Disable") { _, _ ->
+                    if (verifyPin(input.text.toString())) {
+                        getSharedPreferences("myday", MODE_PRIVATE).edit().clear().apply()
+                        Toast.makeText(this, "App lock disabled.", Toast.LENGTH_SHORT).show()
+                    } else Toast.makeText(this, "Incorrect PIN.", Toast.LENGTH_SHORT).show()
+                }.show()
+            return
+        }
+        val input = EditText(this).apply {
+            hint = "Create a 4–8 digit PIN"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this).setTitle("Set app lock").setMessage("Choose a 4–8 digit PIN.")
+            .setView(input).setNegativeButton("Cancel", null).setPositiveButton("Continue") { _, _ ->
+                val pin = input.text.toString()
+                if (pin.length !in 4..8 || !pin.all(Char::isDigit)) {
+                    Toast.makeText(this, "PIN must contain 4–8 digits.", Toast.LENGTH_LONG).show()
+                } else confirmAndSavePin(pin)
+            }.show()
+    }
+
+    private fun confirmAndSavePin(pin: String) {
+        val confirm = EditText(this).apply {
+            hint = "Re-enter PIN"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this).setTitle("Confirm app lock").setView(confirm)
+            .setNegativeButton("Cancel", null).setPositiveButton("Enable") { _, _ ->
+                if (confirm.text.toString() != pin) {
+                    Toast.makeText(this, "PINs do not match.", Toast.LENGTH_LONG).show()
+                } else {
+                    val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+                    getSharedPreferences("myday", MODE_PRIVATE).edit()
+                        .putString("pin_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+                        .putString("pin_hash", derivePinHash(pin, salt)).apply()
+                    Toast.makeText(this, "App lock enabled.", Toast.LENGTH_SHORT).show()
+                }
+            }.show()
+    }
+
+    private fun requestNotificationPermissionAndSchedule(payload: String) {
+        pendingNotificationPayload = payload
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else scheduleNotificationsNow(payload)
+    }
+
+    private fun scheduleNotificationsNow(payload: String) {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val root = runCatching { JSONObject(payload) }.getOrNull() ?: return
+        val tasks = root.optJSONArray("tasks") ?: JSONArray()
+        val settings = root.optJSONObject("settings") ?: JSONObject()
+        val taskReminders = settings.optBoolean("taskRem", true)
+        val habitReminders = settings.optBoolean("habitRem", true)
+        val dailyTime = settings.optString("daily", "")
+        val alarm = getSystemService(ALARM_SERVICE) as AlarmManager
+        val prefs = getSharedPreferences("myday_notifications", MODE_PRIVATE)
+        prefs.getStringSet("request_ids", emptySet()).orEmpty().forEach { raw ->
+            val requestId = raw.toIntOrNull() ?: return@forEach
+            val intent = Intent(this, ReminderReceiver::class.java)
+            val pending = PendingIntent.getBroadcast(this, requestId, intent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+            pending?.let { alarm.cancel(it); it.cancel() }
+        }
+        val newIds = mutableSetOf<String>()
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        fun schedule(title: String, triggerAt: Long, unique: String) {
+            if (triggerAt <= System.currentTimeMillis() + 5_000L) return
+            val requestId = (unique.hashCode() and 0x7fffffff).let { if (it == 0) 1 else it }
+            val intent = Intent(this, ReminderReceiver::class.java).putExtra("title", title).putExtra("body", "Your scheduled task is coming up.")
+            val pending = PendingIntent.getBroadcast(this, requestId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+            newIds += requestId.toString()
+        }
+        for (index in 0 until tasks.length()) {
+            val task = tasks.optJSONObject(index) ?: continue
+            val dateText = task.optString("date", "")
+            val baseDate = runCatching { LocalDate.parse(dateText) }.getOrNull() ?: continue
+            val days = task.optJSONArray("days") ?: JSONArray()
+            val untilText = task.optString("until", "")
+            val until = runCatching { LocalDate.parse(untilText) }.getOrNull()
+            val done = task.optJSONArray("done") ?: JSONArray()
+            val remind = task.optJSONArray("remind") ?: JSONArray()
+            if (remind.length() == 0) continue
+            val isHabit = days.length() > 0
+            if (if (isHabit) !habitReminders else !taskReminders) continue
+            for (offset in 0..30) {
+                val date = today.plusDays(offset.toLong())
+                if (date.isBefore(baseDate) || (until != null && date.isAfter(until))) continue
+                val applies = if (isHabit) {
+                    (0 until days.length()).any { days.optInt(it, -1) == date.dayOfWeek.value % 7 }
+                } else date == baseDate
+                if (!applies || (0 until done.length()).any { done.optString(it) == date.toString() }) continue
+                val start = runCatching { LocalTime.parse(task.optString("start", "09:00")) }.getOrNull() ?: continue
+                val title = task.optString("title", "Task").ifBlank { "Task reminder" }
+                for (reminderIndex in 0 until remind.length()) {
+                    val minutes = remind.optInt(reminderIndex, -1)
+                    if (minutes < 0) continue
+                    val fireAt = LocalDateTime.of(date, start).atZone(zone).toInstant().toEpochMilli() - minutes * 60_000L
+                    schedule(title, fireAt, "${task.optString("id", index.toString())}|${date}|${minutes}")
+                }
+            }
+        }
+        if (dailyTime.matches(Regex("\\d{2}:\\d{2}"))) {
+            val time = runCatching { LocalTime.parse(dailyTime) }.getOrNull()
+            if (time != null) for (offset in 0..7) {
+                val date = today.plusDays(offset.toLong())
+                schedule("Daily plan reminder", LocalDateTime.of(date, time).atZone(zone).toInstant().toEpochMilli(), "daily|${date}")
+            }
+        }
+        prefs.edit().putStringSet("request_ids", newIds).apply()
+    }
+
+    private fun showUnlockAfterBackground() {
+        if (!isPinEnabled() || !needsUnlockAfterBackground) return
+        val input = EditText(this).apply {
+            hint = "Enter PIN"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this).setTitle("My Day is locked").setMessage("Enter your PIN to continue.")
+            .setView(input).setCancelable(false).setPositiveButton("Unlock") { _, _ ->
+                if (verifyPin(input.text.toString())) needsUnlockAfterBackground = false
+                else { Toast.makeText(this, "Incorrect PIN.", Toast.LENGTH_SHORT).show(); showUnlockAfterBackground() }
+            }.setNegativeButton("Exit") { _, _ -> finish() }.show()
+    }
+
+    override fun onPause() {
+        if (isPinEnabled()) needsUnlockAfterBackground = true
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (needsUnlockAfterBackground) showUnlockAfterBackground()
     }
 
     private fun isPinEnabled(): Boolean =
