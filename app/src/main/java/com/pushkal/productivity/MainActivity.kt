@@ -106,6 +106,11 @@ class MainActivity : ComponentActivity() {
         fun setDarkMode(dark: Boolean) {
             runOnUiThread { applySystemBarTheme(dark) }
         }
+
+        @JavascriptInterface
+        fun isSystemDark(): Boolean {
+            return (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
     }
 
     private fun pickSpreadsheet() {
