@@ -10,6 +10,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +21,8 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -33,7 +38,7 @@ private enum class NativeDestination(val label: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NativeProductivityApp(context: Context) {
+fun NativeProductivityApp(context: Context, initialPalette: AppPalette = AppPalette.FOREST, initialAppearance: AppearanceMode = AppearanceMode.SYSTEM) {
     var pinEnabled by remember { mutableStateOf(NativePinLock.isEnabled(context)) }
     var locked by remember { mutableStateOf(pinEnabled) }
     var showPinDialog by remember { mutableStateOf(false) }
@@ -56,7 +61,7 @@ fun NativeProductivityApp(context: Context) {
         } else {
             NativeProductivityContent(context, pinEnabled, { locked = true }, {
                 currentPin = ""; newPin = ""; confirmPin = ""; pinError = ""; showPinDialog = true
-            })
+            }, initialPalette, initialAppearance)
         }
         if (showPinDialog) {
             AlertDialog(
@@ -110,7 +115,7 @@ private fun PinUnlockScreen(onUnlock: (String) -> Boolean) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onLockNow: () -> Unit, onConfigurePin: () -> Unit) {
+private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onLockNow: () -> Unit, onConfigurePin: () -> Unit, initialPalette: AppPalette, initialAppearance: AppearanceMode) {
     val database = remember { ProductivityDatabase.get(context) }
     val dao = remember { database.productivityDao() }
     val tasks by dao.observeTasks().collectAsState(initial = emptyList())
@@ -128,8 +133,8 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
     var selectedDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var showEditor by remember { mutableStateOf(false) }
     var showHolidayEditor by remember { mutableStateOf(false) }
-    var palette by remember { mutableStateOf(AppPalette.FOREST) }
-    var appearance by remember { mutableStateOf(AppearanceMode.SYSTEM) }
+    var palette by remember { mutableStateOf(initialPalette) }
+    var appearance by remember { mutableStateOf(initialAppearance) }
     var title by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Personal") }
     var start by remember { mutableStateOf("09:00") }
@@ -189,12 +194,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
         AppearanceMode.LIGHT -> false
         AppearanceMode.DARK -> true
     }
-    LaunchedEffect(Unit) {
-        DemoDataSeeder(database).seedIfEmpty()
-        palette = AppPalette.entries.firstOrNull { it.name.equals(dao.getSetting("app_theme")?.value, true) } ?: AppPalette.FOREST
-        appearance = AppearanceMode.entries.firstOrNull { it.name.equals(dao.getSetting("appearance_mode")?.value, true) } ?: AppearanceMode.SYSTEM
-    }
-
+    LaunchedEffect(Unit) { DemoDataSeeder(database).seedIfEmpty() }
     fun openEditor(task: TaskRecord? = null) {
         title = task?.title.orEmpty()
         notes = task?.notes.orEmpty()
@@ -277,9 +277,9 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     onEdit = { task -> openEditor(task) }
                 )
                 NativeDestination.INSIGHTS -> InsightsScreen(tasks, downtime, sessions, Modifier.padding(padding))
-                NativeDestination.DOWNTIME -> RecordScreen(
-                    "Downtime log", downtime.map { Triple(it.id, "${it.title} · ${it.kind}", "${it.date}  ${it.startTime}–${it.endTime}") },
-                    onDelete = { id -> scope.launch { dao.deleteDowntime(id) } }, modifier = Modifier.padding(padding)
+                NativeDestination.DOWNTIME -> DowntimeScreen(
+                    downtime, Modifier.padding(padding),
+                    onDelete = { id -> scope.launch { dao.deleteDowntime(id) } }
                 )
                 NativeDestination.EVENTS -> EventsScreen(
                     events, Modifier.padding(padding),
@@ -332,13 +332,14 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     onConnectWorkbook = { openWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) },
                     onSyncWorkbook = {
                         val uri = NativeWorkbookBridge.savedWorkbook(context)
-                        if (uri == null) workbookStatus = "Choose or create a workbook first."
-                        else scope.launch {
+                        if (uri == null) {
+                            openWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"))
+                        } else scope.launch {
                             runCatching { NativeWorkbookBridge.sync(context, uri, dao, tasks) }
                                 .onSuccess { workbookStatus = "Workbook synced · $it tasks." }
                                 .onFailure { workbookStatus = "Workbook sync failed: ${it.message}" }
                         }
-                    },
+                    },,
                     modifier = Modifier.padding(padding)
                 )
             }
