@@ -421,12 +421,12 @@ Error generating stack: `+o.message+`
     return n ? /* @__PURE__ */ h("button", { className: "lz-banner", onClick: open }, n, " automatic completion", n > 1 ? "s" : "", " waiting for your OK. Review") : null;
   }
   const MS = ["To Watch", "Watching", "Watched"], BS = ["To Read", "Currently Reading", "Completed"];
-  const Sheet = ({ title, close, children }) => window.__lzCreatePortal(/* @__PURE__ */ h("div", { className: "lz-veil", onClick: close }, /* @__PURE__ */ h("div", { className: "lz-sheet pop", role: "dialog", "aria-modal": "true", "aria-label": title, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ h("div", { className: "lz-line" }, /* @__PURE__ */ h("b", null, title), /* @__PURE__ */ h("button", { "aria-label": "Close", onClick: close, className: "lz-x" }, "✕")), children)), document.getElementById("lz-portal-root"));
+  const Sheet = ({ title, close, children, libraryItem = false }) => window.__lzCreatePortal(/* @__PURE__ */ h("div", { className: "lz-veil", onClick: close }, /* @__PURE__ */ h("div", { className: libraryItem ? "lz-sheet pop lz-library-item-sheet" : "lz-sheet pop", role: "dialog", "aria-modal": "true", "aria-label": title, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ h("div", { className: "lz-line" }, /* @__PURE__ */ h("b", null, title), /* @__PURE__ */ h("button", { "aria-label": "Close", onClick: close, className: "lz-x" }, "✕")), children)), document.getElementById("lz-portal-root"));
   const finish = (item, old, last) => ({ ...item, finishedAt: item.status === last ? old?.status === last && old.finishedAt || Date.now() : void 0 });
   function ItemForm({ kind, init, close, put, del }) {
     const movie = kind === "movies", S = movie ? MS : BS, [d, set] = R.useState(init), n = (p) => set({ ...d, ...p });
     const field = (k, label, type = "text") => /* @__PURE__ */ h("input", { type, "aria-label": label, placeholder: label, value: d[k] ?? "", onChange: (e) => n({ [k]: e.target.value }) });
-    return /* @__PURE__ */ h(Sheet, { title: (d.id ? "Edit " : "Add ") + (movie ? "movie or show" : "book"), close }, field("title", "Title"), movie ? /* @__PURE__ */ h(F, null, /* @__PURE__ */ h("select", { "aria-label": "Type", value: d.type, onChange: (e) => n({ type: e.target.value }) }, /* @__PURE__ */ h("option", null, "Movie"), /* @__PURE__ */ h("option", null, "TV show")), /* @__PURE__ */ h("div", { className: "lz-two" }, field("genre", "Genre"), field("year", "Release year", "number"))) : /* @__PURE__ */ h("div", { className: "lz-two" }, field("author", "Author"), field("genre", "Genre")), !movie && /* @__PURE__ */ h("div", { className: "lz-two" }, field("page", "Current page", "number"), field("pages", "Total pages", "number")), /* @__PURE__ */ h("textarea", { "aria-label": "Personal notes", placeholder: "Personal notes", value: d.notes, onChange: (e) => n({ notes: e.target.value }) }), /* @__PURE__ */ h("label", { className: "lz-line" }, /* @__PURE__ */ h("span", null, "Favourite"), /* @__PURE__ */ h("input", { type: "checkbox", className: "lz-check", checked: !!d.fav, onChange: () => n({ fav: !d.fav }) })), /* @__PURE__ */ h("div", { className: "lz-row" }, d.id && /* @__PURE__ */ h("button", { className: "lz-btn lz-soft", onClick: () => window.__lzAskConfirm ? window.__lzAskConfirm("Delete "+d.title+"?","This item will be removed from your "+(movie?"watchlist":"reading list")+".").then((ok) => ok && del()) : window.confirm("Delete "+d.title+"?") && del() }, "Delete"), /* @__PURE__ */ h("button", { className: "lz-btn", disabled: !d.title.trim(), onClick: () => {
+    return /* @__PURE__ */ h(Sheet, { libraryItem: true, title: (d.id ? "Edit " : "Add ") + (movie ? "movie or show" : "book"), close }, field("title", "Title"), movie ? /* @__PURE__ */ h(F, null, /* @__PURE__ */ h("select", { "aria-label": "Type", value: d.type, onChange: (e) => n({ type: e.target.value }) }, /* @__PURE__ */ h("option", null, "Movie"), /* @__PURE__ */ h("option", null, "TV show")), /* @__PURE__ */ h("div", { className: "lz-two" }, field("genre", "Genre"), field("year", "Release year", "number"))) : /* @__PURE__ */ h("div", { className: "lz-two" }, field("author", "Author"), field("genre", "Genre")), !movie && /* @__PURE__ */ h("div", { className: "lz-two" }, field("page", "Current page", "number"), field("pages", "Total pages", "number")), /* @__PURE__ */ h("textarea", { "aria-label": "Personal notes", placeholder: "Personal notes", value: d.notes, onChange: (e) => n({ notes: e.target.value }) }), /* @__PURE__ */ h("label", { className: "lz-line" }, /* @__PURE__ */ h("span", null, "Favourite"), /* @__PURE__ */ h("input", { type: "checkbox", className: "lz-check", checked: !!d.fav, onChange: () => n({ fav: !d.fav }) })), /* @__PURE__ */ h("div", { className: "lz-row" }, d.id && /* @__PURE__ */ h("button", { className: "lz-btn lz-soft", onClick: () => window.__lzAskConfirm ? window.__lzAskConfirm("Delete "+d.title+"?","This item will be removed from your "+(movie?"watchlist":"reading list")+".").then((ok) => ok && del()) : window.confirm("Delete "+d.title+"?") && del() }, "Delete"), /* @__PURE__ */ h("button", { className: "lz-btn", disabled: !d.title.trim(), onClick: () => {
       let x = { ...d, title: d.title.trim() };
       if (!movie) {
         const t = Math.max(0, Math.floor(+x.pages) || 0), p = Math.max(0, Math.floor(+x.page) || 0);
@@ -849,3 +849,22 @@ document.addEventListener('touchend',e=>{let refresh=!!start&&distance>=85;clear
 document.addEventListener('touchcancel',clear,{passive:true,capture:true});
 })();
 </script>
+<style id="lz-library-heading-fix">
+.lz-library-item-sheet > .lz-line:first-child {
+ display:flex!important; align-items:center!important; justify-content:space-between!important;
+ gap:12px!important; margin:0 0 12px!important; padding:0 0 10px!important;
+ border-bottom:1px solid color-mix(in srgb,var(--second) 30%,transparent)!important;
+}
+.lz-library-item-sheet > .lz-line:first-child > b {
+ display:block!important; flex:1 1 auto!important; min-width:0!important;
+ font-family:Manrope,system-ui,sans-serif!important; font-size:20px!important;
+ font-weight:800!important; line-height:1.25!important; letter-spacing:-.025em!important;
+ text-align:left!important; color:var(--ink)!important; margin:0!important;
+}
+.lz-library-item-sheet > .lz-line:first-child > .lz-x {
+ flex:0 0 32px!important; width:32px!important; height:32px!important;
+ display:grid!important; place-items:center!important; padding:0!important;
+ border-radius:50%!important; background:var(--paper)!important; color:var(--ink)!important;
+ border:1px solid color-mix(in srgb,var(--second) 35%,transparent)!important;
+}
+</style>
