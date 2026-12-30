@@ -18,6 +18,7 @@ import java.time.ZoneId
 import android.app.AlertDialog
 import android.os.Bundle
 import android.content.Intent
+import android.net.Uri
 import android.webkit.JavascriptInterface
 import android.view.WindowManager
 import android.webkit.WebChromeClient
@@ -135,7 +136,7 @@ class MainActivity : ComponentActivity() {
         ) { encoded ->
             val snapshot = runCatching {
                 org.json.JSONTokener(encoded).nextValue() as String
-            }.getOrDefault("{\\"tasks\\":[]}")
+            }.getOrDefault("""{"tasks":[]}""")
             showWorkbookSetupDialog(snapshot)
         }
     }
