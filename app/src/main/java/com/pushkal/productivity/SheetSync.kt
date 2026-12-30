@@ -228,8 +228,8 @@ object SheetSync {
                 localTask == null && sheetTask == null -> null
                 localTask == null -> if (sameRecord(sheetTask, before)) null else sheetTask
                 sheetTask == null -> if (sameRecord(localTask, before)) null else localTask
-                localTask.similar(before) && !sameRecord(sheetTask, before) -> sheetTask
-                sheetTask.similar(before) && !localTask.similar(before) -> localTask
+                sameRecord(localTask, before) && !sameRecord(sheetTask, before) -> sheetTask
+                sameRecord(sheetTask, before) && !sameRecord(localTask, before) -> localTask
                 else -> localTask // app wins simultaneous edits
             }
             selected
