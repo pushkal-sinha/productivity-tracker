@@ -112,6 +112,15 @@ class SheetSyncTest {
         assertEquals("App edit", merged.getJSONObject(0).getString("title"))
     }
 
+    @Test fun mergesIndependentFieldsChangedOnEachSide() {
+        val base = task("task-1", "Original").put("notes", "Old note")
+        val local = task("task-1", "App title").put("notes", "Old note")
+        val sheet = task("task-1", "Original").put("notes", "Excel note")
+        val merged = SheetSync.mergeTasks(array(base), array(local), array(sheet)).getJSONObject(0)
+        assertEquals("App title", merged.getString("title"))
+        assertEquals("Excel note", merged.getString("notes"))
+    }
+
     @Test fun mergesNewTasksAndHonorsDeletionsFromEitherSide() {
         val base = task("existing", "Existing")
         val appNew = task("app-new", "App new")
