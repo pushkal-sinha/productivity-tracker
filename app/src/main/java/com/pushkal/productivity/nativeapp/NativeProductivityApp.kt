@@ -803,7 +803,28 @@ private fun HomeScreen(
                 Row(Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(
                     androidx.compose.ui.graphics.Color(0xFFE4F0FF), androidx.compose.ui.graphics.Color(0xFFBBDCF0)
                 ))).padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.BeachAccess, null, modifier = Modifier.size(42.dp), tint = androidx.compose.ui.graphics.Color(0xFF287B78))
+                    androidx.compose.foundation.Canvas(Modifier.size(width = 78.dp, height = 58.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        val sand = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(0f, h * .72f); quadraticTo(w * .48f, h * .50f, w, h * .72f)
+                            quadraticTo(w * .55f, h * .98f, 0f, h * .72f); close()
+                        }
+                        drawPath(sand, androidx.compose.ui.graphics.Color(0xFFE9C98B))
+                        drawOval(androidx.compose.ui.graphics.Color(0xFF78C9D2), topLeft = androidx.compose.ui.geometry.Offset(0f, h * .72f), size = androidx.compose.ui.geometry.Size(w, h * .25f))
+                        drawLine(androidx.compose.ui.graphics.Color(0xFF94623C), androidx.compose.ui.geometry.Offset(w * .48f, h * .70f), androidx.compose.ui.geometry.Offset(w * .55f, h * .20f), strokeWidth = 5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        val leafColor = androidx.compose.ui.graphics.Color(0xFF3B9562)
+                        val crown = androidx.compose.ui.geometry.Offset(w * .55f, h * .22f)
+                        listOf(-150f, -110f, -65f, -20f, 25f).forEach { angle ->
+                            val radians = Math.toRadians(angle.toDouble())
+                            val end = androidx.compose.ui.geometry.Offset(
+                                crown.x + kotlin.math.cos(radians).toFloat() * 25.dp.toPx(),
+                                crown.y + kotlin.math.sin(radians).toFloat() * 20.dp.toPx()
+                            )
+                            drawLine(leafColor, crown, end, strokeWidth = 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        }
+                        drawCircle(androidx.compose.ui.graphics.Color(0xFF6AAB70), radius = 3.dp.toPx(), center = crown)
+                    }
                     Spacer(Modifier.width(13.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Next Holiday", style = MaterialTheme.typography.labelLarge, color = androidx.compose.ui.graphics.Color(0xFF415B75))
