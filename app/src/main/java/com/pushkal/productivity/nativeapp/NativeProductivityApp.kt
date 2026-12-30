@@ -474,12 +474,26 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
     }
 }
 
+private fun taskOccursOn(task: TaskRecord, dateText: String): Boolean {
+    if (task.date == dateText) return true
+    val days = runCatching { org.json.JSONArray(task.recurrenceJson) }.getOrNull() ?: return false
+    val selected = runCatching { LocalDate.parse(dateText) }.getOrNull() ?: return false
+    val base = runCatching { LocalDate.parse(task.date) }.getOrNull() ?: return false
+    return !selected.isBefore(base) && (0 until days.length()).any { days.optInt(it, -1) == selected.dayOfWeek.value % 7 }
+}
+
+private fun taskDoneOn(task: TaskRecord, dateText: String): Boolean {
+    val done = runCatching { org.json.JSONObject(task.payloadJson).optJSONArray("done") }.getOrNull()
+    if (done != null) return (0 until done.length()).any { done.optString(it) == dateText }
+    return task.date == dateText && task.completed
+}
+
 @Composable
 private fun HomeScreen(
     tasks: List<TaskRecord>, selectedDate: String, onDateChange: (String) -> Unit,
     modifier: Modifier = Modifier, onToggle: (TaskRecord) -> Unit, onDelete: (TaskRecord) -> Unit
 ) {
-    val done = tasks.count { it.completed }
+    val done = tasks.count { taskDoneOn(it, selectedDate) }
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(selectedDate, onDateChange, label = { Text("Selected day") }, modifier = Modifier.weight(1f), singleLine = true)
@@ -507,7 +521,7 @@ private fun HomeScreen(
             items(tasks, key = { it.id }) { task ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(task.completed, { onToggle(task) })
+                        Checkbox(taskDoneOn(task, selectedDate), { onToggle(task) })
                         Column(Modifier.weight(1f)) {
                             Text(task.title, style = MaterialTheme.typography.titleMedium)
                             Text("${task.startTime}–${task.endTime} · ${task.category} · ${task.priority}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
