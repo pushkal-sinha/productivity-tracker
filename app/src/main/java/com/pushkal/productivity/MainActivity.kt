@@ -157,6 +157,14 @@ class MainActivity : ComponentActivity() {
         webView.loadUrl("file:///android_asset/My%20Day.html")
     }
 
+    @Deprecated("Deprecated in Android")
+    override fun onBackPressed() {
+        if (!::webView.isInitialized) { super.onBackPressed(); return }
+        webView.evaluateJavascript("window.__androidBack ? window.__androidBack() : false") { result ->
+            if (result != "true") super@MainActivity.onBackPressed()
+        }
+    }
+
     private fun isPinEnabled(): Boolean =
         getSharedPreferences("myday", MODE_PRIVATE).contains("pin_hash")
 
