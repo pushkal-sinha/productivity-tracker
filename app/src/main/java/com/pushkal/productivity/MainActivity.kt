@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize()) {
                         Column(Modifier.fillMaxSize().padding(bottom=88.dp)) {
                             when(tab) {
-                                0 -> HomeScreen(tasks, selectedDate, { selectedDate=it }, { item -> editing=item; showEditor=true }, { id -> tasks=tasks.map { if(it.id==id) it.copy(done=!it.done) else it }; persist() }, { dark=!dark })
+                                0 -> HomeScreen(tasks, selectedDate, { selectedDate=it }, { item -> editing=item; showEditor=true }, { id -> tasks=tasks.map { if(it.id==id) it.copy(done=!it.done) else it }; persist(); runWorkbookSync() }, { dark=!dark })
                                 1 -> CalendarScreen(tasks, selectedDate, { selectedDate=it }, { item -> editing=item; showEditor=true })
                                 2 -> TimerScreen()
                                 3 -> InsightsScreen(tasks)
@@ -114,8 +114,8 @@ class MainActivity : ComponentActivity() {
                         },confirmButton={TextButton(onClick={showQuick=false}){Text("Close")}})
                         if(showEditor) TaskEditor(editing, selectedDate, onClose={showEditor=false}, onSave={ item ->
                             tasks=if(tasks.any{it.id==item.id}) tasks.map{if(it.id==item.id)item else it} else tasks+item
-                            persist(); showEditor=false
-                        }, onDelete={ item -> tasks=tasks.filterNot{it.id==item.id}; persist(); showEditor=false })
+                            persist(); showEditor=false; runWorkbookSync()
+                        }, onDelete={ item -> tasks=tasks.filterNot{it.id==item.id}; persist(); showEditor=false; runWorkbookSync() })
                     }
                 }
             }
