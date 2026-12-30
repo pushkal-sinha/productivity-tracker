@@ -150,6 +150,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
     var workbookStatus by remember { mutableStateOf("No workbook synced yet.") }
     var notificationStatus by remember { mutableStateOf("Reminders are not scheduled yet.") }
     var reminderMinutes by remember { mutableStateOf("") }
+    var repeatDays by remember { mutableStateOf("") }
 
     val notificationPayload = remember(tasks, events) {
         val root = org.json.JSONObject(NativeWorkbookBridge.snapshot(tasks))
@@ -197,7 +198,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
     fun openEditor() {
         title = ""; notes = ""; start = "09:00"; end = "10:00"; date = selectedDate
         category = categories.firstOrNull { !it.isDowntime }?.name ?: "Personal"
-        kind = "sleep"; priority = "normal"; occursOnHoliday = false; editId = null; reminderMinutes = ""
+        kind = "sleep"; priority = "normal"; occursOnHoliday = false; editId = null; reminderMinutes = ""; repeatDays = ""
         showEditor = true
     }
 
@@ -245,10 +246,18 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
         ) { padding ->
             when (destination) {
                 NativeDestination.HOME -> HomeScreen(
-                    tasks.filter { it.date == selectedDate }, selectedDate,
+                    tasks.filter { taskOccursOn(it, selectedDate) }, selectedDate,
                     onDateChange = { selectedDate = it },
                     modifier = Modifier.padding(padding),
-                    onToggle = { task -> scope.launch { dao.updateTask(task.copy(completed = !task.completed, updatedAt = System.currentTimeMillis())) } },
+                    onToggle = { task -> scope.launch {
+                        val payload = runCatching { org.json.JSONObject(task.payloadJson) }.getOrElse { org.json.JSONObject() }
+                        val doneDates = payload.optJSONArray("done") ?: org.json.JSONArray()
+                        val existing = (0 until doneDates.length()).filter { doneDates.optString(it) == selectedDate }
+                        if (existing.isEmpty()) doneDates.put(selectedDate) else existing.asReversed().forEach { doneDates.remove(it) }
+                        payload.put("done", doneDates)
+                        val baseDone = (0 until doneDates.length()).any { doneDates.optString(it) == task.date }
+                        dao.updateTask(task.copy(completed = baseDone, payloadJson = payload.toString(), updatedAt = System.currentTimeMillis()))
+                    } },
                     onDelete = { task -> scope.launch { dao.deleteTask(task.id) } }
                 )
                 NativeDestination.INSIGHTS -> InsightsScreen(tasks, downtime, sessions, Modifier.padding(padding))
