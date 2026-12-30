@@ -56,6 +56,14 @@ class MainActivity : ComponentActivity() {
             var showQuick by remember { mutableStateOf(false) }
             var workbookStatus by remember { mutableStateOf("Connect a folder in Google Drive or device storage.") }
             var workbookFolderUri by remember { mutableStateOf(getSharedPreferences("myday", MODE_PRIVATE).getString("workbook_folder_uri", null)?.let(Uri::parse)) }
+            fun persist() {
+                val arr = JSONArray()
+                tasks.forEach { t -> arr.put(JSONObject().apply {
+                    put("id",t.id); put("title",t.title); put("date",t.date); put("start",t.start)
+                    put("end",t.end); put("category",t.category); put("high",t.high); put("notes",t.notes); put("done",t.done)
+                }) }
+                getSharedPreferences("myday", MODE_PRIVATE).edit().putString("tasks",arr.toString()).apply()
+            }
             val scope = rememberCoroutineScope()
             val runWorkbookSync: () -> Unit = {
                 val selectedFolder = workbookFolderUri
@@ -79,14 +87,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
             LaunchedEffect(workbookFolderUri) { if (workbookFolderUri != null) runWorkbookSync() }
-            fun persist() {
-                val arr = JSONArray()
-                tasks.forEach { t -> arr.put(JSONObject().apply {
-                    put("id",t.id); put("title",t.title); put("date",t.date); put("start",t.start)
-                    put("end",t.end); put("category",t.category); put("high",t.high); put("notes",t.notes); put("done",t.done)
-                }) }
-                getSharedPreferences("myday", MODE_PRIVATE).edit().putString("tasks",arr.toString()).apply()
-            }
             val colors = if (dark) darkColorScheme(primary=Lime, background=Color(0xFF0E1A16), surface=Color(0xFF182822), onBackground=Color(0xFFEEF3E9), onSurface=Color(0xFFEEF3E9)) else lightColorScheme(primary=Forest, background=Paper, surface=Card, onBackground=Ink, onSurface=Ink)
             MaterialTheme(colorScheme=colors) {
                 Surface(Modifier.fillMaxSize(), color=MaterialTheme.colorScheme.background) {
