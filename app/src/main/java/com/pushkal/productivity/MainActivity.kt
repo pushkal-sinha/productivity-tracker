@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private val createNewSheet = 4102
     private lateinit var notificationPermissionLauncher: androidx.activity.result.ActivityResultLauncher<String>
     private var pendingNotificationPayload = ""
+    private var notificationPermissionRequested = false
     private var needsUnlockAfterBackground = false
 
     private inner class AndroidBridge {
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
                     .setMessage("This permanently deletes all tasks, habits, movies, books, plans, settings and the app lock from this device. This cannot be undone.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Reset") { _, _ ->
+                        scheduleNotificationsNow("{\"tasks\":[],\"settings\":{}}")
                         getSharedPreferences("myday", MODE_PRIVATE).edit().clear().apply()
                         getSharedPreferences("myday_notifications", MODE_PRIVATE).edit().clear().apply()
                         if (::webView.isInitialized) webView.evaluateJavascript("localStorage.clear();location.reload();", null)
@@ -266,7 +268,10 @@ class MainActivity : ComponentActivity() {
     private fun requestNotificationPermissionAndSchedule(payload: String) {
         pendingNotificationPayload = payload
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            if (!notificationPermissionRequested) {
+                notificationPermissionRequested = true
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         } else scheduleNotificationsNow(payload)
     }
 
