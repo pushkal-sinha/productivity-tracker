@@ -1052,7 +1052,11 @@ private fun InsightsScreen(tasks: List<TaskRecord>, downtime: List<DowntimeRecor
             .verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Your productivity", style = MaterialTheme.typography.headlineMedium)
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("INSIGHTS", style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.6.sp), color = MaterialTheme.colorScheme.primary)
+            Text("Your productivity", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold))
+            Text("A clearer picture of how your time adds up.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         WorkspaceTabs(tabs, selectedTab) { selectedTab = it }
         when (selectedTab) {
             0 -> {
@@ -1068,9 +1072,13 @@ private fun InsightsScreen(tasks: List<TaskRecord>, downtime: List<DowntimeRecor
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Text("Task completion", style = MaterialTheme.typography.titleMedium)
                         Text("$completed of ${tasks.size} tasks completed", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val completionTarget = if (tasks.isEmpty()) 0f else completed.toFloat() / tasks.size
+                        val completionProgress by androidx.compose.animation.core.animateFloatAsState(completionTarget, tween(700), label = "insights-completion")
                         LinearProgressIndicator(
-                            progress = { if (tasks.isEmpty()) 0f else completed.toFloat() / tasks.size },
-                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                            progress = { completionProgress },
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(9.dp).clip(RoundedCornerShape(50)),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
                         )
                     }
                 }
@@ -1139,7 +1147,11 @@ private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDe
         modifier.fillMaxSize().swipeBetweenPages(selectedTab, tabs.size) { selectedTab = it }.padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("Downtime log", style = MaterialTheme.typography.headlineMedium)
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("REST & RESET", style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.6.sp), color = MaterialTheme.colorScheme.primary)
+            Text("Downtime", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold))
+            Text("Make room for the pauses that keep you going.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         WorkspaceTabs(tabs, selectedTab) { selectedTab = it }
         if (filtered.isEmpty()) {
             EmptyState(if (items.isEmpty()) "No downtime recorded yet. Use + to add sleep, travel, breaks and more." else "No entries in this section.")
@@ -1176,7 +1188,7 @@ private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDe
 
 @Composable
 private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier, shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(value, style = MaterialTheme.typography.headlineLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onSurface); Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+    Card(modifier, shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(value, style = MaterialTheme.typography.headlineLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onSurface); Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1198,7 +1210,10 @@ private fun EventsScreen(events: List<EventRecord>, modifier: Modifier, onDelete
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Events", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("PLAN AHEAD", style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.6.sp), color = MaterialTheme.colorScheme.primary)
+                Text("Events", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold))
+            }
             TextButton(onClick = onMarkHoliday) { Text("Days off") }
         }
         WorkspaceTabs(tabs, selectedTab) { selectedTab = it }
@@ -1255,6 +1270,7 @@ private fun MoreScreen(modifier: Modifier, onNavigate: (NativeDestination) -> Un
     )
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("YOUR SPACE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.6.sp), color = MaterialTheme.colorScheme.primary)
         Text("Your workspace", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold))
         Text("Routines, collections and preferences", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
@@ -1290,8 +1306,9 @@ private fun MoreScreen(modifier: Modifier, onNavigate: (NativeDestination) -> Un
 private fun HabitScreen(habits: List<HabitRecord>, modifier: Modifier, onToggle: (HabitRecord) -> Unit, onDelete: (String) -> Unit) {
     val today = LocalDate.now().toString()
     Column(modifier.fillMaxSize().padding(18.dp)) {
-        Text("Your habits", style = MaterialTheme.typography.headlineMedium)
-        Text("Check in as you complete each habit.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("SMALL STEPS, BIG MOMENTUM", style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.4.sp), color = MaterialTheme.colorScheme.primary)
+        Text("Your habits", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold))
+        Text("Check in as you complete each habit.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         if (habits.isEmpty()) EmptyState("No habits yet. Use + to create a routine.")
         else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1326,8 +1343,9 @@ private fun FocusScreen(sessions: List<FocusSessionRecord>, minutes: Int, onMinu
         }
     }
     Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Focus sessions", style = MaterialTheme.typography.headlineMedium)
-        Text("Choose a session length and start a focus block.")
+        Text("MAKE SPACE TO FOCUS", style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.4.sp), color = MaterialTheme.colorScheme.primary)
+        Text("Focus sessions", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold))
+        Text("Choose a session length and start a focus block.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf(15, 25, 45, 60).forEach { value ->
                 FilterChip(selected = minutes == value, onClick = { running = false; onMinutes(value) }, label = { Text(value.toString() + " min") }, enabled = !running)
@@ -1364,10 +1382,9 @@ private fun SettingsScreen(
         modifier.fillMaxSize().swipeBetweenPages(selectedTab, tabs.size) { selectedTab = it }.padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        TabRow(selectedTabIndex = selectedTab) {
-            tabs.forEachIndexed { index, label -> Tab(selectedTab == index, onClick = { selectedTab = index }, text = { Text(label) }) }
-        }
+        Text("PREFERENCES", style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.6.sp), color = MaterialTheme.colorScheme.primary)
+        Text("Settings", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold))
+        WorkspaceTabs(tabs, selectedTab) { selectedTab = it }
         when (selectedTab) {
             0 -> {
                 Text("Choose your app colors and appearance.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1414,8 +1431,15 @@ private fun SettingsScreen(
 
 @Composable
 private fun EmptyState(message: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Text(message, Modifier.fillMaxWidth().padding(18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
+            Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
