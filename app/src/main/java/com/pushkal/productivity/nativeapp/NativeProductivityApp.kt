@@ -337,7 +337,11 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                         dao.updateTask(task.copy(completed = baseDone, payloadJson = payload.toString(), updatedAt = System.currentTimeMillis()))
                     } },
                     onDelete = { task -> scope.launch { dao.deleteTask(task.id) } },
-                    onEdit = { task -> openEditor(task) }
+                    onEdit = { task -> openEditor(task) },
+                    onMove = { first, second -> scope.launch {
+                        dao.updateTask(first.copy(startTime = second.startTime, endTime = second.endTime, updatedAt = System.currentTimeMillis()))
+                        dao.updateTask(second.copy(startTime = first.startTime, endTime = first.endTime, updatedAt = System.currentTimeMillis()))
+                    } }
                 )
                 NativeDestination.INSIGHTS -> InsightsScreen(tasks, downtime, sessions, Modifier.padding(padding))
                 NativeDestination.DOWNTIME -> DowntimeScreen(
@@ -580,7 +584,7 @@ private fun taskDoneOn(task: TaskRecord, dateText: String): Boolean {
 @Composable
 private fun HomeScreen(
     tasks: List<TaskRecord>, selectedDate: String, holiday: HolidayRecord?, onDateChange: (String) -> Unit,
-    modifier: Modifier = Modifier, onToggle: (TaskRecord) -> Unit, onDelete: (TaskRecord) -> Unit, onEdit: (TaskRecord) -> Unit
+    modifier: Modifier = Modifier, onToggle: (TaskRecord) -> Unit, onDelete: (TaskRecord) -> Unit, onEdit: (TaskRecord) -> Unit, onMove: (TaskRecord, TaskRecord) -> Unit
 ) {
     val selected = runCatching { LocalDate.parse(selectedDate) }.getOrDefault(LocalDate.now())
     val today = LocalDate.now()
@@ -845,22 +849,18 @@ private fun HomeScreen(
                             )
                         }
                         Column(
-                            Modifier.width(38.dp).fillMaxHeight(),
+                            Modifier.width(36.dp).fillMaxHeight(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
+                            IconButton(onClick = { if (index > 0) onMove(dayTasks[index - 1], task) }, enabled = index > 0, modifier = Modifier.size(25.dp)) {
+                                Icon(Icons.Default.KeyboardArrowUp, "Move up", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             IconButton(onClick = { onToggle(task) }, modifier = Modifier.size(36.dp)) {
-                                Icon(
-                                    if (complete) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                                    "Complete task",
-                                    tint = if (complete) MaterialTheme.colorScheme.primary else categoryColor
-                                )
+                                Icon(if (complete) Icons.Default.Check else Icons.Default.Circle, "Complete task", modifier = Modifier.size(25.dp), tint = if (complete) MaterialTheme.colorScheme.primary else categoryColor)
                             }
-                            IconButton(onClick = { onEdit(task) }, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Default.Edit, "Edit task", modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            IconButton(onClick = { onDelete(task) }, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Default.DeleteOutline, "Delete task", modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            IconButton(onClick = { if (index < dayTasks.lastIndex) onMove(task, dayTasks[index + 1]) }, enabled = index < dayTasks.lastIndex, modifier = Modifier.size(25.dp)) {
+                                Icon(Icons.Default.KeyboardArrowDown, "Move down", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
