@@ -230,6 +230,7 @@ private fun SimpleRecordScreen(title: String, empty: String, rows: List<String>,
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsScreen(
     palette: AppPalette, appearance: AppearanceMode,
