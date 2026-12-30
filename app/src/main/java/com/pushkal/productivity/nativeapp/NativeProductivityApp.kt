@@ -195,10 +195,25 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
         appearance = AppearanceMode.entries.firstOrNull { it.name.equals(dao.getSetting("appearance_mode")?.value, true) } ?: AppearanceMode.SYSTEM
     }
 
-    fun openEditor() {
-        title = ""; notes = ""; start = "09:00"; end = "10:00"; date = selectedDate
-        category = categories.firstOrNull { !it.isDowntime }?.name ?: "Personal"
-        kind = "sleep"; priority = "normal"; occursOnHoliday = false; editId = null; reminderMinutes = ""; repeatDays = ""
+    fun openEditor(task: TaskRecord? = null) {
+        title = task?.title.orEmpty()
+        notes = task?.notes.orEmpty()
+        start = task?.startTime ?: "09:00"
+        end = task?.endTime ?: "10:00"
+        date = task?.date ?: selectedDate
+        category = task?.category ?: (categories.firstOrNull { !it.isDowntime }?.name ?: "Personal")
+        kind = "sleep"
+        priority = task?.priority ?: "normal"
+        occursOnHoliday = task?.occursOnHoliday ?: false
+        editId = task?.id
+        reminderMinutes = runCatching {
+            val values = org.json.JSONArray(task?.reminderJson ?: "")
+            if (values.length() > 0) values.optInt(0).toString() else ""
+        }.getOrDefault("")
+        repeatDays = runCatching {
+            val values = org.json.JSONArray(task?.recurrenceJson ?: "")
+            (0 until values.length()).joinToString(",") { values.optInt(it).toString() }
+        }.getOrDefault("")
         showEditor = true
     }
 
