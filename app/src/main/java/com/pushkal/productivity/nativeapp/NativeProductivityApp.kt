@@ -1309,6 +1309,100 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun CalendarScreen(
+    selectedDate: String,
+    tasks: List<TaskRecord>,
+    events: List<EventRecord>,
+    holidays: List<HolidayRecord>,
+    onDateChange: (String) -> Unit,
+    onAddHoliday: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var mode by remember { mutableStateOf("Month") }
+    val selected = runCatching { LocalDate.parse(selectedDate) }.getOrDefault(LocalDate.now())
+    var month by remember(selected.year, selected.monthValue) { mutableStateOf(selected.withDayOfMonth(1)) }
+    val start = if (mode == "Week") selected.minusDays((selected.dayOfWeek.value % 7).toLong())
+        else month.minusDays((month.dayOfWeek.value % 7).toLong())
+    val count = if (mode == "Week") 7 else 42
+    val visibleDays = (0 until count).map { start.plusDays(it.toLong()) }
+    val monthEvents = events.filter { it.date.startsWith(month.toString().take(7)) }
+    val selectedEvents = events.filter { it.date == selectedDate }
+    val selectedHolidays = holidays.filter { it.date == selectedDate }
+    val selectedTasks = tasks.filter { taskOccursOn(it, selectedDate) }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("YOUR SCHEDULE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.5.sp), color = MaterialTheme.colorScheme.primary)
+                Text("Calendar", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold))
+            }
+            IconButton(onClick = onAddHoliday) { Icon(Icons.Default.BeachAccess, "Add holiday") }
+            IconButton(onClick = { onDateChange(LocalDate.now().toString()); month = LocalDate.now().withDayOfMonth(1) }) { Icon(Icons.Default.Today, "Today") }
+        }
+        WorkspaceTabs(listOf("Week", "Month"), if (mode == "Week") 0 else 1) { mode = if (it == 0) "Week" else "Month" }
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { month = month.minusMonths(1); if (mode == "Week") onDateChange(selected.minusWeeks(1).toString()) }) { Icon(Icons.Default.ChevronLeft, "Previous") }
+                    Text(if (mode == "Week") "Week of ${selected.format(java.time.format.DateTimeFormatter.ofPattern("d MMM"))}" else month.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    IconButton(onClick = { month = month.plusMonths(1); if (mode == "Week") onDateChange(selected.plusWeeks(1).toString()) }) { Icon(Icons.Default.ChevronRight, "Next") }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                    listOf("S","M","T","W","T","F","S").forEach { Text(it, Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                visibleDays.chunked(7).forEach { week ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        week.forEach { day ->
+                            val key = day.toString()
+                            val chosen = key == selectedDate
+                            val inMonth = day.month == month.month
+                            val dayTasks = tasks.filter { taskOccursOn(it, key) }
+                            val hasEvent = events.any { it.date == key }
+                            val hasHoliday = holidays.any { it.date == key }
+                            Surface(
+                                onClick = { onDateChange(key); if (mode == "Month" && !inMonth) month = day.withDayOfMonth(1) },
+                                modifier = Modifier.weight(1f).height(64.dp),
+                                shape = RoundedCornerShape(13.dp),
+                                color = if (chosen) MaterialTheme.colorScheme.primary else if (day == LocalDate.now()) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent
+                            ) {
+                                Column(Modifier.fillMaxSize().padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (chosen) androidx.compose.ui.text.font.FontWeight.ExtraBold else androidx.compose.ui.text.font.FontWeight.Medium), color = when { chosen -> MaterialTheme.colorScheme.onPrimary; !inMonth -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .38f); else -> MaterialTheme.colorScheme.onSurface })
+                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        if (dayTasks.isNotEmpty()) repeat(minOf(dayTasks.size, 3)) { Box(Modifier.size(4.dp).background(if (chosen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary, RoundedCornerShape(50))) }
+                                        if (hasEvent) Box(Modifier.size(4.dp).background(if (chosen) MaterialTheme.colorScheme.onPrimary else androidx.compose.ui.graphics.Color(0xFFE28B42), RoundedCornerShape(50)))
+                                        if (hasHoliday) Box(Modifier.size(4.dp).background(if (chosen) MaterialTheme.colorScheme.onPrimary else androidx.compose.ui.graphics.Color(0xFF3B9B70), RoundedCornerShape(50)))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CalendarLegendDot("Tasks", MaterialTheme.colorScheme.primary)
+                    CalendarLegendDot("Events", androidx.compose.ui.graphics.Color(0xFFE28B42))
+                    CalendarLegendDot("Holidays", androidx.compose.ui.graphics.Color(0xFF3B9B70))
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(selected.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM")), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+            Text("${selectedTasks.size} tasks", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        selectedHolidays.forEach { Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.tertiaryContainer) { Text("Holiday · ${it.title}", Modifier.fillMaxWidth().padding(13.dp), color = MaterialTheme.colorScheme.onTertiaryContainer) } }
+        selectedEvents.forEach { Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer) { Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Cake, null); Spacer(Modifier.width(9.dp)); Column { Text(it.title, style = MaterialTheme.typography.titleSmall); Text(it.eventType, style = MaterialTheme.typography.bodySmall) } } } }
+        selectedTasks.forEach { task -> Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) { Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.TaskAlt, null); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text(task.title, style = MaterialTheme.typography.titleSmall); Text("${task.startTime} – ${task.endTime} · ${task.category}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; if (taskDoneOn(task, selectedDate)) Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) } } }
+        if (selectedTasks.isEmpty() && selectedEvents.isEmpty() && selectedHolidays.isEmpty()) EmptyState("Nothing scheduled for this date.")
+    }
+}
+
+@Composable
+private fun CalendarLegendDot(label: String, color: androidx.compose.ui.graphics.Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(7.dp).background(color, RoundedCornerShape(50)))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
 private fun EventsScreen(events: List<EventRecord>, modifier: Modifier, onDelete: (String) -> Unit, onMarkHoliday: () -> Unit) {
     val tabs = listOf("Upcoming", "Past", "All")
     var selectedTab by remember { mutableIntStateOf(0) }
