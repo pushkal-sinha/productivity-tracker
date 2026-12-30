@@ -181,12 +181,135 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+    private fun savePin(pin: String) {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val saltText = Base64.encodeToString(salt, Base64.NO_WRAP)
+        val hash = derivePinHash(pin, salt)
+        getSharedPreferences("myday", MODE_PRIVATE).edit()
+            .putString("pin_salt", saltText)
+            .putString("pin_hash", hash)
+            .apply()
+    }
+
+    private fun verifyPin(pin: String): Boolean {
+        val prefs = getSharedPreferences("myday", MODE_PRIVATE)
+        val saltText = prefs.getString("pin_salt", null) ?: return false
+        val expected = prefs.getString("pin_hash", null) ?: return false
+        return runCatching {
+            val actual = derivePinHash(pin, Base64.decode(saltText, Base64.NO_WRAP))
+            java.security.MessageDigest.isEqual(
+                Base64.decode(expected, Base64.NO_WRAP),
+                Base64.decode(actual, Base64.NO_WRAP)
+            )
+        }.getOrDefault(false)
+    }
+
+    private fun derivePinHash(pin: String, salt: ByteArray): String {
+        val spec = PBEKeySpec(pin.toCharArray(), salt, 120_000, 256)
+        return try {
+            Base64.encodeToString(
+                SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded,
+                Base64.NO_WRAP
+            )
+        } finally {
+            spec.clearPassword()
+        }
+    }
+
     private fun loadTasks(): List<TaskItem> = try {
         val raw=getSharedPreferences("myday", MODE_PRIVATE).getString("tasks","[]") ?: "[]"
         val arr=JSONArray(raw); (0 until arr.length()).map { i -> arr.getJSONObject(i).let { o ->
             TaskItem(o.optLong("id"),o.optString("title"),o.optString("date"),o.optString("start","09:00"),o.optString("end","10:00"),o.optString("category","Personal"),o.optBoolean("high"),o.optString("notes"),o.optBoolean("done"))
         } }
     } catch (_: Exception) { emptyList() }
+}
+
+@Composable private fun WorkbookWelcomeScreen(onCreate:()->Unit,onImport:()->Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement=Arrangement.Center
+    ) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Forest).padding(24.dp)) {
+            Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Default.EventNote,null,tint=Lime,modifier=Modifier.size(38.dp))
+                Text("Welcome to My Day",fontSize=29.sp,fontWeight=FontWeight.ExtraBold,color=Color.White)
+                Text("Choose how you want to set up your productivity workbook. You can connect a Google Drive folder or a folder on this device.",fontSize=14.sp,color=Color.White.copy(alpha=.78f))
+            }
+        }
+        Text("Get started",Modifier.padding(top=26.dp,bottom=12.dp),fontSize=20.sp,fontWeight=FontWeight.ExtraBold)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).clickable(onClick=onCreate).padding(18.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Icon(Icons.Default.NoteAdd,null,tint=Forest,modifier=Modifier.size(26.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Create a new sheet",fontWeight=FontWeight.Bold,fontSize=16.sp)
+                    Text("Start fresh with a new Productivity Tracker.xlsx workbook.",fontSize=12.sp,color=Muted)
+                }
+                Icon(Icons.Default.ChevronRight,null,tint=Muted)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).clickable(onClick=onImport).padding(18.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Icon(Icons.Default.FolderOpen,null,tint=Forest,modifier=Modifier.size(26.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Import an existing sheet",fontWeight=FontWeight.Bold,fontSize=16.sp)
+                    Text("Choose the folder containing your existing Productivity Tracker.xlsx workbook.",fontSize=12.sp,color=Muted)
+                }
+                Icon(Icons.Default.ChevronRight,null,tint=Muted)
+            }
+        }
+        Text("Your tasks will be stored on this device and synced with the workbook you select.",Modifier.padding(top=18.dp),fontSize=11.sp,color=Muted)
+    }
+}
+
+@Composable private fun PinUnlockDialog(pin:String,onPinChange:(String)->Unit,error:String,onUnlock:(String)->Unit) {
+    AlertDialog(
+        onDismissRequest={},
+        title={Text("App locked",fontWeight=FontWeight.ExtraBold)},
+        text={
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("Enter your security PIN to continue.")
+                OutlinedTextField(
+                    value=pin,
+                    onValueChange={ value -> if(value.length<=8 && value.all(Char::isDigit)) onPinChange(value) },
+                    label={Text("PIN")},
+                    singleLine=true,
+                    visualTransformation=PasswordVisualTransformation(),
+                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword)
+                )
+                if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
+            }
+        },
+        confirmButton={Button(onClick={onUnlock(pin)},enabled=pin.length>=4){Text("Unlock")}}
+    )
+}
+
+@Composable private fun PinSetupDialog(onDismiss:()->Unit,onSave:(String)->Unit) {
+    var pin by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest=onDismiss,
+        title={Text("Set app PIN",fontWeight=FontWeight.ExtraBold)},
+        text={
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("Create a 4–8 digit PIN. You will need it whenever you reopen the app.")
+                OutlinedTextField(value=pin,onValueChange={if(it.length<=8 && it.all(Char::isDigit)) pin=it},label={Text("New PIN")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword))
+                OutlinedTextField(value=confirm,onValueChange={if(it.length<=8 && it.all(Char::isDigit)) confirm=it},label={Text("Confirm PIN")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword))
+                if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
+            }
+        },
+        confirmButton={
+            Button(onClick={
+                if(pin.length<4) error="Use at least 4 digits."
+                else if(pin!=confirm) error="PINs do not match."
+                else onSave(pin)
+            },enabled=pin.length>=4 && confirm.length>=4){Text("Save PIN")}
+        },
+        dismissButton={TextButton(onClick=onDismiss){Text("Cancel")}}
+    )
 }
 
 @Composable private fun Header(title:String, subtitle:String?=null, trailing:(@Composable ()->Unit)?=null) {
