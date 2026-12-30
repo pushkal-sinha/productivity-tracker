@@ -672,6 +672,20 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
     }
 }
 
+private fun eventOccursOnDate(event: EventRecord, dateText: String): Boolean {
+    val target = runCatching { LocalDate.parse(dateText) }.getOrNull() ?: return false
+    val eventDate = runCatching { LocalDate.parse(event.date) }.getOrNull() ?: return false
+    return eventDate == target || (event.eventType.equals("Birthday", true) || event.eventType.equals("Anniversary", true)) &&
+        eventDate.monthValue == target.monthValue && eventDate.dayOfMonth == target.dayOfMonth
+}
+
+private fun nextEventDate(event: EventRecord, from: LocalDate = LocalDate.now()): LocalDate? {
+    val eventDate = runCatching { LocalDate.parse(event.date) }.getOrNull() ?: return null
+    if (!event.eventType.equals("Birthday", true) && !event.eventType.equals("Anniversary", true)) return eventDate
+    val thisYear = runCatching { LocalDate.of(from.year, eventDate.monthValue, eventDate.dayOfMonth) }.getOrNull() ?: return null
+    return if (thisYear.isBefore(from)) runCatching { thisYear.plusYears(1) }.getOrNull() else thisYear
+}
+
 private fun taskOccursOn(task: TaskRecord, dateText: String): Boolean {
     if (task.date == dateText) return true
     val days = runCatching { org.json.JSONArray(task.recurrenceJson) }.getOrNull() ?: return false
@@ -760,7 +774,7 @@ private fun HomeScreen(
         AppPalette.MIDNIGHT -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF1B2850) else androidx.compose.ui.graphics.Color(0xFFB8C8F4)
         AppPalette.MONOCHROME -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF343434) else androidx.compose.ui.graphics.Color(0xFFDADADA)
     }
-    val bannerText = if (darkMode || hour >= 21 || hour < 5) androidx.compose.ui.graphics.Color(0xFFF4F4F0) else androidx.compose.ui.graphics.Color(0xFF172D27)
+    val bannerText = if (darkMode || hour >= 21 || hour < 5) androidx.compose.ui.graphics.Color(0xFFF4F4F0) else MaterialTheme.colorScheme.onPrimaryContainer
     Column(modifier.fillMaxSize().verticalScroll(homeScroll)) {
         Box(
             Modifier.fillMaxWidth().height(compactHeader)
@@ -868,20 +882,20 @@ private fun HomeScreen(
         }
         Surface(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp),
-            shape = RoundedCornerShape(26.dp), color = androidx.compose.ui.graphics.Color(0xFFDDF0E2), shadowElevation = 5.dp
+            shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 5.dp
         ) {
             Column(Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(
-                androidx.compose.ui.graphics.Color(0xFFE9F7EB), androidx.compose.ui.graphics.Color(0xFFCBE8D4)
+                MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primaryContainer.copy(alpha = .78f)
             ))).padding(17.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.TrackChanges, null, tint = androidx.compose.ui.graphics.Color(0xFF167A4B), modifier = Modifier.size(23.dp))
+                        Icon(Icons.Default.TrackChanges, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(23.dp))
                         Text("Today’s Focus", style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = androidx.compose.ui.graphics.Color(0xFF172D27))
                     }
-                    Surface(shape = RoundedCornerShape(50), color = androidx.compose.ui.graphics.Color(0xFFC4EED0)) {
+                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = .16f)) {
                         Row(Modifier.padding(horizontal = 11.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Surface(Modifier.size(7.dp), shape = RoundedCornerShape(50), color = androidx.compose.ui.graphics.Color(0xFF149454)) {}
-                            Text(if (focus == null) "Complete" else "Active", style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color(0xFF145C3C))
+                            Surface(Modifier.size(7.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary) {}
+                            Text(if (focus == null) "Complete" else "Active", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
                 }
@@ -893,31 +907,31 @@ private fun HomeScreen(
                         Spacer(Modifier.width(13.dp))
                         Column(Modifier.weight(1f)) {
                             Text(focus.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = androidx.compose.ui.graphics.Color(0xFF172D27), maxLines = 2)
-                            Text("${focus.startTime} – ${focus.endTime}  ·  ${focus.category}", style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFF486255))
+                            Text("${focus.startTime} – ${focus.endTime}  ·  ${focus.category}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .78f))
                             Spacer(Modifier.height(9.dp))
                             val progressValue = if (dayTasks.isEmpty()) 0f else doneTasks.size.toFloat() / dayTasks.size
                             val animatedFocusProgress by androidx.compose.animation.core.animateFloatAsState(
                                 targetValue = progressValue, animationSpec = tween(650), label = "focus-card-progress"
                             )
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                LinearProgressIndicator(progress = { animatedFocusProgress }, modifier = Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(50)), color = androidx.compose.ui.graphics.Color(0xFF159653), trackColor = androidx.compose.ui.graphics.Color(0xFFB8D8C1))
-                                Text("${(progressValue * 100).toInt()}%", style = MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = androidx.compose.ui.graphics.Color(0xFF1A5037))
+                                LinearProgressIndicator(progress = { animatedFocusProgress }, modifier = Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(50)), color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .18f))
+                                Text("${(progressValue * 100).toInt()}%", style = MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
                         }
-                        IconButton(onClick = { onToggle(focus) }) { Icon(Icons.Default.ChevronRight, "Open focus task", tint = androidx.compose.ui.graphics.Color(0xFF1A5037)) }
+                        IconButton(onClick = { onToggle(focus) }) { Icon(Icons.Default.ChevronRight, "Open focus task", tint = MaterialTheme.colorScheme.onPrimaryContainer) }
                     }
                 } else {
-                    Text("Your planned tasks are complete.", Modifier.padding(top = 8.dp), color = androidx.compose.ui.graphics.Color(0xFF315C4B))
+                    Text("Your planned tasks are complete.", Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
             }
         }
         nextHoliday?.let { upcomingHoliday ->
             Surface(
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).clickable { onNavigate(NativeDestination.HOLIDAYS) },
-                shape = RoundedCornerShape(24.dp), color = androidx.compose.ui.graphics.Color(0xFFDCEBFA), shadowElevation = 3.dp
+                shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.secondaryContainer, shadowElevation = 3.dp
             ) {
                 Row(Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(
-                    androidx.compose.ui.graphics.Color(0xFFE4F0FF), androidx.compose.ui.graphics.Color(0xFFBBDCF0)
+                    MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.secondaryContainer.copy(alpha = .82f)
                 ))).padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.foundation.Canvas(Modifier.size(width = 78.dp, height = 58.dp)) {
                         val w = size.width
@@ -955,7 +969,7 @@ private fun HomeScreen(
         }
         Surface(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp),
-            shape = RoundedCornerShape(24.dp), color = androidx.compose.ui.graphics.Color(0xFFF2E9EE)
+            shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceVariant
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1364,7 +1378,7 @@ private fun CalendarScreen(
     val count = if (mode == "Week") 7 else 42
     val visibleDays = (0 until count).map { start.plusDays(it.toLong()) }
     val monthEvents = events.filter { it.date.startsWith(month.toString().take(7)) }
-    val selectedEvents = events.filter { it.date == selectedDate }
+    val selectedEvents = events.filter { eventOccursOnDate(it, selectedDate) }
     val selectedHolidays = holidays.filter { it.date == selectedDate }
     val selectedTasks = tasks.filter { taskOccursOn(it, selectedDate) }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1394,7 +1408,7 @@ private fun CalendarScreen(
                             val chosen = key == selectedDate
                             val inMonth = day.month == month.month
                             val dayTasks = tasks.filter { taskOccursOn(it, key) }
-                            val hasEvent = events.any { it.date == key }
+                            val hasEvent = events.any { eventOccursOnDate(it, key) }
                             val hasHoliday = holidays.any { it.date == key }
                             Surface(
                                 onClick = { onDateChange(key); if (mode == "Month" && !inMonth) month = day.withDayOfMonth(1) },
@@ -1446,13 +1460,14 @@ private fun EventsScreen(events: List<EventRecord>, modifier: Modifier, onDelete
     var selectedTab by remember { mutableIntStateOf(0) }
     val today = LocalDate.now()
     val filtered = events.filter { event ->
+        val next = nextEventDate(event, today)
         val eventDate = runCatching { LocalDate.parse(event.date) }.getOrNull()
         when (selectedTab) {
-            0 -> eventDate == null || !eventDate.isBefore(today)
-            1 -> eventDate != null && eventDate.isBefore(today)
+            0 -> next == null || !next.isBefore(today)
+            1 -> eventDate != null && eventDate.isBefore(today) && !event.eventType.equals("Birthday", true) && !event.eventType.equals("Anniversary", true)
             else -> true
         }
-    }
+    }.sortedBy { nextEventDate(it, today) ?: LocalDate.MAX }
     Column(
         modifier.fillMaxSize().swipeBetweenPages(selectedTab, tabs.size) { selectedTab = it }.padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1477,7 +1492,8 @@ private fun EventsScreen(events: List<EventRecord>, modifier: Modifier, onDelete
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(event.title, style = MaterialTheme.typography.titleMedium)
-                            Text("${event.date} · ${event.eventType}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val nextDate = nextEventDate(event, today) ?: today
+                            Text("${nextDate.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))} · ${event.eventType}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { onDelete(event.id) }) { Icon(Icons.Default.DeleteOutline, "Delete event") }
                     }
