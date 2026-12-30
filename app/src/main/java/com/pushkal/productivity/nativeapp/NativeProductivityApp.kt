@@ -736,27 +736,25 @@ private fun HomeScreen(
                     else -> 0f
                 }
                 val categoryColor = when {
-                    complete -> MaterialTheme.colorScheme.primary
-                    isOverdue -> androidx.compose.ui.graphics.Color(0xFFE07865)
-                    listOf("gym", "fitness", "workout", "exercise").any { it in cat } -> androidx.compose.ui.graphics.Color(0xFF9B6BEB)
-                    listOf("study", "learning", "read").any { it in cat } -> androidx.compose.ui.graphics.Color(0xFF5798E8)
-                    "work" in cat -> androidx.compose.ui.graphics.Color(0xFFE99A55)
-                    "sleep" in cat -> androidx.compose.ui.graphics.Color(0xFF8B83D9)
-                    "travel" in cat -> androidx.compose.ui.graphics.Color(0xFF53BDA0)
-                    else -> MaterialTheme.colorScheme.primary
+                    complete -> if (MaterialTheme.colorScheme.background.red < 0.2f) androidx.compose.ui.graphics.Color(0xFF1D3B30) else androidx.compose.ui.graphics.Color(0xFF0F2A22)
+                    isOverdue -> androidx.compose.ui.graphics.Color(0xFFF08C00)
+                    cat in listOf("work", "team", "product") -> androidx.compose.ui.graphics.Color(0xFF1C7ED6)
+                    cat in listOf("learning", "personal") -> androidx.compose.ui.graphics.Color(0xFF8E44D6)
+                    cat == "health" -> androidx.compose.ui.graphics.Color(0xFF0C9B9B)
+                    else -> androidx.compose.ui.graphics.Color(0xFF868E96)
                 }
                 if (index > 0) {
                     val previous = dayTasks[index - 1]
                     val previousEnd = toMinutes(previous.endTime)
                     val gapMinutes = (startMinutes - previousEnd).coerceAtLeast(0)
                     val gapHeight = (36f + gapMinutes * .25f).coerceAtMost(80f)
-                    val connectorColor = if (taskDoneOn(previous, selectedDate)) MaterialTheme.colorScheme.primary else when (previous.category.lowercase()) {
-                        "work" -> androidx.compose.ui.graphics.Color(0xFFE99A55)
-                        "learning", "study" -> androidx.compose.ui.graphics.Color(0xFF5798E8)
-                        "health", "gym" -> androidx.compose.ui.graphics.Color(0xFF9B6BEB)
-                        "sleep" -> androidx.compose.ui.graphics.Color(0xFF8B83D9)
-                        "travel" -> androidx.compose.ui.graphics.Color(0xFF53BDA0)
-                        else -> MaterialTheme.colorScheme.primary
+                    val previousCategory = previous.category.lowercase()
+                    val connectorColor = when {
+                        taskDoneOn(previous, selectedDate) -> if (MaterialTheme.colorScheme.background.red < 0.2f) androidx.compose.ui.graphics.Color(0xFF1D3B30) else androidx.compose.ui.graphics.Color(0xFF0F2A22)
+                        previousCategory in listOf("work", "team", "product") -> androidx.compose.ui.graphics.Color(0xFF1C7ED6)
+                        previousCategory in listOf("learning", "personal") -> androidx.compose.ui.graphics.Color(0xFF8E44D6)
+                        previousCategory == "health" -> androidx.compose.ui.graphics.Color(0xFF0C9B9B)
+                        else -> androidx.compose.ui.graphics.Color(0xFF868E96)
                     }
                     Row(Modifier.fillMaxWidth().height(gapHeight.dp), verticalAlignment = Alignment.CenterVertically) {
                         Spacer(Modifier.width(44.dp))
@@ -773,11 +771,9 @@ private fun HomeScreen(
                         }
                         if (gapMinutes >= 15) {
                             Row(
-                                Modifier.padding(start = 12.dp).clip(RoundedCornerShape(20.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f))
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                Modifier.padding(start = 12.dp).padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(Icons.Default.Schedule, null, modifier = Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
@@ -803,7 +799,7 @@ private fun HomeScreen(
                     }
                     Box(
                         Modifier.width(48.dp).fillMaxHeight().clip(RoundedCornerShape(50))
-                            .background(categoryColor.copy(alpha = .16f)),
+                            .background(categoryColor.copy(alpha = .18f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
@@ -840,6 +836,7 @@ private fun HomeScreen(
                                 task.title,
                                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
                                 color = if (complete) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                textDecoration = if (complete) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
                                 maxLines = 2
                             )
                             Text(
