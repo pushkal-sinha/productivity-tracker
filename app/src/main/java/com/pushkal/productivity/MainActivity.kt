@@ -40,6 +40,8 @@ import javax.crypto.spec.PBEKeySpec
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
+    private lateinit var systemBarTop: android.view.View
+    private lateinit var systemBarBottom: android.view.View
     private var pendingSnapshot: String = ""
     private var pendingSheetMode: String = "import"
     private var setupPromptShown = false
@@ -264,9 +266,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applySystemBarTheme(dark: Boolean) {
-        // Match the status bar to the app's card surface; keep the navigation bar on the page surface.
-        window.statusBarColor = if (dark) Color.rgb(24, 40, 34) else Color.rgb(240, 239, 232)
-        window.navigationBarColor = if (dark) Color.rgb(14, 26, 22) else Color.rgb(251, 250, 245)
+        val status = if (dark) Color.rgb(24, 40, 34) else Color.rgb(240, 239, 232)
+        val navigation = if (dark) Color.rgb(14, 26, 22) else Color.rgb(251, 250, 245)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        if (::systemBarTop.isInitialized) systemBarTop.setBackgroundColor(status)
+        if (::systemBarBottom.isInitialized) systemBarBottom.setBackgroundColor(navigation)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = if (dark) 0 else
             android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
@@ -324,7 +333,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         // Keep Android system bars visually aligned with the original My Day web design.
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         applySystemBarTheme(false)
         notificationPermissionLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
             if (granted && pendingNotificationPayload.isNotBlank()) scheduleNotificationsNow(pendingNotificationPayload)
@@ -369,7 +378,31 @@ class MainActivity : ComponentActivity() {
                 textZoom = 100
             }
         }
-        setContentView(webView)
+        // Draw behind system bars, while keeping interactive WebView content inside safe areas.
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+        }
+        systemBarTop = android.view.View(this).apply {
+            setBackgroundColor(Color.rgb(240, 239, 232))
+            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        systemBarBottom = android.view.View(this).apply {
+            setBackgroundColor(Color.rgb(251, 250, 245))
+            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        root.addView(systemBarTop, android.widget.LinearLayout.LayoutParams(-1, 0))
+        root.addView(webView, android.widget.LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(systemBarBottom, android.widget.LinearLayout.LayoutParams(-1, 0))
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+            systemBarTop.layoutParams = systemBarTop.layoutParams.apply { height = bars.top }
+            systemBarBottom.layoutParams = systemBarBottom.layoutParams.apply { height = bars.bottom }
+            root.setPadding(bars.left, 0, bars.right, 0)
+            insets
+        }
+        setContentView(root)
+        androidx.core.view.ViewCompat.requestApplyInsets(root)
         webView.loadUrl("file:///android_asset/My%20Day.html")
     }
 
