@@ -740,20 +740,43 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
     Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) { Column(Modifier.padding(16.dp)) { Text(value, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary); Text(label, style = MaterialTheme.typography.bodySmall) } }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EventsScreen(events: List<EventRecord>, modifier: Modifier, onDelete: (String) -> Unit, onMarkHoliday: () -> Unit) {
-    Column(modifier.fillMaxSize().padding(18.dp)) {
+    val tabs = listOf("Upcoming", "Past", "All")
+    var selectedTab by remember { mutableIntStateOf(0) }
+    val today = LocalDate.now()
+    val filtered = events.filter { event ->
+        val eventDate = runCatching { LocalDate.parse(event.date) }.getOrNull()
+        when (selectedTab) {
+            0 -> eventDate == null || !eventDate.isBefore(today)
+            1 -> eventDate != null && eventDate.isBefore(today)
+            else -> true
+        }
+    }
+    Column(
+        modifier.fillMaxSize().swipeBetweenPages(selectedTab, tabs.size) { selectedTab = it }.padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Upcoming events", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            Text("Events", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             TextButton(onClick = onMarkHoliday) { Text("Days off") }
         }
-        if (events.isEmpty()) EmptyState("No events added yet.")
+        TabRow(selectedTabIndex = selectedTab) {
+            tabs.forEachIndexed { index, label -> Tab(selectedTab == index, onClick = { selectedTab = index }, text = { Text(label) }) }
+        }
+        if (filtered.isEmpty()) EmptyState(if (events.isEmpty()) "No events added yet." else "No events in this section.")
         else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(events, key = { it.id }) { event ->
-                Card { Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text(event.title, style = MaterialTheme.typography.titleMedium); Text("${event.date} · ${event.eventType}", style = MaterialTheme.typography.bodySmall) }
-                    IconButton(onClick = { onDelete(event.id) }) { Icon(Icons.Default.DeleteOutline, "Delete event") }
-                } }
+            items(filtered, key = { it.id }) { event ->
+                Card {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(event.title, style = MaterialTheme.typography.titleMedium)
+                            Text("${event.date} · ${event.eventType}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        IconButton(onClick = { onDelete(event.id) }) { Icon(Icons.Default.DeleteOutline, "Delete event") }
+                    }
+                }
             }
         }
     }
