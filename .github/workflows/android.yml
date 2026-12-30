@@ -33,7 +33,14 @@ jobs:
         run: gradle :app:assembleDebug
 
       - name: Run unit tests
-        run: gradle :app:testDebugUnitTest
+        run: |
+          set +e
+          gradle :app:testDebugUnitTest --stacktrace
+          result=$?
+          if [ -d app/build/test-results/testDebugUnitTest ]; then
+            cat app/build/test-results/testDebugUnitTest/*.xml
+          fi
+          exit $result
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
