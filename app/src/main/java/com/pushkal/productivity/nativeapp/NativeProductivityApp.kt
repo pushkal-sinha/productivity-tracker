@@ -701,28 +701,51 @@ private fun HomeScreen(
         in 17..21 -> "Good Evening!"
         else -> "Welcome back!"
     }
-    Column(modifier.fillMaxSize()) {
+    val homeScroll = rememberScrollState()
+    val compactHeader by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (homeScroll.value > 72) 92.dp else 214.dp,
+        animationSpec = tween(360), label = "home-header-collapse"
+    )
+    val hour = java.time.LocalTime.now().hour
+    val bannerTop = when (hour) {
+        in 5..10 -> androidx.compose.ui.graphics.Color(0xFFFFD6A5)
+        in 11..16 -> androidx.compose.ui.graphics.Color(0xFFB9D9E8)
+        in 17..20 -> androidx.compose.ui.graphics.Color(0xFFFFB58A)
+        else -> androidx.compose.ui.graphics.Color(0xFF17283F)
+    }
+    val bannerBottom = when (palette) {
+        AppPalette.FOREST -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF18372D) else androidx.compose.ui.graphics.Color(0xFFB8D4C2)
+        AppPalette.OCEAN -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF153C4C) else androidx.compose.ui.graphics.Color(0xFF9CCDDC)
+        AppPalette.LAVENDER -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF382C54) else androidx.compose.ui.graphics.Color(0xFFD4C5EF)
+        AppPalette.SUNSET -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF55301F) else androidx.compose.ui.graphics.Color(0xFFFFC58F)
+        AppPalette.ROSE -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF4C2637) else androidx.compose.ui.graphics.Color(0xFFF2B8C8)
+        AppPalette.MIDNIGHT -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF1B2850) else androidx.compose.ui.graphics.Color(0xFFB8C8F4)
+        AppPalette.MONOCHROME -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF343434) else androidx.compose.ui.graphics.Color(0xFFDADADA)
+    }
+    val bannerText = if (darkMode || hour >= 21 || hour < 5) androidx.compose.ui.graphics.Color(0xFFF4F4F0) else androidx.compose.ui.graphics.Color(0xFF172D27)
+    Column(modifier.fillMaxSize().verticalScroll(homeScroll)) {
         Box(
-            Modifier.fillMaxWidth().height(214.dp)
+            Modifier.fillMaxWidth().height(compactHeader)
                 .clip(RoundedCornerShape(bottomStart = 44.dp, bottomEnd = 44.dp))
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(androidx.compose.ui.graphics.Color(0xFFFFE2C8), androidx.compose.ui.graphics.Color(0xFFD8E7EE), androidx.compose.ui.graphics.Color(0xFFB8D4C2))
+                    listOf(bannerTop, bannerTop.copy(alpha = .72f), bannerBottom)
                 ))
         ) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
-                drawCircle(androidx.compose.ui.graphics.Color(0xFFFFF1C9), radius = 34.dp.toPx(), center = androidx.compose.ui.geometry.Offset(w * .78f, h * .60f))
+                val sun = if (hour in 17..20) androidx.compose.ui.graphics.Color(0xFFFFB35C) else if (hour >= 21 || hour < 5) androidx.compose.ui.graphics.Color(0xFFE7ECF4) else androidx.compose.ui.graphics.Color(0xFFFFF1C9)
+                drawCircle(sun.copy(alpha = if (darkMode) .72f else 1f), radius = 28.dp.toPx(), center = androidx.compose.ui.geometry.Offset(w * .78f, h * .42f))
                 val back = androidx.compose.ui.graphics.Path().apply {
                     moveTo(0f, h * .72f); quadraticTo(w * .22f, h * .42f, w * .43f, h * .68f)
                     quadraticTo(w * .68f, h * .35f, w, h * .66f); lineTo(w, h); lineTo(0f, h); close()
                 }
-                drawPath(back, androidx.compose.ui.graphics.Color(0xFF91AFC0))
+                drawPath(back, MaterialTheme.colorScheme.primary.copy(alpha = .38f))
                 val front = androidx.compose.ui.graphics.Path().apply {
                     moveTo(0f, h * .80f); quadraticTo(w * .28f, h * .56f, w * .52f, h * .82f)
                     quadraticTo(w * .76f, h * .52f, w, h * .77f); lineTo(w, h); lineTo(0f, h); close()
                 }
-                drawPath(front, androidx.compose.ui.graphics.Color(0xFF315C4B))
+                drawPath(front, MaterialTheme.colorScheme.primary.copy(alpha = .82f))
                 val trees = listOf(.03f,.09f,.16f,.23f,.82f,.89f,.96f)
                 trees.forEachIndexed { index, x ->
                     val baseY = h * (if (index % 2 == 0) .84f else .79f)
@@ -730,45 +753,49 @@ private fun HomeScreen(
                         moveTo(w*x, baseY); lineTo(w*x + 12.dp.toPx(), baseY - 36.dp.toPx())
                         lineTo(w*x + 24.dp.toPx(), baseY); close()
                     }
-                    drawPath(tree, androidx.compose.ui.graphics.Color(0xFF173F34))
+                    drawPath(tree, MaterialTheme.colorScheme.primary)
                 }
             }
             Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = if (compactHeader < 120.dp) 5.dp else 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top
             ) {
                 Surface(onClick = onOpenNotifications, shape = RoundedCornerShape(50), color = androidx.compose.ui.graphics.Color.White.copy(alpha = .72f), shadowElevation = 2.dp) {
-                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.NotificationsNone, "Notifications", tint = androidx.compose.ui.graphics.Color(0xFF172D27))
+                    Box(Modifier.size(if (compactHeader < 120.dp) 38.dp else 48.dp), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.NotificationsNone, "Notifications", tint = bannerText)
                         Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(8.dp).background(androidx.compose.ui.graphics.Color(0xFFE85B55), RoundedCornerShape(50)))
                     }
                 }
                 Column(Modifier.weight(1f).padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(greeting, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = androidx.compose.ui.graphics.Color(0xFF172D27))
-                    Text(
-                        "${selected.format(java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM", java.util.Locale.getDefault()))}  •  Keep going!",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
-                        color = androidx.compose.ui.graphics.Color(0xFF42534D)
-                    )
-                    Surface(onClick = onOpenDatePicker, shape = RoundedCornerShape(50), color = androidx.compose.ui.graphics.Color.White.copy(alpha = .42f)) {
-                        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Icon(Icons.Default.CalendarMonth, null, modifier = Modifier.size(14.dp), tint = androidx.compose.ui.graphics.Color(0xFF315C4B))
-                            Text(selected.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.getDefault())), style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color(0xFF315C4B))
+                    androidx.compose.animation.AnimatedVisibility(visible = compactHeader > 120.dp, enter = androidx.compose.animation.fadeIn(tween(180)), exit = androidx.compose.animation.fadeOut(tween(120))) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(greeting, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = bannerText)
+                            Text(
+                                "${selected.format(java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM", java.util.Locale.getDefault()))}  •  Keep going!",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = bannerText.copy(alpha = .82f)
+                            )
+                            Surface(onClick = onOpenDatePicker, shape = RoundedCornerShape(50), color = bannerText.copy(alpha = .12f)) {
+                                Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Icon(Icons.Default.CalendarMonth, null, modifier = Modifier.size(14.dp), tint = bannerText)
+                                    Text(selected.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.getDefault())), style = MaterialTheme.typography.labelMedium, color = bannerText)
+                                }
+                            }
                         }
+                    }
+                    androidx.compose.animation.AnimatedVisibility(visible = compactHeader <= 120.dp, enter = androidx.compose.animation.fadeIn(tween(180))) {
+                        Text(selected.format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM", java.util.Locale.getDefault())), style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = bannerText)
                     }
                 }
                 Surface(onClick = onOpenSettings, shape = RoundedCornerShape(50), color = androidx.compose.ui.graphics.Color.White.copy(alpha = .72f), shadowElevation = 2.dp) {
-                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Settings, "Settings", tint = androidx.compose.ui.graphics.Color(0xFF172D27))
+                    Box(Modifier.size(if (compactHeader < 120.dp) 38.dp else 48.dp), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Sync, "Sync workbook", tint = bannerText)
                     }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().swipeBetweenPages(1, 3) { index ->
-            if (index != 1) onDateChange(selected.plusWeeks((index - 1).toLong()).toString())
-        }.padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            (0..6).forEach { offset ->
-                val date = weekStart.plusDays(offset.toLong())
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            (-14..14).forEach { offset ->
+                val date = selected.plusDays(offset.toLong())
                 val key = date.toString()
                 val selectedDay = key == selectedDate
                 val isToday = date == today
@@ -779,13 +806,15 @@ private fun HomeScreen(
                         Column(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(date.dayOfWeek.name.take(3), style = MaterialTheme.typography.labelSmall,
                                 color = if (selectedDay) MaterialTheme.colorScheme.onPrimary.copy(alpha = .75f) else MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                                Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold),
-                                    color = if (selectedDay) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-                                if (selectedDay) {
-                                    Spacer(Modifier.width(2.dp))
-                                    Icon(Icons.Default.CalendarMonth, contentDescription = "Choose date", modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                            if (selectedDay) {
+                                Surface(shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 8.dp, bottomEnd = 8.dp), color = MaterialTheme.colorScheme.onPrimary.copy(alpha = .18f)) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
+                                        Icon(Icons.Default.CalendarMonth, contentDescription = "Selected date", modifier = Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                                        Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onPrimary)
+                                    }
                                 }
+                            } else {
+                                Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onSurface)
                             }
                             Row(Modifier.height(5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 repeat(minOf(count, 3)) {
@@ -932,11 +961,8 @@ private fun HomeScreen(
             Text("${dayTasks.size} planned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (dayTasks.isEmpty()) EmptyState("Nothing planned. Tap + to add your first task.")
-        else LazyColumn(
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
-        ) {
-            itemsIndexed(dayTasks, key = { _, task -> task.id }) { index, task ->
+        else Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            dayTasks.forEachIndexed { index, task ->
                 val complete = taskDoneOn(task, selectedDate)
                 val cat = task.category.lowercase()
                 val taskIcon = when {
