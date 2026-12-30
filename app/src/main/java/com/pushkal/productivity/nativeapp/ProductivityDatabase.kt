@@ -11,6 +11,7 @@ interface ProductivityDao {
     @Query("SELECT * FROM tasks WHERE id = :id") suspend fun getTask(id: String): TaskRecord?
     @Query("SELECT * FROM tasks ORDER BY date, startTime") fun observeTasks(): Flow<List<TaskRecord>>
     @Query("DELETE FROM tasks WHERE id = :id") suspend fun deleteTask(id: String)
+    @Query("DELETE FROM tasks") suspend fun deleteAllTasks()
     @Query("DELETE FROM tasks WHERE date BETWEEN :from AND :to") suspend fun deleteTasksInRange(from: String, to: String)
     @Query("SELECT COUNT(*) FROM tasks") suspend fun taskCount(): Int
 
