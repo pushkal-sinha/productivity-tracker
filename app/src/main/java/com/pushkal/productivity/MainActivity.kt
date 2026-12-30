@@ -368,7 +368,8 @@ class MainActivity : ComponentActivity() {
                 val day = minOf(originalDate.dayOfMonth, monthLength)
                 val occurrence = runCatching { LocalDate.of(year, originalDate.monthValue, day) }.getOrNull() ?: continue
                 if (occurrence.isBefore(today)) continue
-                val fireAt = LocalDateTime.of(occurrence, LocalTime.of(9, 0)).atZone(zone).toInstant().toEpochMilli()
+                val eventTime = runCatching { LocalTime.parse(settings.optString("eventTime", "09:00")) }.getOrDefault(LocalTime.of(9, 0))
+                val fireAt = LocalDateTime.of(occurrence, eventTime).atZone(zone).toInstant().toEpochMilli()
                 schedule("$type: $title", fireAt, "special|${event.optString("id", index.toString())}|${occurrence}", "Today is $title's $type.")
             }
         }
