@@ -167,7 +167,7 @@ object SheetSync {
         fun value(row: org.apache.poi.ss.usermodel.Row, name: String): String {
             val index = columns[name.lowercase()] ?: return ""
             val cell = row.getCell(index) ?: return ""
-            if (name.equals("Date", true) && DateUtil.isCellDateFormatted(cell)) {
+            if (name.equals("Date", true) && cell.cellType == org.apache.poi.ss.usermodel.CellType.NUMERIC && DateUtil.isCellDateFormatted(cell)) {
                 return cell.dateCellValue.toInstant().atZone(ZoneId.systemDefault()).toLocalDate().toString()
             }
             return formatter.formatCellValue(cell).trim()
