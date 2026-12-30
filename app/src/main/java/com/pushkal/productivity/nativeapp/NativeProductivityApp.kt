@@ -285,56 +285,39 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                 }
             },
             bottomBar = {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().height(68.dp).align(Alignment.Center),
-                        shape = RoundedCornerShape(26.dp),
-                        color = NativePalettes.tokens(palette, dark).let { androidx.compose.ui.graphics.Color(it.primary) },
-                        shadowElevation = 18.dp
-                    ) {
-                        Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val selectedMore = destination in listOf(NativeDestination.MORE, NativeDestination.HABITS, NativeDestination.LIBRARY, NativeDestination.HOLIDAYS, NativeDestination.CATEGORIES, NativeDestination.FOCUS, NativeDestination.SETTINGS)
+                Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Surface(modifier = Modifier.fillMaxWidth().height(72.dp), shape = RoundedCornerShape(26.dp),
+                        color = MaterialTheme.colorScheme.surface, shadowElevation = 12.dp) {
+                        Row(Modifier.fillMaxSize().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val morePages = listOf(NativeDestination.MORE, NativeDestination.HABITS, NativeDestination.LIBRARY, NativeDestination.HOLIDAYS, NativeDestination.CATEGORIES, NativeDestination.FOCUS, NativeDestination.SETTINGS, NativeDestination.DOWNTIME)
                             val items = listOf(
                                 Triple(NativeDestination.HOME, Icons.Default.Home, "Home"),
-                                Triple(NativeDestination.EVENTS, Icons.Default.CalendarMonth, "Calendar")
+                                Triple(NativeDestination.EVENTS, Icons.Default.CalendarMonth, "Calendar"),
+                                Triple(NativeDestination.INSIGHTS, Icons.Default.BarChart, "Insights"),
+                                Triple(NativeDestination.MORE, Icons.Default.Menu, "More")
                             )
-                            items.forEach { (target, icon, label) ->
-                                val selected = destination == target
-                                Column(
-                                    Modifier.weight(1f).fillMaxHeight().padding(3.dp)
-                                        .then(if (selected) Modifier else Modifier),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    IconButton(onClick = { destination = target }) {
-                                        Icon(icon, contentDescription = label, tint = if (selected) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.White.copy(alpha = .72f))
-                                    }
-                                    Text(label, style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White)
-                                }
-                            }
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                Surface(shape = RoundedCornerShape(50), color = NativePalettes.tokens(palette, dark).let { androidx.compose.ui.graphics.Color(it.secondary) }, shadowElevation = 6.dp) {
-                                    IconButton(onClick = { openEditor() }, modifier = Modifier.size(52.dp)) {
-                                        Icon(Icons.Default.Add, contentDescription = "Add task", tint = MaterialTheme.colorScheme.onBackground)
+                            items.forEachIndexed { index, (target, icon, label) ->
+                                if (index == 2) {
+                                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                                        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primary, shadowElevation = 4.dp) {
+                                            IconButton(onClick = { openEditor() }, modifier = Modifier.size(48.dp)) {
+                                                Icon(Icons.Default.Add, "Add task", tint = MaterialTheme.colorScheme.onPrimary)
+                                            }
+                                        }
                                     }
                                 }
-                            }
-                            listOf(Triple(NativeDestination.INSIGHTS, Icons.Default.BarChart, "Insights"), Triple(NativeDestination.MORE, Icons.Default.Menu, "More")).forEach { (target, icon, label) ->
-                                val selected = if (target == NativeDestination.MORE) selectedMore else destination == target
-                                Column(Modifier.weight(1f).fillMaxHeight().padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                    IconButton(onClick = { destination = target }) {
-                                        Icon(icon, contentDescription = label, tint = if (selected) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.White.copy(alpha = .72f))
+                                val selected = if (target == NativeDestination.MORE) destination in morePages else destination == target
+                                Column(Modifier.weight(1f).fillMaxHeight().clickable { destination = target },
+                                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                    Surface(shape = RoundedCornerShape(16.dp), color = if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent) {
+                                        Icon(icon, label, Modifier.padding(horizontal = 12.dp, vertical = 4.dp).size(22.dp),
+                                            tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    Text(label, style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White)
+                                    Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
                     }
-                }
-            },
-            floatingActionButton = {
-                if (destination in listOf(NativeDestination.HOME, NativeDestination.DOWNTIME, NativeDestination.EVENTS, NativeDestination.HABITS, NativeDestination.LIBRARY, NativeDestination.CATEGORIES)) {
-                    FloatingActionButton(onClick = { openEditor() }) { Icon(Icons.Default.Add, "Add") }
                 }
             }
         ) { padding ->
