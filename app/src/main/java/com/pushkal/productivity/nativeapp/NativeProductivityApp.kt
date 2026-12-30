@@ -153,6 +153,10 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
     var showEditor by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showHolidayEditor by remember { mutableStateOf(false) }
+    var showEventEditor by remember { mutableStateOf(false) }
+    var eventTitle by remember { mutableStateOf("") }
+    var eventDate by remember { mutableStateOf(LocalDate.now().toString()) }
+    var eventType by remember { mutableStateOf("Birthday") }
     var palette by remember { mutableStateOf(initialPalette) }
     var appearance by remember { mutableStateOf(initialAppearance) }
     var title by remember { mutableStateOf("") }
@@ -314,7 +318,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                                             }
                                             DropdownMenu(expanded = addMenuExpanded, onDismissRequest = { addMenuExpanded = false }) {
                                                 DropdownMenuItem(text = { Text("Task") }, leadingIcon = { Icon(Icons.Default.TaskAlt, null) }, onClick = { addMenuExpanded = false; openEditor() })
-                                                DropdownMenuItem(text = { Text("Event / birthday") }, leadingIcon = { Icon(Icons.Default.Cake, null) }, onClick = { addMenuExpanded = false; destination = NativeDestination.EVENTS })
+                                                DropdownMenuItem(text = { Text("Birthday / anniversary") }, leadingIcon = { Icon(Icons.Default.Cake, null) }, onClick = { addMenuExpanded = false; eventTitle = ""; eventDate = selectedDate; eventType = "Birthday"; showEventEditor = true })
                                                 DropdownMenuItem(text = { Text("Downtime") }, leadingIcon = { Icon(Icons.Default.Bedtime, null) }, onClick = { addMenuExpanded = false; destination = NativeDestination.DOWNTIME })
                                                 DropdownMenuItem(text = { Text("Habit") }, leadingIcon = { Icon(Icons.Default.CheckCircle, null) }, onClick = { addMenuExpanded = false; destination = NativeDestination.HABITS })
                                                 DropdownMenuItem(text = { Text("Day off / holiday") }, leadingIcon = { Icon(Icons.Default.BeachAccess, null) }, onClick = { addMenuExpanded = false; showHolidayEditor = true })
@@ -418,7 +422,8 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                 NativeDestination.EVENTS -> EventsScreen(
                     events, Modifier.padding(padding),
                     onDelete = { id -> scope.launch { dao.deleteEvent(id) } },
-                    onMarkHoliday = { showHolidayEditor = true }
+                    onMarkHoliday = { showHolidayEditor = true },
+                    onAddEvent = { eventTitle = ""; eventDate = selectedDate; eventType = "Birthday"; showEventEditor = true }
                 )
                 NativeDestination.MORE -> MoreScreen(Modifier.padding(padding), onNavigate = { destination = it })
                 NativeDestination.HABITS -> HabitScreen(
@@ -579,6 +584,31 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
             )
         }
 
+        if (showEventEditor) {
+            AlertDialog(
+                onDismissRequest = { showEventEditor = false },
+                title = { Text("Add important date") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(eventTitle, { eventTitle = it }, label = { Text("Name") }, singleLine = true)
+                        OutlinedTextField(eventDate, { eventDate = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true)
+                        WorkspaceTabs(listOf("Birthday", "Anniversary", "Other"), listOf("Birthday", "Anniversary", "Other").indexOf(eventType).coerceAtLeast(0)) { eventType = listOf("Birthday", "Anniversary", "Other")[it] }
+                        Text("Add a date to keep it visible in your events list and calendar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val validDate = runCatching { LocalDate.parse(eventDate) }.getOrNull()
+                        if (eventTitle.isNotBlank() && validDate != null) scope.launch {
+                            dao.insertEvent(EventRecord(title = eventTitle.trim(), eventType = eventType, date = eventDate, notificationEnabled = true))
+                            showEventEditor = false
+                            destination = NativeDestination.EVENTS
+                        }
+                    }) { Text("Save") }
+                },
+                dismissButton = { TextButton(onClick = { showEventEditor = false }) { Text("Cancel") } }
+            )
+        }
         if (showHolidayEditor) {
             AlertDialog(
                 onDismissRequest = { showHolidayEditor = false },
@@ -1403,7 +1433,7 @@ private fun CalendarLegendDot(label: String, color: androidx.compose.ui.graphics
 }
 
 @Composable
-private fun EventsScreen(events: List<EventRecord>, modifier: Modifier, onDelete: (String) -> Unit, onMarkHoliday: () -> Unit) {
+private fun EventsScreen(events: List<EventRecord>, modifier: Modifier, onDelete: (String) -> Unit, onMarkHoliday: () -> Unit, onAddEvent: () -> Unit) {
     val tabs = listOf("Upcoming", "Past", "All")
     var selectedTab by remember { mutableIntStateOf(0) }
     val today = LocalDate.now()
@@ -1425,6 +1455,7 @@ private fun EventsScreen(events: List<EventRecord>, modifier: Modifier, onDelete
                 Text("Events", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold))
             }
             TextButton(onClick = onMarkHoliday) { Text("Days off") }
+            IconButton(onClick = onAddEvent) { Icon(Icons.Default.Add, "Add birthday or anniversary") }
         }
         WorkspaceTabs(tabs, selectedTab) { selectedTab = it }
         if (filtered.isEmpty()) EmptyState(if (events.isEmpty()) "No events added yet." else "No events in this section.")
