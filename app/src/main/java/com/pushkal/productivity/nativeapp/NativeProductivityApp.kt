@@ -246,7 +246,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
         ) { padding ->
             when (destination) {
                 NativeDestination.HOME -> HomeScreen(
-                    tasks.filter { taskOccursOn(it, selectedDate) }, selectedDate,
+                    tasks.filter { taskOccursOn(it, selectedDate) && (holidays.none { holiday -> holiday.date == selectedDate } || it.occursOnHoliday) }, selectedDate, holidays.firstOrNull { it.date == selectedDate },
                     onDateChange = { selectedDate = it },
                     modifier = Modifier.padding(padding),
                     onToggle = { task -> scope.launch {
@@ -490,7 +490,7 @@ private fun taskDoneOn(task: TaskRecord, dateText: String): Boolean {
 
 @Composable
 private fun HomeScreen(
-    tasks: List<TaskRecord>, selectedDate: String, onDateChange: (String) -> Unit,
+    tasks: List<TaskRecord>, selectedDate: String, holiday: HolidayRecord?, onDateChange: (String) -> Unit,
     modifier: Modifier = Modifier, onToggle: (TaskRecord) -> Unit, onDelete: (TaskRecord) -> Unit
 ) {
     val done = tasks.count { taskDoneOn(it, selectedDate) }
@@ -502,6 +502,15 @@ private fun HomeScreen(
             IconButton(onClick = { runCatching { onDateChange(LocalDate.parse(selectedDate).plusDays(1).toString()) } }) { Icon(Icons.Default.ChevronRight, "Next day") }
         }
         Spacer(Modifier.height(12.dp))
+        if (holiday != null) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.BeachAccess, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Day off · " + holiday.title, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
         Text("Today’s focus", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(14.dp))
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
