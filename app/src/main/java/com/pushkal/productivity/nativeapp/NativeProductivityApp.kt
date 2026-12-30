@@ -10,6 +10,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -20,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -701,39 +703,109 @@ private fun HomeScreen(
             Text("${dayTasks.size} planned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (dayTasks.isEmpty()) EmptyState("Nothing planned. Tap + to add your first task.")
-        else LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(dayTasks, key = { it.id }) { task ->
+        else LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 22.dp)) {
+            itemsIndexed(dayTasks, key = { _, task -> task.id }) { index, task ->
                 val complete = taskDoneOn(task, selectedDate)
                 val cat = task.category.lowercase()
                 val taskIcon = when {
-                    listOf("gym", "fitness", "workout").any { it in cat } -> Icons.Default.FitnessCenter
+                    listOf("gym", "fitness", "workout", "exercise").any { it in cat } -> Icons.Default.FitnessCenter
                     listOf("study", "learning", "read").any { it in cat } -> Icons.Default.School
                     "work" in cat -> Icons.Default.Work
                     "sleep" in cat -> Icons.Default.Bedtime
                     "travel" in cat -> Icons.Default.Flight
+                    "cook" in cat -> Icons.Default.Restaurant
                     else -> Icons.Default.TaskAlt
                 }
-                Surface(shape = RoundedCornerShape(17.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(onClick = { onToggle(task) }, shape = RoundedCornerShape(11.dp),
-                            color = if (complete) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.size(36.dp)) {
-                            Box(contentAlignment = Alignment.Center) {
-                                if (complete) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.onPrimary)
-                                else Icon(taskIcon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                val startMinutes = toMinutes(task.startTime)
+                val endMinutes = toMinutes(task.endTime).coerceAtLeast(startMinutes + 1)
+                val duration = endMinutes - startMinutes
+                val isActive = selected == today && !complete && nowMinutes in startMinutes until endMinutes
+                val progress = when {
+                    complete -> 1f
+                    isActive -> ((nowMinutes - startMinutes).toFloat() / duration).coerceIn(0f, 1f)
+                    else -> 0f
+                }
+                val categoryColor = when {
+                    listOf("gym", "fitness", "workout", "exercise").any { it in cat } -> androidx.compose.ui.graphics.Color(0xFF9B6BEB)
+                    listOf("study", "learning", "read").any { it in cat } -> androidx.compose.ui.graphics.Color(0xFF5798E8)
+                    "work" in cat -> androidx.compose.ui.graphics.Color(0xFFE99A55)
+                    "sleep" in cat -> androidx.compose.ui.graphics.Color(0xFF8B83D9)
+                    "travel" in cat -> androidx.compose.ui.graphics.Color(0xFF53BDA0)
+                    else -> MaterialTheme.colorScheme.primary
+                }
+                if (index > 0) {
+                    val previousEnd = toMinutes(dayTasks[index - 1].endTime)
+                    val gapMinutes = (startMinutes - previousEnd).coerceAtLeast(0)
+                    Row(Modifier.fillMaxWidth().height((36 + gapMinutes * .25f).coerceAtMost(80f).dp)) {
+                        Spacer(Modifier.width(44.dp))
+                        Box(Modifier.width(48.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                            androidx.compose.foundation.Canvas(Modifier.fillMaxHeight().width(2.dp)) {
+                                drawLine(
+                                    color = categoryColor.copy(alpha = .55f),
+                                    start = androidx.compose.ui.geometry.Offset(size.width / 2, 0f),
+                                    end = androidx.compose.ui.geometry.Offset(size.width / 2, size.height),
+                                    strokeWidth = 2.dp.toPx(),
+                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx()))
+                                )
                             }
                         }
-                        Column(Modifier.weight(1f).padding(start = 11.dp)) {
-                            Text(task.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
-                                color = if (complete) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("${task.startTime} – ${task.endTime}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(task.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (gapMinutes >= 15) {
+                            Text("${gapMinutes / 60}h ${gapMinutes % 60}m free", Modifier.align(Alignment.CenterVertically).padding(start = 8.dp),
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().height((64 + duration * .6f).coerceAtMost(132f).dp), verticalAlignment = Alignment.Stretch) {
+                    Column(Modifier.width(44.dp).fillMaxHeight().padding(vertical = 2.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                        Text(task.startTime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(task.endTime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Surface(
+                        onClick = { onToggle(task) },
+                        modifier = Modifier.width(48.dp).fillMaxHeight(),
+                        shape = RoundedCornerShape(50),
+                        color = categoryColor.copy(alpha = .16f)
+                    ) {
+                        Box {
+                            Box(Modifier.fillMaxWidth().fillMaxHeight(progress).align(Alignment.TopCenter)
+                                .padding(0.dp).then(Modifier), )
+                            Box(Modifier.fillMaxWidth().fillMaxHeight(progress).background(categoryColor, RoundedCornerShape(50)).align(Alignment.TopCenter))
+                            Icon(if (complete) Icons.Default.Check else taskIcon, null,
+                                Modifier.align(Alignment.Center).size(20.dp),
+                                tint = if (progress > .5f) androidx.compose.ui.graphics.Color.White else categoryColor)
+                        }
+                    }
+                    Surface(
+                        onClick = { onEdit(task) },
+                        modifier = Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                                Text(if (isActive) "${endMinutes - nowMinutes} min remaining" else if (!complete && selected == today && endMinutes <= nowMinutes) "Overdue" else "${duration / 60}h ${duration % 60}m",
+                                    style = MaterialTheme.typography.labelSmall, color = categoryColor)
+                                Text(task.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                                    color = if (complete) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2)
+                                Text(task.category, style = MaterialTheme.typography.labelSmall, color = categoryColor)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                IconButton(onClick = { onToggle(task) }, modifier = Modifier.size(38.dp)) {
+                                    Icon(if (complete) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                        "Complete task", tint = if (complete) MaterialTheme.colorScheme.primary else categoryColor)
+                                }
+                                Row {
+                                    IconButton(onClick = { onEdit(task) }, modifier = Modifier.size(30.dp)) {
+                                        Icon(Icons.Default.Edit, "Edit task", modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    IconButton(onClick = { onDelete(task) }, modifier = Modifier.size(30.dp)) {
+                                        Icon(Icons.Default.DeleteOutline, "Delete task", modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
                             }
                         }
-                        IconButton(onClick = { onEdit(task) }) { Icon(Icons.Default.Edit, "Edit task", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        IconButton(onClick = { onDelete(task) }) { Icon(Icons.Default.DeleteOutline, "Delete task", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
             }
