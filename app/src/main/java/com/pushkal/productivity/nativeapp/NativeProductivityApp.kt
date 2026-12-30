@@ -236,7 +236,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 Row(
-                    Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -755,7 +755,7 @@ private fun HomeScreen(
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().height((64 + duration * .6f).coerceAtMost(132f).dp), verticalAlignment = Alignment.Stretch) {
+                Row(Modifier.fillMaxWidth().height((64 + duration * .6f).coerceAtMost(132f).dp), verticalAlignment = Alignment.Top) {
                     Column(Modifier.width(44.dp).fillMaxHeight().padding(vertical = 2.dp), verticalArrangement = Arrangement.SpaceBetween) {
                         Text(task.startTime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(task.endTime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -767,8 +767,6 @@ private fun HomeScreen(
                         color = categoryColor.copy(alpha = .16f)
                     ) {
                         Box {
-                            Box(Modifier.fillMaxWidth().fillMaxHeight(progress).align(Alignment.TopCenter)
-                                .padding(0.dp).then(Modifier), )
                             Box(Modifier.fillMaxWidth().fillMaxHeight(progress).background(categoryColor, RoundedCornerShape(50)).align(Alignment.TopCenter))
                             Icon(if (complete) Icons.Default.Check else taskIcon, null,
                                 Modifier.align(Alignment.Center).size(20.dp),
