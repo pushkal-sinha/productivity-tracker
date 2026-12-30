@@ -81,7 +81,7 @@ object SheetSync {
         val sheet = book.createSheet("Tasks")
         val headerStyle = book.createCellStyle().apply {
             setFillForegroundColor(org.apache.poi.ss.usermodel.IndexedColors.DARK_GREEN.index)
-            setFillPattern(1.toShort())
+            setFillPattern(org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND)
             setFont(book.createFont().apply {
                 bold = true
                 color = org.apache.poi.ss.usermodel.IndexedColors.WHITE.index
