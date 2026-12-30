@@ -8,6 +8,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Stores a complete app snapshot plus readable data tabs in a user-selected XLSX file. */
+internal data class SheetTable(
+    val name: String,
+    val columns: List<String>,
+    val rows: List<List<String>>,
+    val fullRecords: List<String>
+)
+
 object SheetSync {
     private val managedSheets = listOf("App Data", "Tasks", "Movies & Shows", "Books", "Downtime", "Automation")
 
@@ -31,6 +38,45 @@ object SheetSync {
         }
     }
 
+    /** Converts the app snapshot to a stable, testable tabular representation. */
+    internal fun buildTables(data: JSONObject): List<SheetTable> {
+        val library = data.optJSONObject("library") ?: JSONObject()
+        return listOf(
+            table("Tasks", data.optJSONArray("tasks"), listOf("ID", "Title", "Date", "Start", "End", "Category", "Status")),
+            table("Movies & Shows", library.optJSONArray("movies"), listOf("ID", "Title", "Type", "Genre", "Year", "Status", "Rating")),
+            table("Books", library.optJSONArray("books"), listOf("ID", "Title", "Author", "Genre", "Status", "Page", "Pages", "Rating")),
+            table("Downtime", data.optJSONArray("downtime"), listOf("ID", "Title", "Kind", "Date", "Start", "Minutes", "Status")),
+            table("Automation", data.optJSONArray("autoLog"), listOf("ID", "Task ID", "Title", "Date", "Reason", "Status"))
+        )
+    }
+
+    private fun table(name: String, values: JSONArray?, columns: List<String>): SheetTable {
+        val rows = mutableListOf<List<String>>()
+        val records = mutableListOf<String>()
+        for (i in 0 until (values?.length() ?: 0)) {
+            val item = values?.optJSONObject(i) ?: continue
+            rows += columns.map { key ->
+                when (val value = item.opt(key)) {
+                    null, JSONObject.NULL -> ""
+                    is String -> value
+                    is Number, is Boolean -> value.toString()
+                    else -> value.toString()
+                }
+            }
+            records += item.toString()
+        }
+        return SheetTable(name, columns, rows, records)
+    }
+
+    internal fun encodeSnapshot(data: JSONObject): List<String> =
+        data.toString().chunked(30000)
+
+    internal fun decodeSnapshot(chunks: List<String>): String {
+        val json = chunks.joinToString("")
+        ProductivitySnapshot.parseAndValidate(json)
+        return json
+    }
+
     /** Replaces app-managed tabs but leaves unrelated user workbook sheets untouched. */
     internal fun populateWorkbook(book: XSSFWorkbook, data: JSONObject) {
         managedSheets.forEach { name ->
@@ -40,18 +86,26 @@ object SheetSync {
 
         val raw = book.createSheet("App Data")
         raw.createRow(0).createCell(0).setCellValue("Snapshot JSON (do not edit)")
-        val json = data.toString()
-        json.chunked(30000).forEachIndexed { index, chunk ->
+        encodeSnapshot(data).forEachIndexed { index, chunk ->
             raw.createRow(index + 1).createCell(0).setCellValue(chunk)
         }
         raw.setColumnWidth(0, 100 * 256)
 
-        writeArray(book, "Tasks", data.optJSONArray("tasks"), listOf("ID", "Title", "Date", "Start", "End", "Category", "Status"))
-        val library = data.optJSONObject("library") ?: JSONObject()
-        writeArray(book, "Movies & Shows", library.optJSONArray("movies"), listOf("ID", "Title", "Type", "Genre", "Year", "Status", "Rating"))
-        writeArray(book, "Books", library.optJSONArray("books"), listOf("ID", "Title", "Author", "Genre", "Status", "Page", "Pages", "Rating"))
-        writeArray(book, "Downtime", data.optJSONArray("downtime"), listOf("ID", "Title", "Kind", "Date", "Start", "Minutes", "Status"))
-        writeArray(book, "Automation", data.optJSONArray("autoLog"), listOf("ID", "Task ID", "Title", "Date", "Reason", "Status"))
+        buildTables(data).forEach { table ->
+            val sheet = book.createSheet(table.name)
+            val header = sheet.createRow(0)
+            table.columns.forEachIndexed { index, title -> header.createCell(index).setCellValue(title) }
+            val payloadColumn = table.columns.size
+            header.createCell(payloadColumn).setCellValue("Full record JSON")
+            table.rows.forEachIndexed { rowIndex, values ->
+                val row = sheet.createRow(rowIndex + 1)
+                values.forEachIndexed { col, value -> row.createCell(col).setCellValue(value) }
+                row.createCell(payloadColumn).setCellValue(table.fullRecords[rowIndex])
+            }
+            sheet.createFreezePane(0, 1)
+            table.columns.indices.forEach { sheet.setColumnWidth(it, 20 * 256) }
+            sheet.setColumnWidth(payloadColumn, 50 * 256)
+        }
     }
 
     fun read(context: Context, uri: Uri): String {
@@ -65,39 +119,10 @@ object SheetSync {
     internal fun readWorkbook(book: org.apache.poi.ss.usermodel.Workbook): String {
         val sheet = book.getSheet("App Data")
             ?: error("This workbook has no Productivity Tracker app data. Sync to it first.")
-        val json = buildString {
-            for (rowIndex in 1..sheet.lastRowNum) {
-                append(sheet.getRow(rowIndex)?.getCell(0)?.stringCellValue.orEmpty())
-            }
+        val chunks = (1..sheet.lastRowNum).map { rowIndex ->
+            sheet.getRow(rowIndex)?.getCell(0)?.stringCellValue.orEmpty()
         }
-        ProductivitySnapshot.parseAndValidate(json)
-        return json
+        return decodeSnapshot(chunks)
     }
 
-    private fun writeArray(book: XSSFWorkbook, name: String, values: JSONArray?, columns: List<String>) {
-        val sheet = book.createSheet(name)
-        val header = sheet.createRow(0)
-        columns.forEachIndexed { index, title -> header.createCell(index).setCellValue(title) }
-        val payloadColumn = columns.size
-        header.createCell(payloadColumn).setCellValue("Full record JSON")
-        for (i in 0 until (values?.length() ?: 0)) {
-            val item = values?.optJSONObject(i) ?: continue
-            val row = sheet.createRow(i + 1)
-            columns.forEachIndexed { col, key ->
-                val value = item.opt(key)
-                row.createCell(col).setCellValue(
-                    when (value) {
-                        null, JSONObject.NULL -> ""
-                        is String -> value
-                        is Number, is Boolean -> value.toString()
-                        else -> value.toString()
-                    }
-                )
-            }
-            row.createCell(payloadColumn).setCellValue(item.toString())
-        }
-        sheet.createFreezePane(0, 1)
-        columns.indices.forEach { sheet.setColumnWidth(it, 20 * 256) }
-        sheet.setColumnWidth(payloadColumn, 50 * 256)
-    }
 }
