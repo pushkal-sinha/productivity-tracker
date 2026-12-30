@@ -630,18 +630,35 @@ private fun HabitScreen(habits: List<HabitRecord>, modifier: Modifier, onToggle:
 
 @Composable
 private fun FocusScreen(sessions: List<FocusSessionRecord>, minutes: Int, onMinutes: (Int) -> Unit, onLog: () -> Unit, modifier: Modifier) {
+    var remaining by remember(minutes) { mutableIntStateOf(minutes * 60) }
+    var running by remember { mutableStateOf(false) }
+    LaunchedEffect(running) {
+        while (running && remaining > 0) {
+            delay(1000)
+            remaining -= 1
+        }
+        if (running && remaining == 0) {
+            running = false
+            onLog()
+        }
+    }
     Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Focus sessions", style = MaterialTheme.typography.headlineMedium)
-        Text("Choose a session length and log a completed focus block.")
+        Text("Choose a session length and start a focus block.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf(15, 25, 45, 60).forEach { value ->
-                FilterChip(selected = minutes == value, onClick = { onMinutes(value) }, label = { Text("$value min") })
+                FilterChip(selected = minutes == value, onClick = { running = false; onMinutes(value) }, label = { Text(value.toString() + " min") }, enabled = !running)
             }
         }
-        Button(onClick = onLog, modifier = Modifier.fillMaxWidth()) { Text("Log completed session") }
-        Text("History · ${sessions.size} sessions", style = MaterialTheme.typography.titleMedium)
+        Text("%02d:%02d".format(remaining / 60, remaining % 60), style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { running = !running }, modifier = Modifier.weight(1f)) { Text(if (running) "Pause" else "Start focus") }
+            OutlinedButton(onClick = { running = false; remaining = minutes * 60 }, modifier = Modifier.weight(1f)) { Text("Reset") }
+        }
+        OutlinedButton(onClick = { running = false; onLog(); remaining = minutes * 60 }, modifier = Modifier.fillMaxWidth()) { Text("Finish session now") }
+        Text("History · " + sessions.size + " sessions", style = MaterialTheme.typography.titleMedium)
         sessions.take(30).forEach { session ->
-            Card { Text("${session.durationMinutes} minutes · ${java.time.Instant.ofEpochMilli(session.startedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()}", Modifier.fillMaxWidth().padding(14.dp)) }
+            Card { Text(session.durationMinutes.toString() + " minutes · " + java.time.Instant.ofEpochMilli(session.startedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), Modifier.fillMaxWidth().padding(14.dp)) }
         }
     }
 }
