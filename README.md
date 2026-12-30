@@ -10,9 +10,10 @@ A native Android productivity planner built with Kotlin and Jetpack Compose. The
 - Plan screen and light/dark theme toggle
 - Create, edit, complete and delete tasks
 - Local task persistence on device
-- Basic workbook import/export from the Plan screen (CSV format, openable in Excel and Google Sheets)
-- Save the exported sheet to Google Drive using the Android file picker, then import the edited sheet later
-- Stable task IDs in the sheet so imported rows update matching tasks instead of duplicating them
+- Two-way XLSX workbook sync from the Plan screen, using a folder selected through Android's Storage Access Framework
+- Automatic sync when a folder is first connected and after task edits, plus a manual Sync now action
+- Stable task IDs so repeated syncs update existing rows instead of duplicating tasks
+- Works with local storage or a cloud document provider such as Google Drive
 
 ## Build
 Open this repository in Android Studio (Hedgehog or newer), allow Gradle sync, then run the **app** configuration on an Android device or emulator.
@@ -21,4 +22,4 @@ Open this repository in Android Studio (Hedgehog or newer), allow Gradle sync, t
 - Target SDK: 35
 - Kotlin + Jetpack Compose + Material 3
 
-This is an initial native Android implementation. Workbook sync currently uses a simple single-sheet CSV file through Android's document picker; choose Google Drive as the destination/source to store and retrieve it there. It is a manual export/import flow, not automatic background sync or a direct Google Drive API connection. The workbook columns are ID, Date, Task, Start, End, Category, Priority, Notes and Completed. The workbook layout can be expanded once the final design is supplied. Notifications, repeat schedules, holiday feeds and birthdays/anniversaries are not yet wired into this Android build.
+This is an initial native Android implementation. Workbook sync uses a basic single-sheet Excel file named `Productivity Tracker.xlsx`, with columns ID, Date, Task, Start, End, Category, Priority, Notes and Completed. Select a folder in device storage or Google Drive; the app creates the workbook there, imports workbook edits on sync, and writes local task changes back. This is a lightweight first version of the two-way folder-based workflow used in the TrackPense app. The sheet layout can be expanded once the final workbook design is supplied. Notifications, repeat schedules, holiday feeds and birthdays/anniversaries are not yet wired into this Android build.
