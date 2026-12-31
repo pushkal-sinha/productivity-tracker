@@ -11,8 +11,8 @@ class NativePalettesTest {
             assertNotEquals(light.surface,dark.surface)
         }
     }
-    @Test fun allSevenThemesAreRegistered() {
-        assertEquals(setOf("Forest","Ocean","Lavender","Sunset","Rose","Midnight","Monochrome"),
+    @Test fun allElevenThemesAreRegistered() {
+        assertEquals(setOf("Forest","Ocean","Lavender","Sunset","Rose","Midnight","Monochrome","Mint","Clay","Dusk","Citrus"),
             AppPalette.values().map { it.label }.toSet())
     }
     @Test fun systemLightAndDarkAppearanceModesExist() {
