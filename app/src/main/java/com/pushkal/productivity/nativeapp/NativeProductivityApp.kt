@@ -756,12 +756,15 @@ private fun HomeScreen(
 ) {
     val selected = runCatching { LocalDate.parse(selectedDate) }.getOrDefault(LocalDate.now())
     val today = LocalDate.now()
-    val stripAnchor = remember(selectedDate) { selected }
+    val stripAnchor = remember { LocalDate.now() }
     val dateStripScroll = rememberScrollState()
     val dateScope = rememberCoroutineScope()
     val stripDensity = androidx.compose.ui.platform.LocalDensity.current
     val screenWidthPx = with(stripDensity) { androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
-    val todayCenterPx = (with(stripDensity) { (14 * 63 + 29).dp.roundToPx() } - screenWidthPx / 2).coerceAtLeast(0)
+    val stripStepPx = with(stripDensity) { 58.dp.roundToPx() + 5.dp.roundToPx() }
+    val stripStartPx = with(stripDensity) { 12.dp.roundToPx() }
+    val halfItemPx = with(stripDensity) { 58.dp.roundToPx() / 2 }
+    val todayCenterPx = (stripStartPx + 14 * stripStepPx + halfItemPx - screenWidthPx / 2).coerceAtLeast(0)
     LaunchedEffect(stripAnchor) { dateStripScroll.scrollTo(todayCenterPx) }
     val weekStart = selected.minusDays(selected.dayOfWeek.value % 7L)
     val dayTasks = remember(tasks, selectedDate, holiday) { tasks.filter { taskOccursOn(it, selectedDate) && (holiday == null || it.occursOnHoliday) }.sortedBy { it.startTime } }
@@ -1224,7 +1227,7 @@ private fun HomeScreen(
                         }
                     }
                 }
-                val rowHeight = (64f + duration * .6f).coerceAtMost(132f)
+                val rowHeight = (88f + duration * .6f).coerceAtMost(150f)
                 Row(
                     Modifier.fillMaxWidth().height(rowHeight.dp),
                     verticalAlignment = Alignment.CenterVertically
