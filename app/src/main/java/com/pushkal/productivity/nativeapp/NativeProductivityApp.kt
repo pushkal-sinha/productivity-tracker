@@ -564,7 +564,24 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, bio
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { ThemedTimeField(start, { start = it }, "Start", Modifier.weight(1f)); ThemedTimeField(end, { end = it }, "End", Modifier.weight(1f)) }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("normal", "high").forEach { p -> FilterChip(selected = priority == p, onClick = { priority = p }, label = { Text(p.replaceFirstChar { it.uppercase() }) }) } }
                                     OutlinedTextField(reminderMinutes, { reminderMinutes = it.filter(Char::isDigit).take(3) }, label = { Text("Reminder minutes before (optional)") }, singleLine = true)
-                                    OutlinedTextField(repeatDays, { repeatDays = it }, label = { Text("Repeat weekdays 0–6 (optional)") }, singleLine = true)
+                                    Text("Repeat on", style = MaterialTheme.typography.labelLarge)
+                                    val weekdayLabels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                                    val selectedDays = repeatDays.split(",").mapNotNull { it.toIntOrNull() }.toSet()
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        weekdayLabels.forEachIndexed { index, label ->
+                                            val day = (index + 1) % 7
+                                            FilterChip(selected = day in selectedDays, onClick = {
+                                                val next = if (day in selectedDays) selectedDays - day else selectedDays + day
+                                                repeatDays = next.sorted().joinToString(",")
+                                            }, label = { Text(label, style = MaterialTheme.typography.labelSmall) })
+                                        }
+                                    }
+                                    Text(if (selectedDays.isEmpty()) "Does not repeat" else "Repeats weekly", style = MaterialTheme.typography.bodySmall)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        TextButton(onClick = { repeatDays = "1,2,3,4,5" }) { Text("Weekdays") }
+                                        TextButton(onClick = { repeatDays = "0,1,2,3,4,5,6" }) { Text("Every day") }
+                                        TextButton(onClick = { repeatDays = "" }) { Text("Clear") }
+                                    }
                                     Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(occursOnHoliday, { occursOnHoliday = it }); Text("Occurs on holidays") }
                                     OutlinedTextField(notes, { notes = it }, label = { Text("Notes") })
                                 }
