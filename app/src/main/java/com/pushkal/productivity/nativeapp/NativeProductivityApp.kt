@@ -33,6 +33,10 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -758,9 +762,28 @@ private fun HomeScreen(
         else -> "Welcome back!"
     }
     val homeScroll = rememberScrollState()
+    val collapseRangePx = with(androidx.compose.ui.platform.LocalDensity.current) { 188.dp.toPx() }
+    var headerCollapsePx by remember { mutableFloatStateOf(0f) }
+    val collapseProgress = (headerCollapsePx / collapseRangePx).coerceIn(0f, 1f)
+    val collapseConnection = remember(collapseRangePx) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y >= 0f) return Offset.Zero
+                val previous = headerCollapsePx
+                headerCollapsePx = (headerCollapsePx - available.y).coerceIn(0f, collapseRangePx)
+                return Offset(0f, -(headerCollapsePx - previous))
+            }
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (available.y <= 0f) return Offset.Zero
+                val previous = headerCollapsePx
+                headerCollapsePx = (headerCollapsePx - available.y).coerceIn(0f, collapseRangePx)
+                return Offset(0f, previous - headerCollapsePx)
+            }
+        }
+    }
     val compactHeader by androidx.compose.animation.core.animateDpAsState(
-        targetValue = 214.dp,
-        animationSpec = tween(360), label = "home-header-collapse"
+        targetValue = 214.dp - 104.dp * collapseProgress,
+        animationSpec = tween(180), label = "home-header-collapse"
     )
     val hour = java.time.LocalTime.now().hour
     val bannerTop = when (hour) {
@@ -784,7 +807,7 @@ private fun HomeScreen(
     }
     val bannerPrimary = MaterialTheme.colorScheme.primary
     val bannerText = if (darkMode || hour >= 21 || hour < 5) androidx.compose.ui.graphics.Color(0xFFF4F4F0) else MaterialTheme.colorScheme.onPrimaryContainer
-    Column(modifier.fillMaxSize().verticalScroll(homeScroll)) {
+    Column(modifier.fillMaxSize().nestedScroll(collapseConnection).verticalScroll(homeScroll)) {
         Box(
             Modifier.fillMaxWidth().height(compactHeader)
                 .clip(RoundedCornerShape(bottomStart = 44.dp, bottomEnd = 44.dp))
@@ -889,6 +912,12 @@ private fun HomeScreen(
                 }
             }
         }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = collapseProgress < .76f,
+            enter = androidx.compose.animation.fadeIn(tween(180)),
+            exit = androidx.compose.animation.fadeOut(tween(120))
+        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Surface(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp),
             shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 5.dp
@@ -1017,6 +1046,39 @@ private fun HomeScreen(
                     }
                 }
                 }
+                }
+            }
+        }
+        }
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = collapseProgress >= .76f,
+            enter = androidx.compose.animation.fadeIn(tween(220)),
+            exit = androidx.compose.animation.fadeOut(tween(100))
+        ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val completedRatio = if (dayTasks.isEmpty()) 0 else (doneTasks.size * 100 / dayTasks.size)
+                listOf(
+                    Triple(Icons.Default.TrackChanges, "$completedRatio% done", MaterialTheme.colorScheme.primaryContainer),
+                    Triple(Icons.Default.Event, nextHoliday?.title ?: "No holiday", MaterialTheme.colorScheme.secondaryContainer),
+                    Triple(Icons.Default.Coffee, upcomingDowntime.firstOrNull()?.title ?: "Plan downtime", MaterialTheme.colorScheme.tertiaryContainer)
+                ).forEachIndexed { index, item ->
+                    Surface(
+                        Modifier.weight(1f).height(48.dp).clickable {
+                            when (index) {
+                                0 -> focus?.let(onEdit)
+                                1 -> onNavigate(NativeDestination.HOLIDAYS)
+                                else -> onNavigate(NativeDestination.DOWNTIME)
+                            }
+                        },
+                        shape = RoundedCornerShape(50), color = item.third
+                    ) {
+                        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                            Icon(item.first, null, modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurface)
+                            Spacer(Modifier.width(5.dp))
+                            Text(item.second, style = MaterialTheme.typography.labelSmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
                 }
             }
         }
