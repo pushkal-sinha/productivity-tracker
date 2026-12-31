@@ -708,10 +708,10 @@ private fun HomeScreen(
 ) {
     val selected = runCatching { LocalDate.parse(selectedDate) }.getOrDefault(LocalDate.now())
     val today = LocalDate.now()
-    val stripAnchor = remember { selected }
+    val stripAnchor = remember(selected.year, selected.month) { selected }
     val dateStripScroll = rememberScrollState()
     val stripDensity = androidx.compose.ui.platform.LocalDensity.current
-    LaunchedEffect(Unit) { dateStripScroll.scrollTo(with(stripDensity) { (14 * 63).dp.roundToPx() }) }
+    LaunchedEffect(stripAnchor) { dateStripScroll.scrollTo(with(stripDensity) { (14 * 63).dp.roundToPx() }) }
     val weekStart = selected.minusDays(selected.dayOfWeek.value % 7L)
     val dayTasks = tasks.filter { taskOccursOn(it, selectedDate) && (holiday == null || it.occursOnHoliday) }.sortedBy { it.startTime }
     val doneTasks = dayTasks.filter { taskDoneOn(it, selectedDate) }
@@ -907,7 +907,7 @@ private fun HomeScreen(
                 }
                 if (focus != null) {
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = RoundedCornerShape(24.dp), color = androidx.compose.ui.graphics.Color.White.copy(alpha = .55f)) {
+                        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .65f)) {
                             Icon(featuredIcon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(13.dp).size(42.dp).scale(artScale))
                         }
                         Spacer(Modifier.width(13.dp))
@@ -990,12 +990,7 @@ private fun HomeScreen(
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         upcomingDowntime.forEach { item ->
                             val kind = item.kind.lowercase()
-                            val chipColor = when {
-                                "break" in kind -> androidx.compose.ui.graphics.Color(0xFFDCEAFF)
-                                "free" in kind -> androidx.compose.ui.graphics.Color(0xFFDCEFE2)
-                                "rest" in kind || "sleep" in kind -> androidx.compose.ui.graphics.Color(0xFFEBDDF6)
-                                else -> androidx.compose.ui.graphics.Color(0xFFE5E2E8)
-                            }
+                            val chipColor = MaterialTheme.colorScheme.tertiaryContainer
                             val chipIcon = when {
                                 "break" in kind -> Icons.Default.Coffee
                                 "free" in kind -> Icons.Default.Spa
@@ -1005,8 +1000,8 @@ private fun HomeScreen(
                             val duration = (toMinutes(item.endTime) - toMinutes(item.startTime)).coerceAtLeast(0)
                             Surface(shape = RoundedCornerShape(50), color = chipColor) {
                                 Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Icon(chipIcon, null, modifier = Modifier.size(17.dp), tint = androidx.compose.ui.graphics.Color(0xFF315C78))
-                                    Text("${item.title} · ${if (duration >= 60) "${duration / 60}h" else "${duration.coerceAtLeast(15)} min"}", style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color(0xFF273B45), maxLines = 1)
+                                    Icon(chipIcon, null, modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                                    Text("${item.title} · ${if (duration >= 60) "${duration / 60}h" else "${duration.coerceAtLeast(15)} min"}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onTertiaryContainer, maxLines = 1)
                                 }
                             }
                         }
