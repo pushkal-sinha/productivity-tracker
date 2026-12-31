@@ -45,6 +45,8 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
+private data class DeleteRequest(val title: String, val message: String, val confirm: () -> Unit)
+
 private enum class NativeDestination(val label: String) {
     HOME("My Day"), CALENDAR("Calendar"), INSIGHTS("Insights"), DOWNTIME("Downtime"), EVENTS("Events"),
     MORE("More"), HABITS("Habits"), LIBRARY("Library"), HOLIDAYS("Holidays"),
@@ -155,6 +157,10 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
     var settingsInitialTab by remember { mutableIntStateOf(0) }
     var selectedDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var showEditor by remember { mutableStateOf(false) }
+    var editorStep by remember { mutableIntStateOf(0) }
+    var downtimeEditId by remember { mutableStateOf<String?>(null) }
+    var showLibraryPicker by remember { mutableStateOf(false) }
+    var deleteRequest by remember { mutableStateOf<DeleteRequest?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showHolidayEditor by remember { mutableStateOf(false) }
     var showEventEditor by remember { mutableStateOf(false) }
@@ -378,8 +384,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                 }
             }
         ) { padding ->
-            androidx.compose.animation.Crossfade(targetState = destination, label = "screen-transition") { screen ->
-            when (screen) {
+            when (destination) {
                 NativeDestination.HOME -> HomeScreen(
                     tasks, selectedDate, holidays.firstOrNull { it.date == selectedDate }, downtime, holidays, palette, dark,
                     onDateChange = { selectedDate = it },
@@ -499,7 +504,6 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     },
                     modifier = Modifier.padding(padding)
                 )
-            }
             }
         }
 
@@ -721,10 +725,13 @@ private fun HomeScreen(
 ) {
     val selected = runCatching { LocalDate.parse(selectedDate) }.getOrDefault(LocalDate.now())
     val today = LocalDate.now()
-    val stripAnchor = remember(selected.year, selected.month) { selected }
+    val stripAnchor = remember(selectedDate) { selected }
     val dateStripScroll = rememberScrollState()
+    val dateScope = rememberCoroutineScope()
     val stripDensity = androidx.compose.ui.platform.LocalDensity.current
-    LaunchedEffect(stripAnchor) { dateStripScroll.scrollTo(with(stripDensity) { (14 * 63).dp.roundToPx() }) }
+    val screenWidthPx = with(stripDensity) { androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
+    val todayCenterPx = (with(stripDensity) { (14 * 63 + 29).dp.roundToPx() } - screenWidthPx / 2).coerceAtLeast(0)
+    LaunchedEffect(stripAnchor) { dateStripScroll.scrollTo(todayCenterPx) }
     val weekStart = selected.minusDays(selected.dayOfWeek.value % 7L)
     val dayTasks = tasks.filter { taskOccursOn(it, selectedDate) && (holiday == null || it.occursOnHoliday) }.sortedBy { it.startTime }
     val doneTasks = dayTasks.filter { taskDoneOn(it, selectedDate) }
@@ -890,6 +897,7 @@ private fun HomeScreen(
                 }
             }
         }
+        Box(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().horizontalScroll(dateStripScroll).padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             (-14..14).forEach { offset ->
                 val date = stripAnchor.plusDays(offset.toLong())
@@ -923,6 +931,14 @@ private fun HomeScreen(
                     if (isToday && !selectedDay) Text("•", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                 }
             }
+        }
+        if (kotlin.math.abs(dateStripScroll.value - todayCenterPx) > with(stripDensity) { 72.dp.roundToPx() }) {
+            Surface(Modifier.align(if (dateStripScroll.value > todayCenterPx) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 6.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary, shadowElevation = 5.dp) {
+                IconButton(onClick = { onDateChange(today.toString()); dateScope.launch { dateStripScroll.animateScrollTo(todayCenterPx) } }) {
+                    Icon(if (dateStripScroll.value > todayCenterPx) Icons.Default.ArrowBack else Icons.Default.ArrowForward, "Jump to today", tint = MaterialTheme.colorScheme.onPrimary)
+                }
+            }
+        }
         }
         androidx.compose.animation.AnimatedVisibility(
             visible = collapseProgress < .76f,
@@ -1227,11 +1243,9 @@ private fun HomeScreen(
                                 textDecoration = if (complete) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
                                 maxLines = 2
                             )
-                            Text(
-                                task.category,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = categoryColor
-                            )
+                            Surface(shape = RoundedCornerShape(50), color = categoryColor.copy(alpha = .13f)) {
+                                Text(task.category, Modifier.padding(horizontal = 9.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = categoryColor, maxLines = 1)
+                            }
                         }
                         Column(
                             Modifier.width(36.dp).fillMaxHeight(),
@@ -1370,7 +1384,7 @@ private fun InsightsScreen(tasks: List<TaskRecord>, downtime: List<DowntimeRecor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDelete: (String) -> Unit, onAdd: () -> Unit) {
+private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDelete: (String) -> Unit, onEdit: (DowntimeRecord) -> Unit, onAdd: () -> Unit) {
     val tabs = listOf("All", "Sleep", "Travel", "Relax", "Break", "Other")
     var selectedTab by remember { mutableIntStateOf(0) }
     val filtered = items.filter { item ->
@@ -1410,8 +1424,16 @@ private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDe
                                 when (item.kind.lowercase()) {
                                     "sleep", "nap" -> Icons.Default.Bedtime
                                     "travel", "commute", "trip" -> Icons.Default.Flight
-                                    "relax", "rest", "meditation" -> Icons.Default.SelfImprovement
-                                    "break", "walk" -> Icons.Default.Coffee
+                                    "relax", "rest", "meditation", "wellness" -> Icons.Default.SelfImprovement
+                                    "break", "walk", "coffee" -> Icons.Default.Coffee
+                                    "reading", "book" -> Icons.Default.MenuBook
+                                    "entertainment", "movie", "film", "series" -> Icons.Default.Movie
+                                    "gaming", "game" -> Icons.Default.SportsEsports
+                                    "social", "friends" -> Icons.Default.Groups
+                                    "outdoors", "nature" -> Icons.Default.Park
+                                    "music" -> Icons.Default.MusicNote
+                                    "hobby", "hobbies" -> Icons.Default.Brush
+                                    "food", "cooking" -> Icons.Default.Restaurant
                                     else -> Icons.Default.Spa
                                 },
                                 contentDescription = null,
@@ -1422,6 +1444,7 @@ private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDe
                                 Text(item.title, style = MaterialTheme.typography.titleMedium)
                                 Text("${item.kind} · ${item.date} · ${item.startTime}–${item.endTime}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                            IconButton(onClick = { onEdit(item) }) { Icon(Icons.Default.Edit, "Edit downtime") }
                             IconButton(onClick = { onDelete(item.id) }) { Icon(Icons.Default.DeleteOutline, "Delete") }
                         }
                     }
@@ -1460,7 +1483,16 @@ private fun CalendarScreen(
     val selectedEvents = events.filter { eventOccursOnDate(it, selectedDate) }
     val selectedHolidays = holidays.filter { it.date == selectedDate }
     val selectedTasks = tasks.filter { taskOccursOn(it, selectedDate) }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).pointerInput(mode, month, selectedDate) {
+        var drag = 0f
+        detectHorizontalDragGestures(onHorizontalDrag = { _, amount -> drag += amount }, onDragEnd = {
+            if (kotlin.math.abs(drag) > 55f) {
+                if (mode == "Month") month = if (drag < 0f) month.plusMonths(1) else month.minusMonths(1)
+                else onDateChange(if (drag < 0f) selected.plusWeeks(1).toString() else selected.minusWeeks(1).toString())
+            }
+            drag = 0f
+        })
+    }.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("YOUR SCHEDULE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.5.sp), color = MaterialTheme.colorScheme.primary)
