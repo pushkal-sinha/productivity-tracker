@@ -773,7 +773,12 @@ private fun HomeScreen(
         AppPalette.ROSE -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF4C2637) else androidx.compose.ui.graphics.Color(0xFFF2B8C8)
         AppPalette.MIDNIGHT -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF1B2850) else androidx.compose.ui.graphics.Color(0xFFB8C8F4)
         AppPalette.MONOCHROME -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF343434) else androidx.compose.ui.graphics.Color(0xFFDADADA)
+        AppPalette.MINT -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF16443D) else androidx.compose.ui.graphics.Color(0xFFA8E4D0)
+        AppPalette.CLAY -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF50372D) else androidx.compose.ui.graphics.Color(0xFFE6B9A1)
+        AppPalette.DUSK -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF332D53) else androidx.compose.ui.graphics.Color(0xFFC5B8E8)
+        AppPalette.CITRUS -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF45421C) else androidx.compose.ui.graphics.Color(0xFFE9E69A)
     }
+    val bannerPrimary = MaterialTheme.colorScheme.primary
     val bannerText = if (darkMode || hour >= 21 || hour < 5) androidx.compose.ui.graphics.Color(0xFFF4F4F0) else MaterialTheme.colorScheme.onPrimaryContainer
     Column(modifier.fillMaxSize().verticalScroll(homeScroll)) {
         Box(
@@ -792,12 +797,12 @@ private fun HomeScreen(
                     moveTo(0f, h * .72f); quadraticTo(w * .22f, h * .42f, w * .43f, h * .68f)
                     quadraticTo(w * .68f, h * .35f, w, h * .66f); lineTo(w, h); lineTo(0f, h); close()
                 }
-                drawPath(back, MaterialTheme.colorScheme.primary.copy(alpha = .38f))
+                drawPath(back, bannerPrimary.copy(alpha = .38f))
                 val front = androidx.compose.ui.graphics.Path().apply {
                     moveTo(0f, h * .80f); quadraticTo(w * .28f, h * .56f, w * .52f, h * .82f)
                     quadraticTo(w * .76f, h * .52f, w, h * .77f); lineTo(w, h); lineTo(0f, h); close()
                 }
-                drawPath(front, MaterialTheme.colorScheme.primary.copy(alpha = .82f))
+                drawPath(front, bannerPrimary.copy(alpha = .82f))
                 val trees = listOf(.03f,.09f,.16f,.23f,.82f,.89f,.96f)
                 trees.forEachIndexed { index, x ->
                     val baseY = h * (if (index % 2 == 0) .84f else .79f)
@@ -805,7 +810,7 @@ private fun HomeScreen(
                         moveTo(w*x, baseY); lineTo(w*x + 12.dp.toPx(), baseY - 36.dp.toPx())
                         lineTo(w*x + 24.dp.toPx(), baseY); close()
                     }
-                    drawPath(tree, MaterialTheme.colorScheme.primary)
+                    drawPath(tree, bannerPrimary)
                 }
             }
             Row(
