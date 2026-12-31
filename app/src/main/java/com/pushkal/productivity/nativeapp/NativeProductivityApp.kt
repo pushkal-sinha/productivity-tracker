@@ -752,9 +752,9 @@ private fun HomeScreen(
     val todayCenterPx = (with(stripDensity) { (14 * 63 + 29).dp.roundToPx() } - screenWidthPx / 2).coerceAtLeast(0)
     LaunchedEffect(stripAnchor) { dateStripScroll.scrollTo(todayCenterPx) }
     val weekStart = selected.minusDays(selected.dayOfWeek.value % 7L)
-    val dayTasks = tasks.filter { taskOccursOn(it, selectedDate) && (holiday == null || it.occursOnHoliday) }.sortedBy { it.startTime }
-    val doneTasks = dayTasks.filter { taskDoneOn(it, selectedDate) }
-    val pending = dayTasks.filterNot { taskDoneOn(it, selectedDate) }
+    val dayTasks = remember(tasks, selectedDate, holiday) { tasks.filter { taskOccursOn(it, selectedDate) && (holiday == null || it.occursOnHoliday) }.sortedBy { it.startTime } }
+    val doneTasks = remember(dayTasks, selectedDate) { dayTasks.filter { taskDoneOn(it, selectedDate) } }
+    val pending = remember(dayTasks, selectedDate) { dayTasks.filterNot { taskDoneOn(it, selectedDate) } }
     val nowMinutes = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
     fun toMinutes(value: String): Int = runCatching { value.substring(0, 2).toInt() * 60 + value.substring(3, 5).toInt() }.getOrDefault(0)
     val live = if (selected == today) pending.filter { toMinutes(it.startTime) <= nowMinutes && toMinutes(it.endTime) > nowMinutes } else emptyList()
@@ -784,12 +784,12 @@ private fun HomeScreen(
     var downtimeExpanded by remember { mutableStateOf(true) }
     // Avoid continuous recomposition of the large home screen while scrolling.
     val artScale = 1f
-    val nextHoliday = holidays.filter {
+    val nextHoliday = remember(holidays, selected) { holidays.filter {
         runCatching { LocalDate.parse(it.date).isAfter(selected.minusDays(1)) }.getOrDefault(false)
-    }.minByOrNull { it.date }
-    val upcomingDowntime = downtime.filter {
+    }.minByOrNull { it.date } }
+    val upcomingDowntime = remember(downtime, selected) { downtime.filter {
         runCatching { LocalDate.parse(it.date).isAfter(selected.minusDays(1)) }.getOrDefault(false)
-    }.sortedWith(compareBy<DowntimeRecord> { it.date }.thenBy { it.startTime }).take(3)
+    }.sortedWith(compareBy<DowntimeRecord> { it.date }.thenBy { it.startTime }).take(3) }
     val greeting = when (java.time.LocalTime.now().hour) {
         in 5..11 -> "Good Morning!"
         in 12..16 -> "Good Afternoon!"
@@ -799,7 +799,7 @@ private fun HomeScreen(
     val homeScroll = rememberScrollState()
     val collapseRangePx = with(androidx.compose.ui.platform.LocalDensity.current) { 188.dp.toPx() }
     var headerCollapsePx by remember { mutableFloatStateOf(0f) }
-    val collapseProgress = (headerCollapsePx / collapseRangePx).coerceIn(0f, 1f)
+    val collapseProgress by remember { derivedStateOf { (((headerCollapsePx / collapseRangePx).coerceIn(0f, 1f) * 24f + .5f).toInt() / 24f) } }
     val collapseConnection = remember(collapseRangePx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
