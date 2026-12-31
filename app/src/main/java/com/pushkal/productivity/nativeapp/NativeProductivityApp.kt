@@ -708,6 +708,10 @@ private fun HomeScreen(
 ) {
     val selected = runCatching { LocalDate.parse(selectedDate) }.getOrDefault(LocalDate.now())
     val today = LocalDate.now()
+    val stripAnchor = remember { selected }
+    val dateStripScroll = rememberScrollState()
+    val stripDensity = androidx.compose.ui.platform.LocalDensity.current
+    LaunchedEffect(Unit) { dateStripScroll.scrollTo(with(stripDensity) { (14 * 63).dp.roundToPx() }) }
     val weekStart = selected.minusDays(selected.dayOfWeek.value % 7L)
     val dayTasks = tasks.filter { taskOccursOn(it, selectedDate) && (holiday == null || it.occursOnHoliday) }.sortedBy { it.startTime }
     val doneTasks = dayTasks.filter { taskDoneOn(it, selectedDate) }
@@ -752,7 +756,7 @@ private fun HomeScreen(
     }
     val homeScroll = rememberScrollState()
     val compactHeader by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (homeScroll.value > 72) 92.dp else 214.dp,
+        targetValue = (214f - (homeScroll.value / androidx.compose.ui.platform.LocalDensity.current.density)).coerceIn(92f, 214f).dp,
         animationSpec = tween(360), label = "home-header-collapse"
     )
     val hour = java.time.LocalTime.now().hour
@@ -847,9 +851,9 @@ private fun HomeScreen(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(dateStripScroll).padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             (-14..14).forEach { offset ->
-                val date = selected.plusDays(offset.toLong())
+                val date = stripAnchor.plusDays(offset.toLong())
                 val key = date.toString()
                 val selectedDay = key == selectedDate
                 val isToday = date == today
@@ -882,13 +886,6 @@ private fun HomeScreen(
                 }
             }
         }
-        val cardsCollapsed = homeScroll.value > 160
-        androidx.compose.animation.AnimatedVisibility(
-            visible = !cardsCollapsed,
-            enter = androidx.compose.animation.expandVertically(tween(260)) + androidx.compose.animation.fadeIn(tween(180)),
-            exit = androidx.compose.animation.shrinkVertically(tween(260)) + androidx.compose.animation.fadeOut(tween(140))
-        ) {
-            Column {
         Surface(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp),
             shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 5.dp
@@ -985,7 +982,7 @@ private fun HomeScreen(
                     Icon(Icons.Default.Schedule, null, tint = androidx.compose.ui.graphics.Color(0xFF755A52))
                     Spacer(Modifier.width(8.dp))
                     Text("Upcoming Downtime", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = { onNavigate(NativeDestination.DOWNTIME) }) { Text("View all  ›", color = androidx.compose.ui.graphics.Color(0xFF574B55)) }
+                    TextButton(onClick = { onNavigate(NativeDestination.DOWNTIME) }) { Text("View all  ›", color = MaterialTheme.colorScheme.primary) }
                 }
                 if (upcomingDowntime.isEmpty()) {
                     Text("No downtime planned yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1012,21 +1009,6 @@ private fun HomeScreen(
                                     Text("${item.title} · ${if (duration >= 60) "${duration / 60}h" else "${duration.coerceAtLeast(15)} min"}", style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color(0xFF273B45), maxLines = 1)
                                 }
                             }
-                        }
-                    }
-                }
-            }
-        }
-
-            }
-        }
-        androidx.compose.animation.AnimatedVisibility(visible = cardsCollapsed) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(Triple(Icons.Default.TrackChanges, "Focus", NativeDestination.HOME), Triple(Icons.Default.BeachAccess, "Holidays", NativeDestination.HOLIDAYS), Triple(Icons.Default.Bedtime, "Downtime", NativeDestination.DOWNTIME)).forEach { (icon, label, target) ->
-                    Surface(onClick = { if (target != NativeDestination.HOME) onNavigate(target) else if (focus != null) onEdit(focus) }, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(icon, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
                 }
