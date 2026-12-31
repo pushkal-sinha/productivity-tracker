@@ -796,7 +796,7 @@ private fun HomeScreen(
                 val w = size.width
                 val h = size.height
                 val sun = if (hour in 17..20) androidx.compose.ui.graphics.Color(0xFFFFB35C) else if (hour >= 21 || hour < 5) androidx.compose.ui.graphics.Color(0xFFE7ECF4) else androidx.compose.ui.graphics.Color(0xFFFFF1C9)
-                drawCircle(sun.copy(alpha = if (darkMode) .72f else 1f), radius = 28.dp.toPx(), center = androidx.compose.ui.geometry.Offset(w * .78f, h * .42f))
+                drawCircle(sun.copy(alpha = if (darkMode) .72f else 1f), radius = 28.dp.toPx() * artScale, center = androidx.compose.ui.geometry.Offset(w * .78f, h * .42f + (artScale - 1f) * 35.dp.toPx()))
                 val back = androidx.compose.ui.graphics.Path().apply {
                     moveTo(0f, h * .72f); quadraticTo(w * .22f, h * .42f, w * .43f, h * .68f)
                     quadraticTo(w * .68f, h * .35f, w, h * .66f); lineTo(w, h); lineTo(0f, h); close()
@@ -946,7 +946,7 @@ private fun HomeScreen(
                 Row(Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(
                     MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.secondaryContainer.copy(alpha = .82f)
                 ))).padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.foundation.Canvas(Modifier.size(width = 78.dp, height = 58.dp)) {
+                    androidx.compose.foundation.Canvas(Modifier.size(width = 78.dp, height = 58.dp).scale(if (holidayExpanded) artScale else .7f)) {
                         val w = size.width
                         val h = size.height
                         val sand = androidx.compose.ui.graphics.Path().apply {
@@ -971,10 +971,10 @@ private fun HomeScreen(
                     Spacer(Modifier.width(13.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Next Holiday", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                        Text(upcomingHoliday.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1)
+                        androidx.compose.animation.AnimatedVisibility(visible = holidayExpanded) { Text(upcomingHoliday.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1) }
                         val holidayDate = runCatching { LocalDate.parse(upcomingHoliday.date) }.getOrDefault(selected)
                         val daysLeft = ChronoUnit.DAYS.between(selected, holidayDate).coerceAtLeast(0)
-                        Text("${holidayDate.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))}  ·  ${daysLeft} days left", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        androidx.compose.animation.AnimatedVisibility(visible = holidayExpanded) { Text("${holidayDate.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))}  ·  ${daysLeft} days left", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer) }
                     }
                     Icon(if (holidayExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, "Expand or collapse holiday", tint = MaterialTheme.colorScheme.onSecondaryContainer)
                 }
