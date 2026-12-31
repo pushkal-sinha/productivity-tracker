@@ -539,7 +539,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, bio
                             when (destination) {
                                 NativeDestination.HOME -> OutlinedTextField(category, { category = it }, label = { Text("Category") }, singleLine = true)
                                 NativeDestination.DOWNTIME -> OutlinedTextField(kind, { kind = it }, label = { Text("Type: sleep, travel, relax, reading, entertainment…") }, singleLine = true)
-                                NativeDestination.EVENTS -> { OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true); OutlinedTextField(kind, { kind = it }, label = { Text("Event type") }, singleLine = true) }
+                                NativeDestination.EVENTS -> { ThemedDateField(date, { date = it }, "Date"); OutlinedTextField(kind, { kind = it }, label = { Text("Event type") }, singleLine = true) }
                                 NativeDestination.HABITS -> OutlinedTextField(notes, { notes = it }, label = { Text("Schedule / frequency") })
                                 NativeDestination.LIBRARY -> { OutlinedTextField(kind, { kind = it }, label = { Text("Type: book, movie, series, etc.") }, singleLine = true); OutlinedTextField(category, { category = it }, label = { Text("Genre") }, singleLine = true); OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }) }
                                 NativeDestination.CATEGORIES -> { OutlinedTextField(category, { category = it }, label = { Text("Color hex") }, singleLine = true); OutlinedTextField(kind, { kind = it }, label = { Text("Icon name") }, singleLine = true) }
@@ -548,8 +548,8 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, bio
                         } else {
                             when (destination) {
                                 NativeDestination.HOME -> {
-                                    OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(start, { start = it }, label = { Text("Start") }, modifier = Modifier.weight(1f), singleLine = true); OutlinedTextField(end, { end = it }, label = { Text("End") }, modifier = Modifier.weight(1f), singleLine = true) }
+                                    ThemedDateField(date, { date = it }, "Date")
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { ThemedTimeField(start, { start = it }, "Start", Modifier.weight(1f)); ThemedTimeField(end, { end = it }, "End", Modifier.weight(1f)) }
                                     OutlinedTextField(priority, { priority = it }, label = { Text("Priority: normal / high") }, singleLine = true)
                                     OutlinedTextField(reminderMinutes, { reminderMinutes = it.filter(Char::isDigit).take(3) }, label = { Text("Reminder minutes before (optional)") }, singleLine = true)
                                     OutlinedTextField(repeatDays, { repeatDays = it }, label = { Text("Repeat weekdays 0–6 (optional)") }, singleLine = true)
@@ -557,8 +557,8 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, bio
                                     OutlinedTextField(notes, { notes = it }, label = { Text("Notes") })
                                 }
                                 NativeDestination.DOWNTIME -> {
-                                    OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(start, { start = it }, label = { Text("Start") }, modifier = Modifier.weight(1f), singleLine = true); OutlinedTextField(end, { end = it }, label = { Text("End") }, modifier = Modifier.weight(1f), singleLine = true) }
+                                    ThemedDateField(date, { date = it }, "Date")
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { ThemedTimeField(start, { start = it }, "Start", Modifier.weight(1f)); ThemedTimeField(end, { end = it }, "End", Modifier.weight(1f)) }
                                     OutlinedTextField(notes, { notes = it }, label = { Text("Notes") })
                                     OutlinedButton(onClick = { showLibraryPicker = true }, modifier = Modifier.fillMaxWidth()) { Text("Choose a book or movie from library") }
                                 }
@@ -632,7 +632,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, bio
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(eventTitle, { eventTitle = it }, label = { Text("Name") }, singleLine = true)
-                        OutlinedTextField(eventDate, { eventDate = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true)
+                        ThemedDateField(eventDate, { eventDate = it }, "Date")
                         WorkspaceTabs(listOf("Birthday", "Anniversary", "Other"), listOf("Birthday", "Anniversary", "Other").indexOf(eventType).coerceAtLeast(0)) { eventType = listOf("Birthday", "Anniversary", "Other")[it] }
                         Text("Add a date to keep it visible in your events list and calendar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -656,8 +656,8 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, bio
                 title = { Text("Mark holidays / days off") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(fromDate, { fromDate = it }, label = { Text("From (YYYY-MM-DD)") }, singleLine = true)
-                        OutlinedTextField(toDate, { toDate = it }, label = { Text("To (YYYY-MM-DD)") }, singleLine = true)
+                        ThemedDateField(fromDate, { fromDate = it }, "From")
+                        ThemedDateField(toDate, { toDate = it }, "To")
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(removeTasksForHoliday, { removeTasksForHoliday = it })
                             Text("Choose task categories to remove")
@@ -1962,5 +1962,52 @@ private fun NotificationInbox(tasks: List<TaskRecord>, events: List<EventRecord>
         if (enabled.isEmpty()) Text("No event reminders configured.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         enabled.forEach { event -> Text("${event.title} · ${event.date}", color = MaterialTheme.colorScheme.onSurface) }
         Text("${rules.size} notification rules", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemedDateField(value: String, onChange: (String) -> Unit, label: String) {
+    var open by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+        Icon(Icons.Default.DateRange, null)
+        Spacer(Modifier.width(8.dp))
+        Text("$label · $value")
+    }
+    if (open) {
+        val initial = remember(value) { runCatching { LocalDate.parse(value).toEpochDay() * 86400000L }.getOrNull() }
+        val state = rememberDatePickerState(initialSelectedDateMillis = initial)
+        DatePickerDialog(onDismissRequest = { open = false }, confirmButton = {
+            TextButton(onClick = {
+                state.selectedDateMillis?.let { onChange(LocalDate.ofEpochDay(Math.floorDiv(it, 86400000L)).toString()) }
+                open = false
+            }, enabled = state.selectedDateMillis != null) { Text("Apply") }
+        }, dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } }) {
+            DatePicker(state = state)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemedTimeField(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { open = true }, modifier = modifier, shape = RoundedCornerShape(16.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.labelSmall)
+            Text(value, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+    if (open) {
+        val parts = value.split(":")
+        val state = rememberTimePickerState(initialHour = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 9,
+            initialMinute = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0, is24Hour = true)
+        AlertDialog(onDismissRequest = { open = false }, title = { Text("Select $label time") },
+            text = { TimePicker(state = state) },
+            confirmButton = { TextButton(onClick = {
+                onChange("%02d:%02d".format(java.util.Locale.ROOT, state.hour, state.minute)); open = false
+            }) { Text("Apply") } },
+            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } })
     }
 }
