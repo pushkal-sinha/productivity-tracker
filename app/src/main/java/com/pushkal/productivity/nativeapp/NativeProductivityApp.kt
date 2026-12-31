@@ -44,7 +44,7 @@ import java.time.temporal.ChronoUnit
 private enum class NativeDestination(val label: String) {
     HOME("My Day"), CALENDAR("Calendar"), INSIGHTS("Insights"), DOWNTIME("Downtime"), EVENTS("Events"),
     MORE("More"), HABITS("Habits"), LIBRARY("Library"), HOLIDAYS("Holidays"),
-    CATEGORIES("Categories"), FOCUS("Focus"), SETTINGS("Settings")
+    CATEGORIES("Categories"), FOCUS("Focus"), SETTINGS("Settings"), NOTIFICATIONS("Notifications")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -279,7 +279,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
-                            IconButton(onClick = { settingsInitialTab = 2; destination = NativeDestination.SETTINGS }, modifier = Modifier.size(40.dp)) {
+                            IconButton(onClick = { destination = NativeDestination.NOTIFICATIONS }, modifier = Modifier.size(40.dp)) {
                                 Icon(Icons.Default.NotificationsNone, "Notifications", tint = MaterialTheme.colorScheme.onSurface)
                             }
                         }
@@ -302,7 +302,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     Surface(modifier = Modifier.fillMaxWidth().height(76.dp), shape = RoundedCornerShape(30.dp),
                         color = MaterialTheme.colorScheme.surface.copy(alpha = .98f), shadowElevation = 16.dp) {
                         Row(Modifier.fillMaxSize().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val morePages = listOf(NativeDestination.MORE, NativeDestination.HABITS, NativeDestination.LIBRARY, NativeDestination.HOLIDAYS, NativeDestination.CATEGORIES, NativeDestination.FOCUS, NativeDestination.SETTINGS, NativeDestination.DOWNTIME)
+                            val morePages = listOf(NativeDestination.MORE, NativeDestination.HABITS, NativeDestination.LIBRARY, NativeDestination.HOLIDAYS, NativeDestination.CATEGORIES, NativeDestination.FOCUS, NativeDestination.SETTINGS, NativeDestination.DOWNTIME, NativeDestination.EVENTS)
                             val items = listOf(
                                 Triple(NativeDestination.HOME, Icons.Default.Home, "Home"),
                                 Triple(NativeDestination.CALENDAR, Icons.Default.CalendarMonth, "Calendar"),
@@ -319,8 +319,9 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                                             DropdownMenu(expanded = addMenuExpanded, onDismissRequest = { addMenuExpanded = false }) {
                                                 DropdownMenuItem(text = { Text("Task") }, leadingIcon = { Icon(Icons.Default.TaskAlt, null) }, onClick = { addMenuExpanded = false; openEditor() })
                                                 DropdownMenuItem(text = { Text("Birthday / anniversary") }, leadingIcon = { Icon(Icons.Default.Cake, null) }, onClick = { addMenuExpanded = false; eventTitle = ""; eventDate = selectedDate; eventType = "Birthday"; showEventEditor = true })
-                                                DropdownMenuItem(text = { Text("Downtime") }, leadingIcon = { Icon(Icons.Default.Bedtime, null) }, onClick = { addMenuExpanded = false; destination = NativeDestination.DOWNTIME })
+                                                DropdownMenuItem(text = { Text("Downtime") }, leadingIcon = { Icon(Icons.Default.Bedtime, null) }, onClick = { addMenuExpanded = false; destination = NativeDestination.DOWNTIME; title = ""; notes = ""; date = selectedDate; kind = "sleep"; start = "09:00"; end = "10:00"; showEditor = true })
                                                 DropdownMenuItem(text = { Text("Habit") }, leadingIcon = { Icon(Icons.Default.CheckCircle, null) }, onClick = { addMenuExpanded = false; destination = NativeDestination.HABITS })
+                                                DropdownMenuItem(text = { Text("Category") }, leadingIcon = { Icon(Icons.Default.Category, null) }, onClick = { addMenuExpanded = false; destination = NativeDestination.CATEGORIES; title = ""; category = "#868E96"; kind = "category"; showEditor = true })
                                                 DropdownMenuItem(text = { Text("Day off / holiday") }, leadingIcon = { Icon(Icons.Default.BeachAccess, null) }, onClick = { addMenuExpanded = false; showHolidayEditor = true })
                                             }
                                         }
@@ -390,7 +391,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     onDateChange = { selectedDate = it },
                     onOpenDatePicker = { showDatePicker = true },
                     onNavigate = { destination = it },
-                    onOpenNotifications = { settingsInitialTab = 2; destination = NativeDestination.SETTINGS },
+                    onOpenNotifications = { destination = NativeDestination.NOTIFICATIONS },
                     onOpenSettings = {
                         val uri = NativeWorkbookBridge.savedWorkbook(context)
                         if (uri == null) openWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"))
@@ -420,7 +421,8 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                 NativeDestination.INSIGHTS -> InsightsScreen(tasks, downtime, sessions, Modifier.padding(padding))
                 NativeDestination.DOWNTIME -> DowntimeScreen(
                     downtime, Modifier.padding(padding),
-                    onDelete = { id -> scope.launch { dao.deleteDowntime(id) } }
+                    onDelete = { id -> scope.launch { dao.deleteDowntime(id) } },
+                    onAdd = { title = ""; notes = ""; date = selectedDate; kind = "sleep"; start = "09:00"; end = "10:00"; showEditor = true }
                 )
                 NativeDestination.CALENDAR -> CalendarScreen(
                     selectedDate = selectedDate, tasks = tasks, events = events, holidays = holidays,
@@ -455,11 +457,16 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                 )
                 NativeDestination.CATEGORIES -> RecordScreen(
                     "Categories", categories.map { Triple(it.id, it.name, if (it.isDowntime) "Downtime" else "Task") },
-                    onDelete = { id -> scope.launch { dao.deleteCategory(id) } }, modifier = Modifier.padding(padding)
+                    onDelete = { id -> scope.launch { dao.deleteCategory(id) } }, modifier = Modifier.padding(padding),
+                    headerAction = { TextButton(onClick = { title = ""; category = "#868E96"; kind = "category"; showEditor = true }) { Text("Add category") } }
                 )
                 NativeDestination.FOCUS -> FocusScreen(sessions, focusMinutes, { focusMinutes = it }, {
                     scope.launch { dao.insertFocusSession(FocusSessionRecord(startedAt = System.currentTimeMillis(), durationMinutes = focusMinutes, completed = true)) }
                 }, Modifier.padding(padding))
+                NativeDestination.NOTIFICATIONS -> NotificationInbox(tasks, events, rules, notificationStatus, Modifier.padding(padding), onSchedule = {
+                    if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    else { NativeReminderScheduler.schedule(context, notificationPayload); notificationStatus = "Task and event reminders scheduled." }
+                })
                 NativeDestination.SETTINGS -> SettingsScreen(
                     palette, appearance, paletteExpanded, appearanceExpanded, settingsInitialTab,
                     onPaletteExpanded = { paletteExpanded = it }, onAppearanceExpanded = { appearanceExpanded = it },
@@ -895,7 +902,7 @@ private fun HomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.TrackChanges, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(23.dp))
-                        Text("Today’s Focus", style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = androidx.compose.ui.graphics.Color(0xFF172D27))
+                        Text(focusLabel, style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = .16f)) {
                         Row(Modifier.padding(horizontal = 11.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -907,11 +914,11 @@ private fun HomeScreen(
                 if (focus != null) {
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Surface(shape = RoundedCornerShape(24.dp), color = androidx.compose.ui.graphics.Color.White.copy(alpha = .55f)) {
-                            Icon(featuredIcon, null, tint = androidx.compose.ui.graphics.Color(0xFF167A4B), modifier = Modifier.padding(13.dp).size(42.dp).scale(artScale))
+                            Icon(featuredIcon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(13.dp).size(42.dp).scale(artScale))
                         }
                         Spacer(Modifier.width(13.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(focus.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = androidx.compose.ui.graphics.Color(0xFF172D27), maxLines = 2)
+                            Text(focus.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 2)
                             Text("${focus.startTime} – ${focus.endTime}  ·  ${focus.category}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .78f))
                             Spacer(Modifier.height(9.dp))
                             val progressValue = if (dayTasks.isEmpty()) 0f else doneTasks.size.toFloat() / dayTasks.size
@@ -962,11 +969,11 @@ private fun HomeScreen(
                     }
                     Spacer(Modifier.width(13.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Next Holiday", style = MaterialTheme.typography.labelLarge, color = androidx.compose.ui.graphics.Color(0xFF415B75))
-                        Text(upcomingHoliday.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = androidx.compose.ui.graphics.Color(0xFF172D45), maxLines = 1)
+                        Text("Next Holiday", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Text(upcomingHoliday.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1)
                         val holidayDate = runCatching { LocalDate.parse(upcomingHoliday.date) }.getOrDefault(selected)
                         val daysLeft = ChronoUnit.DAYS.between(selected, holidayDate).coerceAtLeast(0)
-                        Text("${holidayDate.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))}  ·  ${daysLeft} days left", style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFF415B75))
+                        Text("${holidayDate.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))}  ·  ${daysLeft} days left", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
                     }
                     Icon(Icons.Default.ChevronRight, null, tint = androidx.compose.ui.graphics.Color(0xFF27445C))
                 }
@@ -980,11 +987,11 @@ private fun HomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Schedule, null, tint = androidx.compose.ui.graphics.Color(0xFF755A52))
                     Spacer(Modifier.width(8.dp))
-                    Text("Upcoming Downtime", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = androidx.compose.ui.graphics.Color(0xFF332B32))
+                    Text("Upcoming Downtime", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton(onClick = { onNavigate(NativeDestination.DOWNTIME) }) { Text("View all  ›", color = androidx.compose.ui.graphics.Color(0xFF574B55)) }
                 }
                 if (upcomingDowntime.isEmpty()) {
-                    Text("No downtime planned yet", style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFF756A72))
+                    Text("No downtime planned yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         upcomingDowntime.forEach { item ->
@@ -1296,7 +1303,7 @@ private fun InsightsScreen(tasks: List<TaskRecord>, downtime: List<DowntimeRecor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDelete: (String) -> Unit) {
+private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDelete: (String) -> Unit, onAdd: () -> Unit) {
     val tabs = listOf("All", "Sleep", "Travel", "Relax", "Break", "Other")
     var selectedTab by remember { mutableIntStateOf(0) }
     val filtered = items.filter { item ->
@@ -1317,7 +1324,7 @@ private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDe
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("REST & RESET", style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.6.sp), color = MaterialTheme.colorScheme.primary)
-            Text("Downtime", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold))
+            Row(verticalAlignment = Alignment.CenterVertically) { Text("Downtime", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)); TextButton(onClick = onAdd) { Text("Add") } }
             Text("Make room for the pauses that keep you going.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         WorkspaceTabs(tabs, selectedTab) { selectedTab = it }
@@ -1808,5 +1815,24 @@ private fun WorkspaceTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> 
                     color = if (index == selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+@Composable
+private fun NotificationInbox(tasks: List<TaskRecord>, events: List<EventRecord>, rules: List<NotificationRuleRecord>, status: String, modifier: Modifier, onSchedule: () -> Unit) {
+    val reminders = tasks.filter { it.reminderJson.isNotBlank() && it.reminderJson != "[]" }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Notifications", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text("Task reminders and important dates", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = onSchedule) { Text("Enable / refresh reminders") }
+        Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Task reminders", style = MaterialTheme.typography.titleMedium)
+        if (reminders.isEmpty()) Text("No task reminders configured.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        reminders.forEach { task -> Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(16.dp)) { Column(Modifier.fillMaxWidth().padding(14.dp)) { Text(task.title, color = MaterialTheme.colorScheme.onPrimaryContainer); Text("${task.date} · ${task.startTime}", color = MaterialTheme.colorScheme.onPrimaryContainer) } } }
+        Text("Important dates", style = MaterialTheme.typography.titleMedium)
+        val enabled = events.filter { it.notificationEnabled }
+        if (enabled.isEmpty()) Text("No event reminders configured.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        enabled.forEach { event -> Text("${event.title} · ${event.date}", color = MaterialTheme.colorScheme.onSurface) }
+        Text("${rules.size} notification rules", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
