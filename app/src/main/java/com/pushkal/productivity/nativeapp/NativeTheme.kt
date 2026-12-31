@@ -31,7 +31,7 @@ object NativePalettes {
         AppPalette.CITRUS to PaletteTokens(0xFF687A25,0xFFB1C65A,0xFFFAFBEF,0xFFF0F2D9,0xFFE6EBC7,0xFF293016,0xFF717957,0xFFB1C65A)
     )
     private val dark = mapOf(
-        AppPalette.FOREST to PaletteTokens(0xFF0F2A22,0xFF2F6B4F,0xFF0D1C17,0xFF1B2924,0xFF22362D,0xFFF1F0F7,0xFFA5A2B8,0xFFC9F158),
+        AppPalette.FOREST to PaletteTokens(0xFF91D5AC,0xFF69B58B,0xFF0D1C17,0xFF1B2924,0xFF22362D,0xFFF1F0F7,0xFFA5A2B8,0xFFC9F158),
         AppPalette.OCEAN to PaletteTokens(0xFF62C4E0,0xFF398DA8,0xFF081A21,0xFF102A34,0xFF193A46,0xFFEAF8FC,0xFF91B4C0,0xFF62C4E0),
         AppPalette.LAVENDER to PaletteTokens(0xFFC2AEFF,0xFF8871C4,0xFF171322,0xFF292137,0xFF392D4A,0xFFF5F0FF,0xFFB4A9C9,0xFFC2AEFF),
         AppPalette.SUNSET to PaletteTokens(0xFFFFB477,0xFFB86C43,0xFF21140F,0xFF382319,0xFF4A3022,0xFFFFF1E6,0xFFC5A18A,0xFFFFB477),
@@ -63,7 +63,7 @@ object NativePalettes {
         val base = if (darkMode) darkColorScheme() else lightColorScheme()
         return base.copy(
             primary = primary, secondary = secondary, tertiary = accent,
-            onPrimary = if (darkMode && palette != AppPalette.FOREST) background else Color.White,
+            onPrimary = if (darkMode) background else Color.White,
             onSecondary = if (darkMode) Color.White else Color(0xFF17251C),
             onTertiary = Color(0xFF17251C),
             primaryContainer = primaryContainer, onPrimaryContainer = foreground,
