@@ -386,15 +386,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     onOpenDatePicker = { showDatePicker = true },
                     onNavigate = { destination = it },
                     onOpenNotifications = { destination = NativeDestination.NOTIFICATIONS },
-                    onOpenSettings = {
-                        val uri = NativeWorkbookBridge.savedWorkbook(context)
-                        if (uri == null) openWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"))
-                        else scope.launch {
-                            runCatching { NativeWorkbookBridge.sync(context, uri, dao, tasks) }
-                                .onSuccess { workbookStatus = "Workbook synced · $it tasks." }
-                                .onFailure { workbookStatus = "Workbook sync failed: ${it.message}" }
-                        }
-                    },
+                    onOpenSettings = { destination = NativeDestination.SETTINGS },
                     modifier = Modifier.padding(padding),
                     onToggle = { task -> scope.launch {
                         val payload = runCatching { org.json.JSONObject(task.payloadJson) }.getOrElse { org.json.JSONObject() }
@@ -442,7 +434,24 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                 )
                 NativeDestination.LIBRARY -> RecordScreen(
                     "Your library", library.map { Triple(it.id, it.title, "${it.itemType} · ${it.genre}") },
-                    onDelete = { id -> scope.launch { dao.deleteLibraryItem(id) } }, modifier = Modifier.padding(padding)
+                    onDelete = { id -> scope.launch { dao.deleteLibraryItem(id) } },
+                    onAddToDowntime = { id ->
+                        library.firstOrNull { it.id == id }?.let { item ->
+                            destination = NativeDestination.DOWNTIME
+                            title = item.title
+                            kind = when (item.itemType.lowercase()) {
+                                "book", "reading" -> "reading"
+                                "movie", "film", "series", "tv show", "show" -> "entertainment"
+                                else -> item.itemType.lowercase().ifBlank { "leisure" }
+                            }
+                            notes = listOf(item.genre, item.notes).filter { it.isNotBlank() }.joinToString(" · ")
+                            date = selectedDate
+                            start = "19:00"
+                            end = "20:00"
+                            showEditor = true
+                        }
+                    },
+                    modifier = Modifier.padding(padding)
                 )
                 NativeDestination.HOLIDAYS -> RecordScreen(
                     "Marked holidays", holidays.map { Triple(it.id, it.title, it.date) },
@@ -747,8 +756,8 @@ private fun HomeScreen(
     var focusExpanded by remember { mutableStateOf(true) }
     var holidayExpanded by remember { mutableStateOf(true) }
     var downtimeExpanded by remember { mutableStateOf(true) }
-    val pulse = rememberInfiniteTransition(label = "home-focus-art")
-    val artScale by pulse.animateFloat(0.96f, 1.04f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "home-focus-scale")
+    // Avoid continuous recomposition of the large home screen while scrolling.
+    val artScale = 1f
     val nextHoliday = holidays.filter {
         runCatching { LocalDate.parse(it.date).isAfter(selected.minusDays(1)) }.getOrDefault(false)
     }.minByOrNull { it.date }
@@ -781,10 +790,8 @@ private fun HomeScreen(
             }
         }
     }
-    val compactHeader by androidx.compose.animation.core.animateDpAsState(
-        targetValue = 214.dp - 104.dp * collapseProgress,
-        animationSpec = tween(180), label = "home-header-collapse"
-    )
+    // Track the drag directly; a second animation made the header lag behind the finger.
+    val compactHeader = 214.dp - 104.dp * collapseProgress
     val hour = java.time.LocalTime.now().hour
     val bannerTop = when (hour) {
         in 5..10 -> androidx.compose.ui.graphics.Color(0xFFFFD6A5)
@@ -804,6 +811,12 @@ private fun HomeScreen(
         AppPalette.CLAY -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF50372D) else androidx.compose.ui.graphics.Color(0xFFE6B9A1)
         AppPalette.DUSK -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF332D53) else androidx.compose.ui.graphics.Color(0xFFC5B8E8)
         AppPalette.CITRUS -> if (darkMode) androidx.compose.ui.graphics.Color(0xFF45421C) else androidx.compose.ui.graphics.Color(0xFFE9E69A)
+    }
+    val taskCountsByDate = remember(tasks, stripAnchor) {
+        (-14..14).associate { offset ->
+            val key = stripAnchor.plusDays(offset.toLong()).toString()
+            key to tasks.count { taskOccursOn(it, key) }
+        }
     }
     val bannerPrimary = MaterialTheme.colorScheme.primary
     val bannerText = if (darkMode || hour >= 21 || hour < 5) androidx.compose.ui.graphics.Color(0xFFF4F4F0) else MaterialTheme.colorScheme.onPrimaryContainer
@@ -872,7 +885,7 @@ private fun HomeScreen(
                 }
                 Surface(onClick = onOpenSettings, shape = RoundedCornerShape(50), color = androidx.compose.ui.graphics.Color.White.copy(alpha = .72f), shadowElevation = 2.dp) {
                     Box(Modifier.size(if (compactHeader < 120.dp) 38.dp else 48.dp), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Sync, "Sync workbook", tint = bannerText)
+                        Icon(Icons.Default.Settings, "Settings", tint = bannerText)
                     }
                 }
             }
@@ -883,22 +896,21 @@ private fun HomeScreen(
                 val key = date.toString()
                 val selectedDay = key == selectedDate
                 val isToday = date == today
-                val count = tasks.count { taskOccursOn(it, key) }
+                val count = taskCountsByDate[key] ?: 0
                 Column(Modifier.width(58.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Surface(onClick = { if (selectedDay) onOpenDatePicker() else onDateChange(key) }, shape = RoundedCornerShape(13.dp),
                         color = if (selectedDay) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, shadowElevation = if (selectedDay) 3.dp else 0.dp) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(date.dayOfWeek.name.take(3), style = MaterialTheme.typography.labelSmall,
                                 color = if (selectedDay) MaterialTheme.colorScheme.onPrimary.copy(alpha = .75f) else MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (selectedDay) {
-                                Surface(shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 8.dp, bottomEnd = 8.dp), color = MaterialTheme.colorScheme.onPrimary.copy(alpha = .18f)) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
-                                        Icon(Icons.Default.CalendarMonth, contentDescription = "Selected date", modifier = Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                                        Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onPrimary)
-                                    }
-                                }
-                            } else {
-                                Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onSurface)
+                            Box(
+                                Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(if (selectedDay) MaterialTheme.colorScheme.onPrimary.copy(alpha = .18f) else androidx.compose.ui.graphics.Color.Transparent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(date.dayOfMonth.toString(),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold),
+                                    color = if (selectedDay) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
                             }
                             Row(Modifier.height(5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 repeat(minOf(count, 3)) {
@@ -958,7 +970,7 @@ private fun HomeScreen(
                                 Text("${(progressValue * 100).toInt()}%", style = MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
                         }
-                        IconButton(onClick = { onToggle(focus) }) { Icon(Icons.Default.ChevronRight, "Open focus task", tint = MaterialTheme.colorScheme.onPrimaryContainer) }
+                        IconButton(onClick = { onEdit(focus) }) { Icon(Icons.Default.ChevronRight, "Edit focus task", tint = MaterialTheme.colorScheme.onPrimaryContainer) }
                     }
                 } else {
                     Text("Your planned tasks are complete.", Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -1110,9 +1122,8 @@ private fun HomeScreen(
                     isActive -> ((nowMinutes - startMinutes).toFloat() / duration).coerceIn(0f, 1f)
                     else -> 0f
                 }
-                val progress by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = progressTarget, animationSpec = tween(500), label = "timeline-task-progress"
-                )
+                // Derive progress directly rather than animating every timeline row.
+                val progress = progressTarget
                 // Category identity remains visible even when a task is overdue or complete.
                 val categoryColor = when (cat) {
                     "work", "team", "product" -> androidx.compose.ui.graphics.Color(0xFF1C7ED6)
@@ -1178,22 +1189,16 @@ private fun HomeScreen(
                         Text(task.startTime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(task.endTime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Box(
-                        Modifier.width(48.dp).fillMaxHeight().clip(RoundedCornerShape(50))
-                            .background(taskColor.copy(alpha = .18f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            Modifier.fillMaxWidth().fillMaxHeight(progress)
-                                .background(taskColor, RoundedCornerShape(50))
-                                .align(Alignment.TopCenter)
-                        )
-                        Icon(
-                            if (complete) Icons.Default.Check else taskIcon,
-                            null,
-                            Modifier.size(20.dp),
-                            tint = if (progress > .5f) androidx.compose.ui.graphics.Color.White else taskColor
-                        )
+                    Box(Modifier.width(48.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                        Box(Modifier.padding(top = 3.dp).width(3.dp).fillMaxHeight(.94f)
+                            .clip(RoundedCornerShape(50)).background(taskColor.copy(alpha = .22f)))
+                        Box(Modifier.padding(top = if (isActive) 0.dp else 3.dp)
+                            .size(if (isActive) 22.dp else 16.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(if (complete) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+                            .padding(3.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(if (complete) MaterialTheme.colorScheme.onPrimary else taskColor))
                     }
                     Row(
                         Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp),
@@ -1588,7 +1593,8 @@ private fun EventsScreen(events: List<EventRecord>, modifier: Modifier, onDelete
 @Composable
 private fun RecordScreen(
     title: String, rows: List<Triple<String, String, String>>, onDelete: (String) -> Unit,
-    modifier: Modifier = Modifier, headerAction: (@Composable () -> Unit)? = null
+    modifier: Modifier = Modifier, headerAction: (@Composable () -> Unit)? = null,
+    onAddToDowntime: ((String) -> Unit)? = null
 ) {
     Column(modifier.fillMaxSize().padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1613,6 +1619,7 @@ private fun RecordScreen(
                                 Text(heading, style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
                                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                            if (onAddToDowntime != null) TextButton(onClick = { onAddToDowntime(id) }) { Text("Plan") }
                             IconButton(onClick = { onDelete(id) }) { Icon(Icons.Default.DeleteOutline, "Delete") }
                         }
                     }
