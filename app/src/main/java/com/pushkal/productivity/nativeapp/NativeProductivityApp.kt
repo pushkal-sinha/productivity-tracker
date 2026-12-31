@@ -740,6 +740,9 @@ private fun HomeScreen(
         "cook" in category -> Icons.Default.Restaurant
         else -> Icons.Default.Today
     }
+    var focusExpanded by remember { mutableStateOf(true) }
+    var holidayExpanded by remember { mutableStateOf(true) }
+    var downtimeExpanded by remember { mutableStateOf(true) }
     val pulse = rememberInfiniteTransition(label = "home-focus-art")
     val artScale by pulse.animateFloat(0.96f, 1.04f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "home-focus-scale")
     val nextHoliday = holidays.filter {
@@ -756,7 +759,7 @@ private fun HomeScreen(
     }
     val homeScroll = rememberScrollState()
     val compactHeader by androidx.compose.animation.core.animateDpAsState(
-        targetValue = (214f - (homeScroll.value / androidx.compose.ui.platform.LocalDensity.current.density)).coerceIn(92f, 214f).dp,
+        targetValue = 214.dp,
         animationSpec = tween(360), label = "home-header-collapse"
     )
     val hour = java.time.LocalTime.now().hour
@@ -893,7 +896,7 @@ private fun HomeScreen(
             Column(Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(
                 MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primaryContainer.copy(alpha = .78f)
             ))).padding(17.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clickable { focusExpanded = !focusExpanded }, verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.TrackChanges, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(23.dp))
                         Text(focusLabel, style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -905,6 +908,8 @@ private fun HomeScreen(
                         }
                     }
                 }
+                androidx.compose.animation.AnimatedVisibility(visible = focusExpanded) {
+                Column {
                 if (focus != null) {
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .65f)) {
@@ -929,11 +934,13 @@ private fun HomeScreen(
                 } else {
                     Text("Your planned tasks are complete.", Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
+                }
+                }
             }
         }
         nextHoliday?.let { upcomingHoliday ->
             Surface(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).clickable { onNavigate(NativeDestination.HOLIDAYS) },
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).clickable { holidayExpanded = !holidayExpanded },
                 shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.secondaryContainer, shadowElevation = 3.dp
             ) {
                 Row(Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(
@@ -969,7 +976,7 @@ private fun HomeScreen(
                         val daysLeft = ChronoUnit.DAYS.between(selected, holidayDate).coerceAtLeast(0)
                         Text("${holidayDate.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))}  ·  ${daysLeft} days left", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
                     }
-                    Icon(Icons.Default.ChevronRight, null, tint = androidx.compose.ui.graphics.Color(0xFF27445C))
+                    Icon(if (holidayExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, "Expand or collapse holiday", tint = MaterialTheme.colorScheme.onSecondaryContainer)
                 }
             }
         }
@@ -978,12 +985,14 @@ private fun HomeScreen(
             shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceVariant
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Schedule, null, tint = androidx.compose.ui.graphics.Color(0xFF755A52))
+                Row(Modifier.fillMaxWidth().clickable { downtimeExpanded = !downtimeExpanded }, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Schedule, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(8.dp))
                     Text("Upcoming Downtime", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton(onClick = { onNavigate(NativeDestination.DOWNTIME) }) { Text("View all  ›", color = MaterialTheme.colorScheme.primary) }
                 }
+                androidx.compose.animation.AnimatedVisibility(visible = downtimeExpanded) {
+                Column {
                 if (upcomingDowntime.isEmpty()) {
                     Text("No downtime planned yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
@@ -1006,6 +1015,8 @@ private fun HomeScreen(
                             }
                         }
                     }
+                }
+                }
                 }
             }
         }
