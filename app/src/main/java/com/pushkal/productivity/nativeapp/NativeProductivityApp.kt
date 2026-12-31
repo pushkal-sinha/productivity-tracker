@@ -316,7 +316,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                                             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primary, shadowElevation = 4.dp) {
                                                 IconButton(onClick = { addMenuExpanded = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Add, "Add", tint = MaterialTheme.colorScheme.onPrimary) }
                                             }
-                                            DropdownMenu(expanded = addMenuExpanded, onDismissRequest = { addMenuExpanded = false }) {
+                                            DropdownMenu(expanded = addMenuExpanded, onDismissRequest = { addMenuExpanded = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                                                 DropdownMenuItem(text = { Text("Task") }, leadingIcon = { Icon(Icons.Default.TaskAlt, null) }, onClick = { addMenuExpanded = false; openEditor() })
                                                 DropdownMenuItem(text = { Text("Birthday / anniversary") }, leadingIcon = { Icon(Icons.Default.Cake, null) }, onClick = { addMenuExpanded = false; eventTitle = ""; eventDate = selectedDate; eventType = "Birthday"; showEventEditor = true })
                                                 DropdownMenuItem(text = { Text("Downtime") }, leadingIcon = { Icon(Icons.Default.Bedtime, null) }, onClick = { addMenuExpanded = false; destination = NativeDestination.DOWNTIME; title = ""; notes = ""; date = selectedDate; kind = "sleep"; start = "09:00"; end = "10:00"; showEditor = true })
@@ -864,7 +864,7 @@ private fun HomeScreen(
                 val selectedDay = key == selectedDate
                 val isToday = date == today
                 val count = tasks.count { taskOccursOn(it, key) }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.width(58.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Surface(onClick = { if (selectedDay) onOpenDatePicker() else onDateChange(key) }, shape = RoundedCornerShape(13.dp),
                         color = if (selectedDay) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, shadowElevation = if (selectedDay) 3.dp else 0.dp) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -892,6 +892,13 @@ private fun HomeScreen(
                 }
             }
         }
+        val cardsCollapsed = homeScroll.value > 160
+        androidx.compose.animation.AnimatedVisibility(
+            visible = !cardsCollapsed,
+            enter = androidx.compose.animation.expandVertically(tween(260)) + androidx.compose.animation.fadeIn(tween(180)),
+            exit = androidx.compose.animation.shrinkVertically(tween(260)) + androidx.compose.animation.fadeOut(tween(140))
+        ) {
+            Column {
         Surface(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp),
             shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 5.dp
@@ -1015,6 +1022,21 @@ private fun HomeScreen(
                                     Text("${item.title} · ${if (duration >= 60) "${duration / 60}h" else "${duration.coerceAtLeast(15)} min"}", style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color(0xFF273B45), maxLines = 1)
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(visible = cardsCollapsed) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(Triple(Icons.Default.TrackChanges, "Focus", NativeDestination.HOME), Triple(Icons.Default.BeachAccess, "Holidays", NativeDestination.HOLIDAYS), Triple(Icons.Default.Bedtime, "Downtime", NativeDestination.DOWNTIME)).forEach { (icon, label, target) ->
+                    Surface(onClick = { if (target != NativeDestination.HOME) onNavigate(target) else if (focus != null) onEdit(focus) }, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(icon, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
                 }
