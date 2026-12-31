@@ -535,9 +535,21 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, bio
                             Text("Step ${editorStep + 1} of 2", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         }
                         if (editorStep == 0 || destination !in listOf(NativeDestination.HOME, NativeDestination.DOWNTIME)) {
-                            OutlinedTextField(title, { title = it }, label = { Text("Name") }, singleLine = true)
+                            OutlinedTextField(title, { title = it }, label = { Text(if (destination == NativeDestination.HOME) "Task name" else "Name") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), singleLine = true)
                             when (destination) {
-                                NativeDestination.HOME -> OutlinedTextField(category, { category = it }, label = { Text("Category") }, singleLine = true)
+                                NativeDestination.HOME -> {
+                                    Text("Category", style = MaterialTheme.typography.labelLarge)
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        val names = (categories.filter { !it.isDowntime }.map { it.name } + category).distinct()
+                                        names.chunked(2).forEach { pair ->
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                pair.forEach { name ->
+                                                    FilterChip(selected = category == name, onClick = { category = name }, label = { Text(name) })
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 NativeDestination.DOWNTIME -> OutlinedTextField(kind, { kind = it }, label = { Text("Type: sleep, travel, relax, reading, entertainment…") }, singleLine = true)
                                 NativeDestination.EVENTS -> { ThemedDateField(date, { date = it }, "Date"); OutlinedTextField(kind, { kind = it }, label = { Text("Event type") }, singleLine = true) }
                                 NativeDestination.HABITS -> OutlinedTextField(notes, { notes = it }, label = { Text("Schedule / frequency") })
@@ -550,7 +562,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, bio
                                 NativeDestination.HOME -> {
                                     ThemedDateField(date, { date = it }, "Date")
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { ThemedTimeField(start, { start = it }, "Start", Modifier.weight(1f)); ThemedTimeField(end, { end = it }, "End", Modifier.weight(1f)) }
-                                    OutlinedTextField(priority, { priority = it }, label = { Text("Priority: normal / high") }, singleLine = true)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("normal", "high").forEach { p -> FilterChip(selected = priority == p, onClick = { priority = p }, label = { Text(p.replaceFirstChar { it.uppercase() }) }) } }
                                     OutlinedTextField(reminderMinutes, { reminderMinutes = it.filter(Char::isDigit).take(3) }, label = { Text("Reminder minutes before (optional)") }, singleLine = true)
                                     OutlinedTextField(repeatDays, { repeatDays = it }, label = { Text("Repeat weekdays 0–6 (optional)") }, singleLine = true)
                                     Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(occursOnHoliday, { occursOnHoliday = it }); Text("Occurs on holidays") }
