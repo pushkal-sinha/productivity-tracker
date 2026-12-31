@@ -85,7 +85,7 @@ fun NativeProductivityApp(context: Context, initialPalette: AppPalette = AppPale
                 (context as? androidx.fragment.app.FragmentActivity)?.let { activity -> NativePinLock.authenticate(activity) { locked = false } }
             })
         } else {
-            NativeProductivityContent(context, pinEnabled, { locked = true }, {
+            NativeProductivityContent(context, pinEnabled, biometricEnabled, biometricAvailable, { enabled -> biometricEnabled = enabled; NativePinLock.setBiometricEnabled(context, enabled) }, { locked = true }, {
                 currentPin = ""; newPin = ""; confirmPin = ""; pinError = ""; showPinDialog = true
             }, initialPalette, initialAppearance)
         }
@@ -142,7 +142,7 @@ private fun PinUnlockScreen(onUnlock: (String) -> Boolean, biometricEnabled: Boo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onLockNow: () -> Unit, onConfigurePin: () -> Unit, initialPalette: AppPalette, initialAppearance: AppearanceMode) {
+private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, biometricEnabled: Boolean, biometricAvailable: Boolean, onBiometricChange: (Boolean) -> Unit, onLockNow: () -> Unit, onConfigurePin: () -> Unit, initialPalette: AppPalette, initialAppearance: AppearanceMode) {
     val database = remember { ProductivityDatabase.get(context) }
     val dao = remember { database.productivityDao() }
     val tasks by dao.observeTasks().collectAsState(initial = emptyList())
@@ -492,7 +492,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     pinEnabled = pinEnabled,
                     biometricEnabled = biometricEnabled,
                     biometricAvailable = biometricAvailable,
-                    onBiometricChange = { enabled -> biometricEnabled = enabled; NativePinLock.setBiometricEnabled(context, enabled) },
+                    onBiometricChange = onBiometricChange,
                     onConfigurePin = onConfigurePin,
                     onLockNow = onLockNow,
                     notificationStatus = notificationStatus,
