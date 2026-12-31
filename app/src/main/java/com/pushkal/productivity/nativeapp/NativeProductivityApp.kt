@@ -332,7 +332,8 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                                     targetValue = if (selected) 1.08f else 1f,
                                     animationSpec = tween(220), label = "dock-icon-scale"
                                 )
-                                Column(Modifier.weight(1f).fillMaxHeight().clickable { if (target == NativeDestination.MORE) moreMenuExpanded = !moreMenuExpanded else destination = target },
+                                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                                Column(Modifier.fillMaxSize().clickable { if (target == NativeDestination.MORE) moreMenuExpanded = !moreMenuExpanded else destination = target },
                                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                     Surface(
                                         shape = RoundedCornerShape(16.dp),
@@ -345,42 +346,31 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                                         fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal
                                     ), color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                            }
-                        }
-                    }
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = moreMenuExpanded,
-                        enter = androidx.compose.animation.fadeIn(tween(160)) + androidx.compose.animation.slideInVertically(tween(180)) { it / 3 },
-                        exit = androidx.compose.animation.fadeOut(tween(120))
-                    ) {
-                        Surface(
-                            Modifier.align(Alignment.BottomEnd).padding(bottom = 84.dp),
-                            shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 14.dp
-                        ) {
-                            Column(Modifier.width(224.dp).padding(8.dp)) {
-                                listOf(
-                                    NativeDestination.DOWNTIME, NativeDestination.EVENTS, NativeDestination.HABITS,
-                                    NativeDestination.LIBRARY, NativeDestination.HOLIDAYS, NativeDestination.CATEGORIES,
-                                    NativeDestination.FOCUS, NativeDestination.SETTINGS
-                                ).forEach { item ->
-                                    DropdownMenuItem(
-                                        text = { Text(item.label) },
-                                        onClick = { moreMenuExpanded = false; destination = item },
-                                        leadingIcon = { Icon(when(item) {
-                                            NativeDestination.DOWNTIME -> Icons.Default.Bedtime
-                                            NativeDestination.EVENTS -> Icons.Default.Cake
-                                            NativeDestination.HABITS -> Icons.Default.CheckCircle
-                                            NativeDestination.LIBRARY -> Icons.Default.MenuBook
-                                            NativeDestination.HOLIDAYS -> Icons.Default.BeachAccess
-                                            NativeDestination.CATEGORIES -> Icons.Default.Category
-                                            NativeDestination.FOCUS -> Icons.Default.Timer
-                                            else -> Icons.Default.Settings
-                                        }, null) }
-                                    )
+                                if (target == NativeDestination.MORE) {
+                                    DropdownMenu(expanded = moreMenuExpanded, onDismissRequest = { moreMenuExpanded = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                                        listOf(NativeDestination.DOWNTIME, NativeDestination.EVENTS, NativeDestination.HABITS,
+                                            NativeDestination.LIBRARY, NativeDestination.HOLIDAYS, NativeDestination.CATEGORIES,
+                                            NativeDestination.FOCUS, NativeDestination.SETTINGS).forEach { item ->
+                                            DropdownMenuItem(text = { Text(item.label, color = MaterialTheme.colorScheme.onSurface) },
+                                                onClick = { moreMenuExpanded = false; destination = item },
+                                                leadingIcon = { Icon(when (item) {
+                                                    NativeDestination.DOWNTIME -> Icons.Default.Bedtime
+                                                    NativeDestination.EVENTS -> Icons.Default.Cake
+                                                    NativeDestination.HABITS -> Icons.Default.CheckCircle
+                                                    NativeDestination.LIBRARY -> Icons.Default.MenuBook
+                                                    NativeDestination.HOLIDAYS -> Icons.Default.BeachAccess
+                                                    NativeDestination.CATEGORIES -> Icons.Default.Category
+                                                    NativeDestination.FOCUS -> Icons.Default.Timer
+                                                    else -> Icons.Default.Settings
+                                                }, null, tint = MaterialTheme.colorScheme.primary) })
+                                        }
+                                    }
+                                }
                                 }
                             }
                         }
                     }
+
                 }
             }
         ) { padding ->
