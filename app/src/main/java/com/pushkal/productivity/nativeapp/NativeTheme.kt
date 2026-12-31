@@ -49,19 +49,33 @@ object NativePalettes {
     fun colorScheme(palette: AppPalette, darkMode: Boolean): ColorScheme {
         val p = tokens(palette, darkMode)
         fun c(value: Long) = Color(value)
-        return if (darkMode) darkColorScheme(
-            primary=c(p.primary), secondary=c(p.secondary), tertiary=c(p.accent),
-            primaryContainer=c(p.surfaceVariant), onPrimaryContainer=c(p.onBackground),
-            secondaryContainer=c(p.surfaceVariant), onSecondaryContainer=c(p.onBackground),
-            onSecondary=Color.White, onTertiary=Color(0xFF17251C),
-            background=c(p.background), surface=c(p.surface), surfaceVariant=c(p.surfaceVariant),
-            onBackground=c(p.onBackground), onSurface=c(p.onBackground),
-            onSurfaceVariant=c(p.onSurfaceVariant), onPrimary=c(p.background)
-        ) else lightColorScheme(
-            primary=c(p.primary), secondary=c(p.secondary), tertiary=c(p.accent),
-            background=c(p.background), surface=c(p.surface), surfaceVariant=c(p.surfaceVariant),
-            onBackground=c(p.onBackground), onSurface=c(p.onBackground),
-            onSurfaceVariant=c(p.onSurfaceVariant), onPrimary=Color.White
+        val primary = c(p.primary)
+        val secondary = c(p.secondary)
+        val accent = c(p.accent)
+        val surface = c(p.surface)
+        val background = c(p.background)
+        val variant = c(p.surfaceVariant)
+        val foreground = c(p.onBackground)
+        val muted = c(p.onSurfaceVariant)
+        val primaryContainer = if (darkMode) variant else androidx.compose.ui.graphics.lerp(surface, primary, .16f)
+        val secondaryContainer = if (darkMode) androidx.compose.ui.graphics.lerp(surface, secondary, .28f) else androidx.compose.ui.graphics.lerp(surface, secondary, .22f)
+        val tertiaryContainer = if (darkMode) androidx.compose.ui.graphics.lerp(surface, accent, .22f) else androidx.compose.ui.graphics.lerp(surface, accent, .30f)
+        val base = if (darkMode) darkColorScheme() else lightColorScheme()
+        return base.copy(
+            primary = primary, secondary = secondary, tertiary = accent,
+            onPrimary = if (darkMode && palette != AppPalette.FOREST) background else Color.White,
+            onSecondary = if (darkMode) Color.White else Color(0xFF17251C),
+            onTertiary = Color(0xFF17251C),
+            primaryContainer = primaryContainer, onPrimaryContainer = foreground,
+            secondaryContainer = secondaryContainer, onSecondaryContainer = foreground,
+            tertiaryContainer = tertiaryContainer, onTertiaryContainer = foreground,
+            background = background, surface = surface, surfaceVariant = variant,
+            surfaceContainerLowest = background, surfaceContainerLow = surface,
+            surfaceContainer = variant, surfaceContainerHigh = androidx.compose.ui.graphics.lerp(surface, variant, .7f),
+            surfaceContainerHighest = variant, surfaceBright = surface, surfaceDim = variant,
+            onBackground = foreground, onSurface = foreground, onSurfaceVariant = muted,
+            outline = muted, outlineVariant = variant, inverseSurface = foreground, inverseOnSurface = background,
+            inversePrimary = accent, surfaceTint = primary
         )
     }
 }
