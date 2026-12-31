@@ -248,6 +248,8 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
             val values = org.json.JSONArray(task?.recurrenceJson ?: "")
             (0 until values.length()).joinToString(",") { values.optInt(it).toString() }
         }.getOrDefault("")
+        editorStep = 0
+        downtimeEditId = null
         showEditor = true
     }
 
@@ -402,7 +404,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                         val baseDone = (0 until doneDates.length()).any { doneDates.optString(it) == task.date }
                         dao.updateTask(task.copy(completed = baseDone, payloadJson = payload.toString(), updatedAt = System.currentTimeMillis()))
                     } },
-                    onDelete = { task -> scope.launch { dao.deleteTask(task.id) } },
+                    onDelete = { task -> deleteRequest = DeleteRequest("Delete task?", "${task.title} will be permanently deleted.") { scope.launch { dao.deleteTask(task.id) } } },
                     onEdit = { task -> openEditor(task) },
                     onMove = { first, second -> scope.launch {
                         dao.updateTask(first.copy(startTime = second.startTime, endTime = second.endTime, updatedAt = System.currentTimeMillis()))
@@ -412,8 +414,9 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                 NativeDestination.INSIGHTS -> InsightsScreen(tasks, downtime, sessions, Modifier.padding(padding))
                 NativeDestination.DOWNTIME -> DowntimeScreen(
                     downtime, Modifier.padding(padding),
-                    onDelete = { id -> scope.launch { dao.deleteDowntime(id) } },
-                    onAdd = { title = ""; notes = ""; date = selectedDate; kind = "sleep"; start = "09:00"; end = "10:00"; showEditor = true }
+                    onDelete = { id -> downtime.firstOrNull { it.id == id }?.let { item -> deleteRequest = DeleteRequest("Delete downtime?", "${item.title} will be permanently deleted.") { scope.launch { dao.deleteDowntime(id) } } } },
+                    onEdit = { item -> title = item.title; notes = item.notes; date = item.date; kind = item.kind; start = item.startTime; end = item.endTime; downtimeEditId = item.id; editorStep = 0; showEditor = true },
+                    onAdd = { title = ""; notes = ""; date = selectedDate; kind = "sleep"; start = "09:00"; end = "10:00"; downtimeEditId = null; editorStep = 0; showEditor = true }
                 )
                 NativeDestination.CALENDAR -> CalendarScreen(
                     selectedDate = selectedDate, tasks = tasks, events = events, holidays = holidays,
@@ -422,7 +425,7 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                 )
                 NativeDestination.EVENTS -> EventsScreen(
                     events, Modifier.padding(padding),
-                    onDelete = { id -> scope.launch { dao.deleteEvent(id) } },
+                    onDelete = { id -> events.firstOrNull { it.id == id }?.let { item -> deleteRequest = DeleteRequest("Delete event?", "${item.title} will be permanently deleted.") { scope.launch { dao.deleteEvent(id) } } } },
                     onMarkHoliday = { showHolidayEditor = true },
                     onAddEvent = { eventTitle = ""; eventDate = selectedDate; eventType = "Birthday"; showEventEditor = true }
                 )
@@ -435,11 +438,11 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                         history.put(today, !history.optBoolean(today, false))
                         dao.updateHabit(habit.copy(historyJson = history.toString()))
                     } },
-                    onDelete = { id -> scope.launch { dao.deleteHabit(id) } }
+                    onDelete = { id -> habits.firstOrNull { it.id == id }?.let { item -> deleteRequest = DeleteRequest("Delete habit?", "${item.title} will be permanently deleted.") { scope.launch { dao.deleteHabit(id) } } } }
                 )
                 NativeDestination.LIBRARY -> RecordScreen(
                     "Your library", library.map { Triple(it.id, it.title, "${it.itemType} · ${it.genre}") },
-                    onDelete = { id -> scope.launch { dao.deleteLibraryItem(id) } },
+                    onDelete = { id -> library.firstOrNull { it.id == id }?.let { item -> deleteRequest = DeleteRequest("Delete library item?", "${item.title} will be permanently deleted.") { scope.launch { dao.deleteLibraryItem(id) } } } },
                     onAddToDowntime = { id ->
                         library.firstOrNull { it.id == id }?.let { item ->
                             destination = NativeDestination.DOWNTIME
@@ -460,12 +463,12 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                 )
                 NativeDestination.HOLIDAYS -> RecordScreen(
                     "Marked holidays", holidays.map { Triple(it.id, it.title, it.date) },
-                    onDelete = { id -> scope.launch { dao.deleteHoliday(id) } }, modifier = Modifier.padding(padding),
+                    onDelete = { id -> holidays.firstOrNull { it.id == id }?.let { item -> deleteRequest = DeleteRequest("Delete holiday?", "${item.title} will be permanently deleted.") { scope.launch { dao.deleteHoliday(id) } } } }, modifier = Modifier.padding(padding),
                     headerAction = { TextButton(onClick = { showHolidayEditor = true }) { Text("Mark days off") } }
                 )
                 NativeDestination.CATEGORIES -> RecordScreen(
                     "Categories", categories.map { Triple(it.id, it.name, if (it.isDowntime) "Downtime" else "Task") },
-                    onDelete = { id -> scope.launch { dao.deleteCategory(id) } }, modifier = Modifier.padding(padding),
+                    onDelete = { id -> categories.firstOrNull { it.id == id }?.let { item -> deleteRequest = DeleteRequest("Delete category?", "${item.name} will be permanently deleted.") { scope.launch { dao.deleteCategory(id) } } } }, modifier = Modifier.padding(padding),
                     headerAction = { TextButton(onClick = { title = ""; category = "#868E96"; kind = "category"; showEditor = true }) { Text("Add category") } }
                 )
                 NativeDestination.FOCUS -> FocusScreen(sessions, focusMinutes, { focusMinutes = it }, {
@@ -519,55 +522,46 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     else -> "New task"
                 }) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(title, { title = it }, label = { Text("Name") }, singleLine = true)
-                        when (destination) {
-                            NativeDestination.HOME -> {
-                                OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true)
-                                OutlinedTextField(category, { category = it }, label = { Text("Category") }, singleLine = true)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedTextField(start, { start = it }, label = { Text("Start") }, modifier = Modifier.weight(1f), singleLine = true)
-                                    OutlinedTextField(end, { end = it }, label = { Text("End") }, modifier = Modifier.weight(1f), singleLine = true)
-                                }
-                                OutlinedTextField(priority, { priority = it }, label = { Text("Priority: normal / high") }, singleLine = true)
-                                OutlinedTextField(reminderMinutes, { reminderMinutes = it.filter(Char::isDigit).take(3) }, label = { Text("Reminder minutes before (optional)") }, singleLine = true)
-                                OutlinedTextField(repeatDays, { repeatDays = it }, label = { Text("Repeat weekdays: 0–6, comma separated (optional)") }, singleLine = true)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(occursOnHoliday, { occursOnHoliday = it })
-                                    Text("Occurs on holidays")
-                                }
-                            }
-                            NativeDestination.DOWNTIME -> {
-                                OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true)
-                                OutlinedTextField(kind, { kind = it }, label = { Text("Type: sleep, travel, relax, etc.") }, singleLine = true)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedTextField(start, { start = it }, label = { Text("Start") }, modifier = Modifier.weight(1f), singleLine = true)
-                                    OutlinedTextField(end, { end = it }, label = { Text("End") }, modifier = Modifier.weight(1f), singleLine = true)
-                                }
-                            }
-                            NativeDestination.EVENTS -> {
-                                OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true)
-                                OutlinedTextField(kind, { kind = it }, label = { Text("Event type") }, singleLine = true)
-                            }
-                            NativeDestination.HABITS -> OutlinedTextField(notes, { notes = it }, label = { Text("Schedule / frequency") })
-                            NativeDestination.LIBRARY -> {
-                                OutlinedTextField(kind, { kind = it }, label = { Text("Type: book, movie, series, etc.") }, singleLine = true)
-                                OutlinedTextField(category, { category = it }, label = { Text("Genre") }, singleLine = true)
-                                OutlinedTextField(notes, { notes = it }, label = { Text("Notes") })
-                            }
-                            NativeDestination.CATEGORIES -> {
-                                OutlinedTextField(category, { category = it }, label = { Text("Color hex") }, singleLine = true)
-                                OutlinedTextField(kind, { kind = it }, label = { Text("Icon name") }, singleLine = true)
-                            }
-                            else -> Unit
+                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        if (destination == NativeDestination.HOME || destination == NativeDestination.DOWNTIME) {
+                            Text("Step ${editorStep + 1} of 2", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         }
-                        if (destination !in listOf(NativeDestination.HABITS, NativeDestination.LIBRARY, NativeDestination.CATEGORIES)) {
-                            OutlinedTextField(notes, { notes = it }, label = { Text("Notes") })
+                        if (editorStep == 0 || destination !in listOf(NativeDestination.HOME, NativeDestination.DOWNTIME)) {
+                            OutlinedTextField(title, { title = it }, label = { Text("Name") }, singleLine = true)
+                            when (destination) {
+                                NativeDestination.HOME -> OutlinedTextField(category, { category = it }, label = { Text("Category") }, singleLine = true)
+                                NativeDestination.DOWNTIME -> OutlinedTextField(kind, { kind = it }, label = { Text("Type: sleep, travel, relax, reading, entertainment…") }, singleLine = true)
+                                NativeDestination.EVENTS -> { OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true); OutlinedTextField(kind, { kind = it }, label = { Text("Event type") }, singleLine = true) }
+                                NativeDestination.HABITS -> OutlinedTextField(notes, { notes = it }, label = { Text("Schedule / frequency") })
+                                NativeDestination.LIBRARY -> { OutlinedTextField(kind, { kind = it }, label = { Text("Type: book, movie, series, etc.") }, singleLine = true); OutlinedTextField(category, { category = it }, label = { Text("Genre") }, singleLine = true); OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }) }
+                                NativeDestination.CATEGORIES -> { OutlinedTextField(category, { category = it }, label = { Text("Color hex") }, singleLine = true); OutlinedTextField(kind, { kind = it }, label = { Text("Icon name") }, singleLine = true) }
+                                else -> Unit
+                            }
+                        } else {
+                            when (destination) {
+                                NativeDestination.HOME -> {
+                                    OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(start, { start = it }, label = { Text("Start") }, modifier = Modifier.weight(1f), singleLine = true); OutlinedTextField(end, { end = it }, label = { Text("End") }, modifier = Modifier.weight(1f), singleLine = true) }
+                                    OutlinedTextField(priority, { priority = it }, label = { Text("Priority: normal / high") }, singleLine = true)
+                                    OutlinedTextField(reminderMinutes, { reminderMinutes = it.filter(Char::isDigit).take(3) }, label = { Text("Reminder minutes before (optional)") }, singleLine = true)
+                                    OutlinedTextField(repeatDays, { repeatDays = it }, label = { Text("Repeat weekdays 0–6 (optional)") }, singleLine = true)
+                                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(occursOnHoliday, { occursOnHoliday = it }); Text("Occurs on holidays") }
+                                    OutlinedTextField(notes, { notes = it }, label = { Text("Notes") })
+                                }
+                                NativeDestination.DOWNTIME -> {
+                                    OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(start, { start = it }, label = { Text("Start") }, modifier = Modifier.weight(1f), singleLine = true); OutlinedTextField(end, { end = it }, label = { Text("End") }, modifier = Modifier.weight(1f), singleLine = true) }
+                                    OutlinedTextField(notes, { notes = it }, label = { Text("Notes") })
+                                    OutlinedButton(onClick = { showLibraryPicker = true }, modifier = Modifier.fillMaxWidth()) { Text("Choose a book or movie from library") }
+                                }
+                                else -> Unit
+                            }
                         }
                     }
                 },
                 confirmButton = {
                     TextButton(onClick = {
+                        if (destination in listOf(NativeDestination.HOME, NativeDestination.DOWNTIME) && editorStep == 0) { editorStep = 1; return@TextButton }
                         val clean = title.trim()
                         if (clean.isNotEmpty()) scope.launch {
                             when (destination) {
@@ -588,7 +582,9 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                                     }
                                 }
                                 NativeDestination.DOWNTIME -> runCatching {
-                                    dao.insertDowntime(DowntimeRecord(title = clean, kind = kind, date = date, startTime = start, endTime = end, notes = notes))
+                                    val existing = downtime.firstOrNull { it.id == downtimeEditId }
+                                    if (existing == null) dao.insertDowntime(DowntimeRecord(title = clean, kind = kind, date = date, startTime = start, endTime = end, notes = notes))
+                                    else dao.updateDowntime(existing.copy(title = clean, kind = kind, date = date, startTime = start, endTime = end, notes = notes))
                                 }
                                 NativeDestination.EVENTS -> runCatching {
                                     dao.insertEvent(EventRecord(title = clean, eventType = kind, date = date))
@@ -599,13 +595,28 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                                 else -> Unit
                             }
                             showEditor = false
+                            editorStep = 0
                         }
-                    }) { Text("Save") }
+                    }) { Text(if (destination in listOf(NativeDestination.HOME, NativeDestination.DOWNTIME) && editorStep == 0) "Next" else "Save") }
                 },
-                dismissButton = { TextButton(onClick = { showEditor = false }) { Text("Cancel") } }
+                dismissButton = { TextButton(onClick = { if (editorStep == 1 && destination in listOf(NativeDestination.HOME, NativeDestination.DOWNTIME)) editorStep = 0 else showEditor = false }) { Text(if (editorStep == 1) "Back" else "Cancel") } }
             )
         }
 
+        if (showLibraryPicker) {
+            AlertDialog(onDismissRequest = { showLibraryPicker = false }, title = { Text("Choose from your library") },
+                text = { Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val choices = library.filter { it.itemType.contains("book", true) || it.itemType.contains("movie", true) || it.itemType.contains("film", true) || it.itemType.contains("series", true) || it.itemType.contains("show", true) }
+                    if (choices.isEmpty()) Text("No books or movies in your library yet.")
+                    choices.forEach { item -> TextButton(onClick = { title = item.title; kind = if (item.itemType.contains("book", true)) "reading" else "entertainment"; notes = listOf(item.genre, item.notes).filter { it.isNotBlank() }.joinToString(" · "); showLibraryPicker = false }) { Text("${item.title} · ${item.itemType}") } }
+                } }, confirmButton = { TextButton(onClick = { showLibraryPicker = false }) { Text("Close") } })
+        }
+        if (deleteRequest != null) {
+            val request = deleteRequest!!
+            AlertDialog(onDismissRequest = { deleteRequest = null }, title = { Text(request.title) }, text = { Text(request.message) },
+                confirmButton = { TextButton(onClick = { request.confirm(); deleteRequest = null }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Delete") } },
+                dismissButton = { TextButton(onClick = { deleteRequest = null }) { Text("Cancel") } })
+        }
         if (showEventEditor) {
             AlertDialog(
                 onDismissRequest = { showEventEditor = false },
