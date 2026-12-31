@@ -57,6 +57,8 @@ private enum class NativeDestination(val label: String) {
 @Composable
 fun NativeProductivityApp(context: Context, initialPalette: AppPalette = AppPalette.FOREST, initialAppearance: AppearanceMode = AppearanceMode.SYSTEM) {
     var pinEnabled by remember { mutableStateOf(NativePinLock.isEnabled(context)) }
+    var biometricEnabled by remember { mutableStateOf(NativePinLock.isBiometricEnabled(context)) }
+    val biometricAvailable = NativePinLock.canUseBiometric(context)
     var locked by remember { mutableStateOf(pinEnabled) }
     var showPinDialog by remember { mutableStateOf(false) }
     var currentPin by remember { mutableStateOf("") }
@@ -79,7 +81,9 @@ fun NativeProductivityApp(context: Context, initialPalette: AppPalette = AppPale
     }
     MaterialTheme(colorScheme = NativePalettes.colorScheme(initialPalette, initialDarkMode)) {
         if (locked) {
-            PinUnlockScreen { pin -> if (NativePinLock.verify(context, pin)) { locked = false; true } else false }
+            PinUnlockScreen(onUnlock = { pin -> if (NativePinLock.verify(context, pin)) { locked = false; true } else false }, biometricEnabled = biometricEnabled && biometricAvailable, onBiometricUnlock = {
+                (context as? androidx.fragment.app.FragmentActivity)?.let { activity -> NativePinLock.authenticate(activity) { locked = false } }
+            })
         } else {
             NativeProductivityContent(context, pinEnabled, { locked = true }, {
                 currentPin = ""; newPin = ""; confirmPin = ""; pinError = ""; showPinDialog = true
@@ -104,7 +108,7 @@ fun NativeProductivityApp(context: Context, initialPalette: AppPalette = AppPale
                     TextButton(onClick = {
                         if (pinEnabled) {
                             if (NativePinLock.verify(context, currentPin)) {
-                                NativePinLock.disable(context); pinEnabled = false; showPinDialog = false
+                                NativePinLock.disable(context); NativePinLock.setBiometricEnabled(context, false); biometricEnabled = false; pinEnabled = false; showPinDialog = false
                             } else pinError = "Incorrect PIN."
                         } else if (newPin.length !in 4..8) pinError = "PIN must contain 4–8 digits."
                         else if (newPin != confirmPin) pinError = "PINs do not match."
@@ -120,7 +124,7 @@ fun NativeProductivityApp(context: Context, initialPalette: AppPalette = AppPale
 }
 
 @Composable
-private fun PinUnlockScreen(onUnlock: (String) -> Boolean) {
+private fun PinUnlockScreen(onUnlock: (String) -> Boolean, biometricEnabled: Boolean, onBiometricUnlock: () -> Unit) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -131,7 +135,8 @@ private fun PinUnlockScreen(onUnlock: (String) -> Boolean) {
         OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(8); error = "" }, label = { Text("Enter PIN") }, singleLine = true)
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(12.dp))
-        Button(onClick = { if (!onUnlock(pin)) error = "Incorrect PIN." }, modifier = Modifier.fillMaxWidth()) { Text("Unlock") }
+        Button(onClick = { if (!onUnlock(pin)) error = "Incorrect PIN." }, modifier = Modifier.fillMaxWidth()) { Text("Unlock with PIN") }
+        if (biometricEnabled) OutlinedButton(onClick = onBiometricUnlock, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Fingerprint, null); Spacer(Modifier.width(8.dp)); Text("Unlock with biometrics") }
     }
 }
 
@@ -485,6 +490,9 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
                     onAppearance = { value -> appearance = value; scope.launch { dao.putSetting(AppSettingRecord("appearance_mode", value.name.lowercase())) } },
                     notificationCount = rules.size,
                     pinEnabled = pinEnabled,
+                    biometricEnabled = biometricEnabled,
+                    biometricAvailable = biometricAvailable,
+                    onBiometricChange = { enabled -> biometricEnabled = enabled; NativePinLock.setBiometricEnabled(context, enabled) },
                     onConfigurePin = onConfigurePin,
                     onLockNow = onLockNow,
                     notificationStatus = notificationStatus,
@@ -512,8 +520,8 @@ private fun NativeProductivityContent(context: Context, pinEnabled: Boolean, onL
 
         if (showEditor) {
             AlertDialog(
-                onDismissRequest = { showEditor = false },
-                title = { Text(if (destination == NativeDestination.HOME && editId != null) "Edit task" else when (destination) {
+                onDismissRequest = { showEditor = false; editorStep = 0 },
+                title = { Text(if (destination == NativeDestination.HOME && editId != null) "Edit task" else if (destination == NativeDestination.DOWNTIME && downtimeEditId != null) "Edit downtime" else when (destination) {
                     NativeDestination.DOWNTIME -> "Add downtime"
                     NativeDestination.EVENTS -> "Add event"
                     NativeDestination.HABITS -> "Add habit"
@@ -1411,7 +1419,7 @@ private fun DowntimeScreen(items: List<DowntimeRecord>, modifier: Modifier, onDe
         }
     }
     Column(
-        modifier.fillMaxSize().swipeBetweenPages(selectedTab, tabs.size) { selectedTab = it }.padding(18.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).swipeBetweenPages(selectedTab, tabs.size) { selectedTab = it }.padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1807,7 +1815,8 @@ private fun SettingsScreen(
     onPaletteExpanded: (Boolean) -> Unit, onAppearanceExpanded: (Boolean) -> Unit,
     onPalette: (AppPalette) -> Unit, onAppearance: (AppearanceMode) -> Unit,
     notificationCount: Int, notificationStatus: String, onScheduleReminders: () -> Unit,
-    pinEnabled: Boolean, onConfigurePin: () -> Unit, onLockNow: () -> Unit, workbookStatus: String,
+    pinEnabled: Boolean, biometricEnabled: Boolean, biometricAvailable: Boolean, onBiometricChange: (Boolean) -> Unit,
+    onConfigurePin: () -> Unit, onLockNow: () -> Unit, workbookStatus: String,
     onCreateWorkbook: () -> Unit, onConnectWorkbook: () -> Unit, onSyncWorkbook: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1864,6 +1873,13 @@ private fun SettingsScreen(
             1 -> Card { Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Security", style = MaterialTheme.typography.titleMedium)
                 Text(if (pinEnabled) "App lock is enabled." else "Protect the app with a 4–8 digit PIN.", style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Biometric unlock", style = MaterialTheme.typography.bodyMedium)
+                        Text(if (biometricAvailable) "Unlock with fingerprint or supported biometrics." else "No supported biometric is enrolled on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = biometricEnabled, onCheckedChange = onBiometricChange, enabled = pinEnabled && biometricAvailable)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = onConfigurePin, modifier = Modifier.weight(1f)) { Text(if (pinEnabled) "Disable lock" else "Set PIN lock") }
                     if (pinEnabled) OutlinedButton(onClick = onLockNow, modifier = Modifier.weight(1f)) { Text("Lock now") }
