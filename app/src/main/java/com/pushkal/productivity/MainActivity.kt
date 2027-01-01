@@ -88,6 +88,8 @@ import com.pushkal.productivity.ui.model.UiDowntimePreview
 import com.pushkal.productivity.ui.screens.AddBookDialog
 import com.pushkal.productivity.ui.screens.CalendarScreen
 import com.pushkal.productivity.ui.screens.DowntimeScreen
+import com.pushkal.productivity.ui.screens.EditBookDialog
+import com.pushkal.productivity.ui.screens.EditMovieDialog
 import com.pushkal.productivity.ui.screens.EventsScreen
 import com.pushkal.productivity.ui.screens.InsightsScreen
 import com.pushkal.productivity.ui.screens.MyDayHomeScreen
@@ -215,6 +217,8 @@ private fun MyDayAppRoot(
     var editingDowntime by remember { mutableStateOf<DowntimeItem?>(null) }
     var showMovieDialog by remember { mutableStateOf(false) }
     var showBookDialog by remember { mutableStateOf(false) }
+    var editingMovie by remember { mutableStateOf<com.pushkal.productivity.ui.model.WatchlistItem?>(null) }
+    var editingBook by remember { mutableStateOf<BookItem?>(null) }
     var deleteTaskCandidate by remember { mutableStateOf<TaskItem?>(null) }
     var deleteMovieId by remember { mutableStateOf<String?>(null) }
     var deleteBookId by remember { mutableStateOf<String?>(null) }
@@ -688,6 +692,8 @@ private fun MyDayAppRoot(
                                 }
                                 MyDayStoreEngine.upsertBook(storeState, target.copy(status = nextStatus)).onSuccess { onUpdateStore(it) }
                             },
+                            onEditMovie = { editingMovie = it },
+                            onEditBook = { editingBook = it },
                             onDeleteMovie = { id -> deleteMovieId = id },
                             onDeleteBook = { id -> deleteBookId = id },
                             onDeleteDowntime = { id -> onUpdateStore(MyDayStoreEngine.deleteDowntime(storeState, id)) }
@@ -927,6 +933,36 @@ private fun MyDayAppRoot(
                     showBookDialog = false
                 }.onFailure { err ->
                     statusMessage = err.message ?: "Unable to save book."
+                }
+            }
+        )
+    }
+
+    editingMovie?.let { movie ->
+        EditMovieDialog(
+            movie = movie,
+            onDismiss = { editingMovie = null },
+            onSave = { updated ->
+                MyDayStoreEngine.upsertMovie(storeState, updated).onSuccess { next ->
+                    onUpdateStore(next)
+                    editingMovie = null
+                }.onFailure { err ->
+                    statusMessage = err.message ?: "Unable to update movie or show."
+                }
+            }
+        )
+    }
+
+    editingBook?.let { book ->
+        EditBookDialog(
+            book = book,
+            onDismiss = { editingBook = null },
+            onSave = { updated ->
+                MyDayStoreEngine.upsertBook(storeState, updated).onSuccess { next ->
+                    onUpdateStore(next)
+                    editingBook = null
+                }.onFailure { err ->
+                    statusMessage = err.message ?: "Unable to update book."
                 }
             }
         )
