@@ -205,7 +205,8 @@ data class AppPreferences(
     val notificationsPermissionGranted: Boolean = false,
     val appLockEnabled: Boolean = false,
     val biometricAuthEnabled: Boolean = true,
-    val workbookName: String = "Productivity Tracker.xlsx"
+    val workbookName: String = "Productivity Tracker.xlsx",
+    val customCategories: List<String> = emptyList()
 )
 
 data class MyDayStoreState(
