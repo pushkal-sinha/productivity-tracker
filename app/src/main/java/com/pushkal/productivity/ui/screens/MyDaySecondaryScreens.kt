@@ -318,6 +318,28 @@ fun PlanScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
+            Surface(shape = RoundedCornerShape(26.dp), color = c.forest, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("Make progress visible", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                    Text("Connect everyday tasks to the outcomes you care about.", color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text("${goals.size}", color = c.lime, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Goals", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+                        }
+                        Column {
+                            Text("${tasks.size}", color = c.lime, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Tasks", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+                        }
+                        Column {
+                            Text("${tasks.count { it.isDone }}", color = c.lime, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Completed", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
+        item {
             Surface(shape = RoundedCornerShape(22.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Add goal", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
