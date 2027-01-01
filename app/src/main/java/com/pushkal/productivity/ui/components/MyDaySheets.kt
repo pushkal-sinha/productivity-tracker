@@ -323,7 +323,7 @@ fun TaskEditorDialog(
                                 Text("Schedule and reminders", color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                                 Text("Repeat", color = c.mute, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf("Never", "Weekdays", "Weekends", "Every day", "Every week", "Every month").forEach { r ->
+                                    listOf("Never", "Weekdays", "Weekends", "Every day", "Every week", "Every 2 weeks", "Every 3 weeks", "Every month", "Every 2 months", "Every 3 months").forEach { r ->
                                         val active = repeatRule == r
                                         Text(
                                             r,
@@ -423,21 +423,25 @@ fun TaskEditorDialog(
                                             }
                                             val recurrenceType = when (repeatRule) {
                                                 "Every day" -> RecurrenceType.DAILY
-                                                "Weekdays", "Weekends", "Every week" -> RecurrenceType.WEEKLY
-                                                "Every month" -> RecurrenceType.MONTHLY
+                                                "Weekdays", "Weekends", "Every week", "Every 2 weeks", "Every 3 weeks" -> RecurrenceType.WEEKLY
+                                                "Every month", "Every 2 months", "Every 3 months" -> RecurrenceType.MONTHLY
                                                 else -> RecurrenceType.NONE
                                             }
                                             val recurrenceWeekdays = when (repeatRule) {
                                                 "Weekdays" -> setOf("Mon", "Tue", "Wed", "Thu", "Fri")
                                                 "Weekends" -> setOf("Sat", "Sun")
-                                                "Every week" -> repeatDays.ifEmpty {
+                                                "Every week", "Every 2 weeks", "Every 3 weeks" -> repeatDays.ifEmpty {
                                                     setOf(java.time.LocalDate.parse(startDate).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH))
                                                 }
                                                 else -> emptySet()
                                             }
                                             val recurrence = RecurrenceRule(
                                                 type = recurrenceType,
-                                                interval = 1,
+                                                interval = when (repeatRule) {
+                                                    "Every 2 weeks", "Every 2 months" -> 2
+                                                    "Every 3 weeks", "Every 3 months" -> 3
+                                                    else -> 1
+                                                },
                                                 weekdays = recurrenceWeekdays,
                                                 endDateIso = endDate
                                             )
