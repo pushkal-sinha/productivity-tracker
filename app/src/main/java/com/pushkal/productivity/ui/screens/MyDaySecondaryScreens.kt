@@ -720,7 +720,7 @@ fun DowntimeScreen(
 @Composable
 fun EventsScreen(
     events: List<EventItem>,
-    onAddEvent: (String, String, String) -> Unit,
+    onAddEvent: (String, String, String, Boolean) -> Unit,
     onUpdateEvent: (EventItem) -> Unit = {},
     onDeleteEvent: (String) -> Unit = {}
 ) {
@@ -728,7 +728,9 @@ fun EventsScreen(
     var kind by remember { mutableStateOf("Birthday") }
     var name by remember { mutableStateOf("") }
     var date by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var annual by remember { mutableStateOf(true) }
     var editingEvent by remember { mutableStateOf<EventItem?>(null) }
+    var editAnnual by remember(editingEvent?.id) { mutableStateOf(editingEvent?.annual ?: true) }
     var editName by remember(editingEvent?.id) { mutableStateOf(editingEvent?.name.orEmpty()) }
     var editDate by remember(editingEvent?.id) { mutableStateOf(editingEvent?.dateIso.orEmpty()) }
     var deleteEvent by remember { mutableStateOf<EventItem?>(null) }
@@ -752,9 +754,13 @@ fun EventsScreen(
                     }
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Person or event name") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
                     OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = annual, onCheckedChange = { annual = it })
+                        Text("Repeat every year", color = c.ink, fontSize = 13.sp)
+                    }
                     Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable {
                         if (name.isNotBlank() && runCatching { java.time.LocalDate.parse(date.trim()) }.isSuccess) {
-                            onAddEvent(kind, name.trim(), date.trim())
+                            onAddEvent(kind, name.trim(), date.trim(), annual)
                             name = ""
                         }
                     }.padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -771,7 +777,7 @@ fun EventsScreen(
                         Text("${ev.name}'s ${ev.kind}", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text("${ev.dateIso} · Reminder ${ev.reminderTime24}", color = c.mute, fontSize = 12.sp)
                     }
-                    TextButton(onClick = { editingEvent = ev; editName = ev.name; editDate = ev.dateIso }) { Text("Edit") }
+                    TextButton(onClick = { editingEvent = ev; editName = ev.name; editDate = ev.dateIso; editAnnual = ev.annual }) { Text("Edit") }
                     TextButton(onClick = { deleteEvent = ev }) { Text("Delete", color = c.mute) }
                 }
             }
@@ -785,12 +791,16 @@ fun EventsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Name") })
                     OutlinedTextField(value = editDate, onValueChange = { editDate = it }, label = { Text("Date (YYYY-MM-DD)") })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = editAnnual, onCheckedChange = { editAnnual = it })
+                        Text("Repeat every year", color = c.ink, fontSize = 13.sp)
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     if (editName.isNotBlank() && runCatching { java.time.LocalDate.parse(editDate.trim()) }.isSuccess) {
-                        onUpdateEvent(target.copy(name = editName.trim(), dateIso = editDate.trim(), updatedAtIso = com.pushkal.productivity.data.MyDayStoreEngine.nowIso(), version = target.version + 1))
+                        onUpdateEvent(target.copy(name = editName.trim(), dateIso = editDate.trim(), annual = editAnnual, updatedAtIso = com.pushkal.productivity.data.MyDayStoreEngine.nowIso(), version = target.version + 1))
                         editingEvent = null
                     }
                 }) { Text("Save") }
