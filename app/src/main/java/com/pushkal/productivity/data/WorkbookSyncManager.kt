@@ -69,7 +69,17 @@ object WorkbookSyncManager {
     }
 
     fun importWorkbookFromUri(context: Context, uri: Uri, current: MyDayStoreState): Result<WorkbookImportReport> = runCatching {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                require(output.size().toLong() + count <= 16L * 1024 * 1024) { "Workbook exceeds 16 MB." }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
             ?: error("Unable to open selected workbook.")
         if (bytes.size < 2 || bytes[0] != 'P'.code.toByte() || bytes[1] != 'K'.code.toByte()) {
             val text = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
@@ -79,7 +89,24 @@ object WorkbookSyncManager {
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             var entry = zip.nextEntry
             while (entry != null) {
-                if (!entry.isDirectory) entries[entry.name] = zip.readBytes()
+                if (!entry.isDirectory && (entry.name == "xl/workbook.xml" ||
+                    entry.name == "xl/_rels/workbook.xml.rels" ||
+                    entry.name == "xl/sharedStrings.xml" ||
+                    entry.name.startsWith("xl/worksheets/"))) {
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = zip.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 8 * 1024 * 1024 && entries.values.sumOf { it.size.toLong() } + total <= 32L * 1024 * 1024) {
+                            "Workbook is too large to import safely."
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                    entries[entry.name] = output.toByteArray()
+                }
                 zip.closeEntry()
                 entry = zip.nextEntry
             }
@@ -142,7 +169,8 @@ object WorkbookSyncManager {
         cellReference.takeWhile { it.isLetter() }.uppercase().forEach { ch ->
             result = result * 26 + (ch.code - 'A'.code + 1)
         }
-        return (result - 1).coerceAtLeast(0)
+        require(result in 1..256) { "Worksheet column is outside the supported range." }
+        return result - 1
     }
 
     private fun parseWorksheet(bytes: ByteArray, shared: List<String>): List<List<String>> {
@@ -178,6 +206,7 @@ object WorkbookSyncManager {
                     }
                     "row" -> if (row.isNotEmpty()) {
                         val maxColumn = row.lastKey()
+                        require(rows.size < 20000) { "Worksheet has too many rows." }
                         rows.add((0..maxColumn).map { row[it].orEmpty() })
                     }
                 }
