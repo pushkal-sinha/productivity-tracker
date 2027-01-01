@@ -305,15 +305,15 @@ object WorkbookSyncManager {
                 dateIso = date,
                 completed = truth(r.getOrNull(3).orEmpty()),
                 deleted = truth(r.getOrNull(4).orEmpty()),
-                titleOverride = r.getOrNull(5).orEmpty().ifBlank { null },
-                startOverride = r.getOrNull(6).orEmpty().ifBlank { null },
-                endOverride = r.getOrNull(7).orEmpty().ifBlank { null },
-                categoryOverride = r.getOrNull(8).orEmpty().ifBlank { null },
+                titleOverride = r.getOrNull(5).orEmpty().takeIf { it.isNotBlank() },
+                startOverride = r.getOrNull(6).orEmpty().takeIf { it.isNotBlank() },
+                endOverride = r.getOrNull(7).orEmpty().takeIf { it.isNotBlank() },
+                categoryOverride = r.getOrNull(8).orEmpty().takeIf { it.isNotBlank() },
                 highPriorityOverride = highPriority,
-                notesOverride = r.getOrNull(10).orEmpty().ifBlank { null },
+                notesOverride = r.getOrNull(10).orEmpty().takeIf { it.isNotBlank() },
                 subtasksOverride = r.getOrNull(11).orEmpty().takeIf { it.isNotBlank() }?.split("|")?.map(String::trim)?.filter(String::isNotBlank),
                 completedSubtaskIndexesOverride = r.getOrNull(12).orEmpty().takeIf { it.isNotBlank() }?.split("|")?.mapNotNull(String::toIntOrNull)?.toSet(),
-                reminderLabelOverride = r.getOrNull(13).orEmpty().ifBlank { null },
+                reminderLabelOverride = r.getOrNull(13).orEmpty().takeIf { it.isNotBlank() },
                 reminderEnabledOverride = reminderEnabled
             )
         }.toMap() else base.occurrenceOverrides
