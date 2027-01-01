@@ -86,7 +86,15 @@ fun CalendarScreen(
     var currentMonth by remember { mutableStateOf(YearMonth.from(LocalDate.now())) }
     val displayMonth = if (mode == "Month") currentMonth else YearMonth.from(selectedDate)
     var dragTotal by remember { mutableFloatStateOf(0f) }
-    val selectedDayTasks = remember(selectedDateIso) { tasksForDate(selectedDateIso) }
+    val selectedDayTasks = remember(selectedDateIso, tasksForDate) { tasksForDate(selectedDateIso) }
+    val tasksForMonth = remember(displayMonth, tasksForDate) {
+        val first = displayMonth.atDay(1)
+        val gridStart = first.minusDays((first.dayOfWeek.value - 1).toLong())
+        (0 until 42).flatMap { offset -> tasksForDate(gridStart.plusDays(offset.toLong()).toString()) }
+    }
+    val tasksForWeek = remember(selectedDate, tasksForDate) {
+        (-3..3).flatMap { offset -> tasksForDate(selectedDate.plusDays(offset.toLong()).toString()) }
+    }
     val holidayDates = remember(holidayItems) { holidayItems.map { it.dateIso }.toSet() }
     val eventDatesMmDd = remember(events, displayMonth) { events.filter { event -> event.dateIso.length >= 10 && (event.annual || event.dateIso.substring(0, 7) == displayMonth.toString()) }.map { it.dateIso.substring(5, 10) }.toSet() }
     val selectedDayHolidays = remember(holidayItems, selectedDateIso) {
@@ -193,7 +201,7 @@ fun CalendarScreen(
                         MonthGridView(
                             month = monthTarget,
                             selectedDateIso = selectedDateIso,
-                            tasks = tasks,
+                            tasks = tasksForMonth,
                             holidays = holidayDates,
                             eventDatesMmDd = eventDatesMmDd,
                             onSelectDate = { iso -> currentMonth = YearMonth.from(LocalDate.parse(iso)); onSelectDate(iso) }
@@ -202,7 +210,7 @@ fun CalendarScreen(
                 } else {
                     WeekScheduleListView(
                         startDate = selectedDate.minusDays(3),
-                        tasks = tasks,
+                        tasks = tasksForWeek,
                         onOpenDay = onOpenDay
                     )
                 }
@@ -317,7 +325,7 @@ private fun MonthGridView(
                     val selected = iso == selectedDateIso
                     val isHoliday = iso in holidays || (d.monthValue == 1 && d.dayOfMonth == 26)
                     val hasEvent = iso.length >= 10 && iso.substring(5, 10) in eventDatesMmDd
-                    val dayTasks = tasksForDate(iso)
+                    val dayTasks = tasks.filter { it.dateIso == iso }
                     val hasTasks = dayTasks.isNotEmpty()
                     val progressFraction = if (hasTasks) {
                         dayTasks.count { it.isDone }.toFloat() / dayTasks.size.toFloat()
