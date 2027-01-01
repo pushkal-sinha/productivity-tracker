@@ -258,6 +258,13 @@ object MyDayStoreEngine {
                     title = ov.titleOverride ?: base.title,
                     start = ov.startOverride ?: base.start,
                     end = ov.endOverride ?: base.end,
+                    category = ov.categoryOverride ?: base.category,
+                    highPriority = ov.highPriorityOverride ?: base.highPriority,
+                    notes = ov.notesOverride ?: base.notes,
+                    subtasks = ov.subtasksOverride ?: base.subtasks,
+                    completedSubtaskIndexes = ov.completedSubtaskIndexesOverride ?: base.completedSubtaskIndexes,
+                    reminderLabel = ov.reminderLabelOverride ?: base.reminderLabel,
+                    reminderEnabled = ov.reminderEnabledOverride ?: base.reminderEnabled,
                     isDone = ov.completed,
                     completedAtIso = ov.completedAtIso
                 )
@@ -324,14 +331,20 @@ object MyDayStoreEngine {
 
         if (existing != null && existing.recurrence.type != RecurrenceType.NONE && editScope == EditScope.THIS_OCCURRENCE) {
             val key = occurrenceKey(existing.id, incoming.dateIso)
-            val updatedOv = OccurrenceOverride(
-                seriesId = existing.id,
-                dateIso = incoming.dateIso,
+            val previousOverride = state.occurrenceOverrides[key] ?: OccurrenceOverride(existing.id, incoming.dateIso)
+            val updatedOv = previousOverride.copy(
                 completed = incoming.isDone,
                 completedAtIso = if (incoming.isDone) (incoming.completedAtIso ?: now) else null,
                 titleOverride = incoming.title.trim(),
                 startOverride = incoming.start,
                 endOverride = incoming.end,
+                categoryOverride = incoming.category,
+                highPriorityOverride = incoming.highPriority,
+                notesOverride = incoming.notes,
+                subtasksOverride = incoming.subtasks,
+                completedSubtaskIndexesOverride = incoming.completedSubtaskIndexes,
+                reminderLabelOverride = incoming.reminderLabel,
+                reminderEnabledOverride = incoming.reminderEnabled,
                 deleted = false
             )
             val nextQueue = state.syncQueue + SyncQueueItem(
@@ -472,6 +485,13 @@ object MyDayStoreEngine {
                 titleOverride = currentOv?.titleOverride,
                 startOverride = currentOv?.startOverride,
                 endOverride = currentOv?.endOverride,
+                categoryOverride = currentOv?.categoryOverride,
+                highPriorityOverride = currentOv?.highPriorityOverride,
+                notesOverride = currentOv?.notesOverride,
+                subtasksOverride = currentOv?.subtasksOverride,
+                completedSubtaskIndexesOverride = currentOv?.completedSubtaskIndexesOverride,
+                reminderLabelOverride = currentOv?.reminderLabelOverride,
+                reminderEnabledOverride = currentOv?.reminderEnabledOverride,
                 deleted = false
             )
             state.copy(occurrenceOverrides = state.occurrenceOverrides + (key to nextOv))
