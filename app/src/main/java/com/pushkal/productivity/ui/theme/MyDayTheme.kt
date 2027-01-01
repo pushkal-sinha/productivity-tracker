@@ -29,11 +29,12 @@ data class ThemePreset(
 )
 
 val MyDayThemes = listOf(
-    // Expense-tracker palette: saturated category accents, restrained neutral surfaces.
     ThemePreset("Forest", "#174B3A", "#246B52", "#F5F7F6", "#8FBF45"),
     ThemePreset("Blue", "#1C7ED6", "#1864AB", "#F4F7FA", "#1C7ED6"),
-    ThemePreset("Purple", "#8E44D6", "#7040A8", "#F7F5FA", "#8E44D6"),
-    ThemePreset("Teal", "#0C9B9B", "#087F8C", "#F3F8F8", "#0C9B9B")
+    ThemePreset("Purple", "#7040A8", "#563080", "#F7F5FA", "#8E44D6"),
+    ThemePreset("Teal", "#087F8C", "#06636D", "#F3F8F8", "#0C9B9B"),
+    ThemePreset("Crimson", "#B4233A", "#861B2C", "#FAF5F6", "#DC143C"),
+    ThemePreset("Midnight", "#0A1A2F", "#1D4ED8", "#F4F6F9", "#0D9488")
 )
 
 @Immutable
