@@ -463,6 +463,7 @@ fun TaskEditorDialog(
                                                     repeatDays = repeatDays,
                                                     recurrence = recurrence,
                                                     reminderLabel = finalReminder,
+                                                    reminderEnabled = finalReminder != "Off",
                                                     autoComplete = autoComplete
                                                 )
                                             )
