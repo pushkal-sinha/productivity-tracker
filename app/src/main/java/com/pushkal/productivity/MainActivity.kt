@@ -179,12 +179,42 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
+    // Request from the resumed activity, independently of data loading and onboarding.
+    private var notificationRequestChecked = false
+
+    override fun onPostResume() {
+        super.onPostResume()
+        if (notificationRequestChecked) return
+        notificationRequestChecked = true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val permissionPrefs = getSharedPreferences("notification_permission", MODE_PRIVATE)
+        if (!permissionPrefs.getBoolean("requested", false)) {
+            permissionPrefs.edit().putBoolean("requested", true).apply()
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7421)
+        }
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 7421) return
+        if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        if (isFinishing || isDestroyed) return
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Enable reminders")
+            .setMessage("Allow notifications in Android settings to receive task and event reminders.")
+            .setPositiveButton("Open settings") { _, _ ->
+                val intent = android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                runCatching { startActivity(intent) }
+            }
+            .setNegativeButton("Not now", null)
+            .show()
     }
 }
 
@@ -247,7 +277,6 @@ private fun MyDayAppRoot(
     var pendingDeleteScopeTask by remember { mutableStateOf<TaskItem?>(null) }
     var pendingOverlapDowntime by remember { mutableStateOf<DowntimeItem?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
-    var autoAskedNotificationPermission by remember { mutableStateOf(false) }
 
     // Back handler priority: popovers -> dialogs -> route
     BackHandler(enabled = showAddMenu || showMoreMenu || showTaskEditor || showHolidaysDialog || showDowntimeDialog || showMovieDialog || showBookDialog || editingMovie != null || editingBook != null || deleteTaskCandidate != null || deleteMovieId != null || deleteBookId != null || pendingScopeTask != null || pendingDeleteScopeTask != null || pendingOverlapDowntime != null || currentRoute != AppRoute.HOME) {
@@ -548,22 +577,7 @@ private fun MyDayAppRoot(
                 "my_day_reminders", "Reminders", android.app.NotificationManager.IMPORTANCE_DEFAULT
             ).apply { description = "Task and event reminders" })
         }
-        if (storeState.status == StoreStatus.READY && !autoAskedNotificationPermission) {
-            autoAskedNotificationPermission = true
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val grantedNow = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                if (!grantedNow) {
-                    runCatching {
-                        requestNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }.onFailure {
-                        statusMessage = "Enable notifications in Android Settings → App info → Notifications."
-                    }
-                }
-            }
-        }
+
     }
 
     LaunchedEffect(statusMessage) {
