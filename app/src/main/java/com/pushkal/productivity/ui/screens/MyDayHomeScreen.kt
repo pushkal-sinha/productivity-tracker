@@ -1258,26 +1258,26 @@ private fun PinnedDayCell(
     val c = LocalMyDayColors.current
     val holidayTone = Color(0xFFFFA8A8)
     val weekdayColor = when {
-        day.isSelected -> Color.White
+        day.isSelected -> Color(0xFFD4FF48)
         isHoliday -> holidayTone
         onHeroGradient -> Color.White.copy(alpha = 0.85f)
         else -> c.mute
     }
     val dayNumColor = when {
-        day.isSelected && isHoliday -> c.forest
-        day.isSelected -> c.ink
+        day.isSelected && isHoliday -> Color(0xFF15352D)
+        day.isSelected -> Color(0xFF15352D)
         isHoliday -> holidayTone
         onHeroGradient -> Color.White
         else -> c.ink
     }
-    val selectedCardBg = if (onHeroGradient) c.paper else c.card
+    val selectedCardBg = Color(0xFFF8F7F3)
     val cellScale by animateFloatAsState(
         targetValue = if (day.isSelected) 1.05f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "dayCellScale"
     )
     val animatedHeaderBg by animateColorAsState(
-        targetValue = if (day.isSelected) c.forest else Color.Transparent,
+        targetValue = if (day.isSelected) Color(0xFF15352D) else Color.Transparent,
         animationSpec = tween(220),
         label = "dayHeaderBg"
     )
