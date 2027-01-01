@@ -615,8 +615,15 @@ private fun MyDayAppRoot(
 
                         AppRoute.POMODORO -> PomodoroScreen(
                             sessions = storeState.focusSessions,
+                            activeTimer = storeState.activeFocusTimer,
+                            onActiveTimerChange = { timer ->
+                                onUpdateStore(storeState.copy(activeFocusTimer = timer))
+                            },
                             onSessionComplete = { session ->
-                                onUpdateStore(storeState.copy(focusSessions = storeState.focusSessions + session))
+                                onUpdateStore(storeState.copy(
+                                    focusSessions = storeState.focusSessions + session,
+                                    activeFocusTimer = null
+                                ))
                             }
                         )
 
