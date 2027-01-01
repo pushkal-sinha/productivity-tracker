@@ -156,7 +156,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                             } else {
                                 SystemBarStyle.dark(AndroidColor.TRANSPARENT)
                             },
-                            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                            navigationBarStyle = if (darkIcons) {
+                                SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                            } else {
+                                SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                            }
                         )
                     }
                 )
