@@ -270,6 +270,7 @@ class WorkbookAutoSyncWorker(
             return@withContext if (runAttemptCount < 3) Result.retry() else Result.failure()
         }
         val syncedAt = MyDayStoreEngine.nowIso()
+        val exportedQueueIds = state.syncQueue.map { it.id }.toSet()
         val exportState = state.copy(syncQueue = emptyList(), lastWorkbookSyncIso = syncedAt)
         val writeResult = WorkbookSyncManager.writeWorkbookToUri(
             applicationContext,
@@ -279,7 +280,15 @@ class WorkbookAutoSyncWorker(
         if (writeResult.isFailure) {
             return@withContext if (runAttemptCount < 5) Result.retry() else Result.failure()
         }
-        MyDayPersistence.saveState(applicationContext, exportState)
+        // Never overwrite newer app edits with the snapshot that was being exported.
+        val latestState = MyDayPersistence.loadState(applicationContext).getOrElse {
+            return@withContext Result.retry()
+        }
+        val reconciled = latestState.copy(
+            syncQueue = latestState.syncQueue.filterNot { it.id in exportedQueueIds },
+            lastWorkbookSyncIso = syncedAt
+        )
+        MyDayPersistence.saveState(applicationContext, reconciled)
         Result.success()
     }
 }
