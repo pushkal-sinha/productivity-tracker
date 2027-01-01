@@ -229,19 +229,23 @@ private fun MyDayAppRoot(
     var autoAskedNotificationPermission by remember { mutableStateOf(false) }
 
     // Back handler priority: popovers -> dialogs -> route
-    BackHandler(enabled = showAddMenu || showMoreMenu || showTaskEditor || showHolidaysDialog || showDowntimeDialog || showMovieDialog || editingMovie != null || editingBook != null || deleteTaskCandidate != null || pendingDeleteScopeTask != null || currentRoute != AppRoute.HOME) {
+    BackHandler(enabled = showAddMenu || showMoreMenu || showTaskEditor || showHolidaysDialog || showDowntimeDialog || showMovieDialog || showBookDialog || editingMovie != null || editingBook != null || deleteTaskCandidate != null || deleteMovieId != null || deleteBookId != null || pendingScopeTask != null || pendingDeleteScopeTask != null || pendingOverlapDowntime != null || currentRoute != AppRoute.HOME) {
         when {
             showAddMenu -> showAddMenu = false
             showMoreMenu -> showMoreMenu = false
             showTaskEditor -> { showTaskEditor = false; editingTask = null }
             showHolidaysDialog -> showHolidaysDialog = false
-            showDowntimeDialog -> { showDowntimeDialog = false; editingDowntime = null; editingDowntime = null }
+            showDowntimeDialog -> { showDowntimeDialog = false; editingDowntime = null }
             showMovieDialog -> showMovieDialog = false
             showBookDialog -> showBookDialog = false
             editingMovie != null -> editingMovie = null
             editingBook != null -> editingBook = null
             deleteTaskCandidate != null -> deleteTaskCandidate = null
+            deleteMovieId != null -> deleteMovieId = null
+            deleteBookId != null -> deleteBookId = null
+            pendingScopeTask != null -> pendingScopeTask = null
             pendingDeleteScopeTask != null -> pendingDeleteScopeTask = null
+            pendingOverlapDowntime != null -> pendingOverlapDowntime = null
             currentRoute != AppRoute.HOME -> currentRoute = AppRoute.HOME
         }
     }
