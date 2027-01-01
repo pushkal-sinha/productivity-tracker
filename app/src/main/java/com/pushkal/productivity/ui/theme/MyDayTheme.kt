@@ -29,12 +29,12 @@ data class ThemePreset(
 )
 
 val MyDayThemes = listOf(
-    ThemePreset("Sage", "#23483B", "#5D9277", "#F5F8F4", "#B7D98B"),
-    ThemePreset("Ocean", "#17445B", "#3989A4", "#F2F8FA", "#82D6D0"),
-    ThemePreset("Lavender", "#44386A", "#8878B8", "#F7F5FC", "#C5B8F1"),
-    ThemePreset("Terracotta", "#713F35", "#B96E55", "#FBF5F1", "#E9B18D"),
-    ThemePreset("Blush", "#704456", "#B9788C", "#FBF5F7", "#E9B9C8"),
-    ThemePreset("Slate", "#35465B", "#71869E", "#F4F7FA", "#A9C6E5"),
+    ThemePreset("Sage", "#087F5B", "#20A879", "#F1FBF6", "#B7F34A"),
+    ThemePreset("Ocean", "#075985", "#0891B2", "#EFFBFF", "#22D3EE"),
+    ThemePreset("Lavender", "#6D28D9", "#A855F7", "#F8F3FF", "#D8B4FE"),
+    ThemePreset("Terracotta", "#C2410C", "#EA580C", "#FFF7ED", "#FDBA74"),
+    ThemePreset("Blush", "#BE185D", "#EC4899", "#FFF1F7", "#FDA4AF"),
+    ThemePreset("Slate", "#1D4ED8", "#3B82F6", "#EFF6FF", "#93C5FD"),
     ThemePreset("Monochrome", "#30343B", "#68717D", "#F6F7F8", "#C4CBD4")
 )
 
@@ -87,15 +87,15 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
 
     return if (isDark) {
         // Use a consistent neutral charcoal canvas; theme colors are accents, not the whole background.
-        val darkPrimary = lerp(Color(0xFF2A3B3E), primary, 0.42f)
+        val darkPrimary = lerp(Color(0xFF202A35), primary, 0.72f)
         MyDayColors(
             forest = darkPrimary,
-            second = lerp(Color(0xFF40585B), secondary, 0.35f),
-            paper = Color(0xFF151C20),
-            card = Color(0xFF222C31),
+            second = lerp(Color(0xFF263746), secondary, 0.68f),
+            paper = lerp(Color(0xFF111827), primary, 0.10f),
+            card = lerp(Color(0xFF1F2937), secondary, 0.10f),
             ink = Color(0xFFF3F6F5),
             mute = Color(0xFFACBAB6),
-            lime = lerp(accent, Color.White, 0.16f),
+            lime = lerp(accent, Color.White, 0.24f),
             onAccent = Color(0xFF17201B),
             isDark = true
         )
