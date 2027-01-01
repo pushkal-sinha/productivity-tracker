@@ -565,6 +565,8 @@ fun DowntimeScreen(
     onEditDowntime: (DowntimeItem) -> Unit = {},
     onCycleMovieStatus: (String) -> Unit = {},
     onCycleBookStatus: (String) -> Unit = {},
+    onEditMovie: (WatchlistItem) -> Unit = {},
+    onEditBook: (BookItem) -> Unit = {},
     onDeleteMovie: (String) -> Unit = {},
     onDeleteBook: (String) -> Unit = {},
     onDeleteDowntime: (String) -> Unit = {}
@@ -663,6 +665,7 @@ fun DowntimeScreen(
                                     Text(m.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                     Text("${m.mediaType} · ${m.status}${if (m.finishedAtIso != null) " · Finished" else ""}", color = c.mute, fontSize = 12.sp)
                                 }
+                                Text("Edit", color = c.second, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onEditMovie(m) }.padding(horizontal = 6.dp))
                                 Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = c.mute, modifier = Modifier.clickable { onDeleteMovie(m.id) })
                             }
                         }
@@ -694,6 +697,7 @@ fun DowntimeScreen(
                                     Text(b.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                     Text("${b.author.ifBlank { "Author" }} · ${b.status}${if (b.finishedAtIso != null) " · Finished" else ""}", color = c.mute, fontSize = 12.sp)
                                 }
+                                Text("Edit", color = c.second, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onEditBook(b) }.padding(horizontal = 6.dp))
                                 Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = c.mute, modifier = Modifier.clickable { onDeleteBook(b.id) })
                             }
                         }
