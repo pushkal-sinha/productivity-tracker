@@ -29,7 +29,10 @@ import android.widget.EditText
 import android.widget.Toast
 import android.graphics.Color
 import android.view.Window
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
 import androidx.core.view.WindowCompat
 import android.util.Base64
@@ -38,7 +41,7 @@ import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private lateinit var webView: WebView
     private var pendingSnapshot: String = ""
     private var pendingSheetMode: String = "import"
@@ -205,13 +208,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun createSpreadsheet() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-            addFlags(
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
-                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
-            )
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            putExtra(Intent.EXTRA_TITLE, "Productivity Tracker.xlsx")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         startActivityForResult(intent, createNewSheet)
     }
@@ -236,18 +237,7 @@ class MainActivity : ComponentActivity() {
 
         Thread {
             val result = runCatching {
-                val workbookUri = if (requestCode == createNewSheet) {
-                    val folder = DocumentFile.fromTreeUri(this, uri)
-                        ?: error("The selected folder is not available.")
-                    require(folder.isDirectory) { "Choose a folder for the new workbook." }
-                    require(folder.findFile("Productivity Tracker.xlsx") == null) {
-                        "A Productivity Tracker.xlsx already exists in this folder. Import it or choose another folder."
-                    }
-                    folder.createFile(
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        "Productivity Tracker.xlsx"
-                    )?.uri ?: error("Could not create the workbook in the selected folder.")
-                } else uri
+                val workbookUri = uri
 
                 val tasks = if (requestCode == createNewSheet) {
                     SheetSync.parseTasks(pendingSnapshot).also {
@@ -340,8 +330,12 @@ class MainActivity : ComponentActivity() {
                 hint = "Enter current PIN"
                 inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
             }
-            AlertDialog.Builder(this).setTitle("Disable app lock").setMessage("Enter your current PIN to disable the app lock.")
-                .setView(input).setNegativeButton("Cancel", null).setPositiveButton("Disable") { _, _ ->
+            AlertDialog.Builder(this).setTitle("Manage app lock")
+                .setMessage("Enter your current PIN to change biometric settings or disable the lock.")
+                .setView(input).setNegativeButton("Cancel", null).setNeutralButton("Biometric settings") { _, _ ->
+                    if (verifyPin(input.text.toString())) showBiometricSettings()
+                    else Toast.makeText(this, "Incorrect PIN.", Toast.LENGTH_SHORT).show()
+                }.setPositiveButton("Disable lock") { _, _ ->
                     if (verifyPin(input.text.toString())) {
                         getSharedPreferences("myday", MODE_PRIVATE).edit().clear().apply()
                         Toast.makeText(this, "App lock disabled.", Toast.LENGTH_SHORT).show()
@@ -377,8 +371,46 @@ class MainActivity : ComponentActivity() {
                         .putString("pin_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
                         .putString("pin_hash", derivePinHash(pin, salt)).apply()
                     Toast.makeText(this, "App lock enabled.", Toast.LENGTH_SHORT).show()
+                    showBiometricSettings()
                 }
             }.show()
+    }
+
+    private fun isBiometricAvailable(): Boolean =
+        BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+
+    private fun isBiometricEnabled(): Boolean =
+        getSharedPreferences("myday", MODE_PRIVATE).getBoolean("biometric_enabled", false)
+
+    private fun showBiometricSettings() {
+        val available = isBiometricAvailable()
+        val checked = booleanArrayOf(isBiometricEnabled())
+        AlertDialog.Builder(this).setTitle("Biometric unlock")
+            .setMessage(if (available) "Use your fingerprint or supported biometric to unlock. Your PIN remains available as a fallback." else "Set up a strong biometric on this device to enable biometric unlock.")
+            .setMultiChoiceItems(arrayOf("Enable biometric unlock"), checked) { _, _, value -> checked[0] = value }
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                if (checked[0] && !available) Toast.makeText(this, "Biometrics are not enrolled or supported on this device.", Toast.LENGTH_LONG).show()
+                else {
+                    getSharedPreferences("myday", MODE_PRIVATE).edit().putBoolean("biometric_enabled", checked[0]).apply()
+                    Toast.makeText(this, if (checked[0]) "Biometric unlock enabled." else "Biometric unlock disabled.", Toast.LENGTH_SHORT).show()
+                }
+            }.show()
+    }
+
+    private fun launchBiometric(onSuccess: () -> Unit, onFallback: () -> Unit) {
+        if (!isBiometricEnabled() || !isBiometricAvailable()) { onFallback(); return }
+        val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onSuccess()
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    if (errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON && errorCode != BiometricPrompt.ERROR_USER_CANCELED && errorCode != BiometricPrompt.ERROR_CANCELED)
+                        Toast.makeText(this@MainActivity, errString, Toast.LENGTH_SHORT).show()
+                    onFallback()
+                }
+            })
+        prompt.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("Unlock Productivity Tracker")
+            .setSubtitle("Verify your identity to continue").setNegativeButtonText("Use PIN").build())
     }
 
     private fun requestNotificationPermissionAndSchedule(payload: String) {
@@ -497,14 +529,19 @@ class MainActivity : ComponentActivity() {
 
     private fun showUnlockAfterBackground() {
         if (!isPinEnabled() || !needsUnlockAfterBackground) return
+        launchBiometric({ needsUnlockAfterBackground = false }, { showPinUnlockDialog(true) })
+    }
+
+    private fun showPinUnlockDialog(afterBackground: Boolean) {
         val input = EditText(this).apply {
             hint = "Enter PIN"
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
         }
-        AlertDialog.Builder(this).setTitle("My Day is locked").setMessage("Enter your PIN to continue.")
+        AlertDialog.Builder(this).setTitle("Productivity Tracker is locked").setMessage("Enter your PIN to continue.")
             .setView(input).setCancelable(false).setPositiveButton("Unlock") { _, _ ->
-                if (verifyPin(input.text.toString())) needsUnlockAfterBackground = false
-                else { Toast.makeText(this, "Incorrect PIN.", Toast.LENGTH_SHORT).show(); showUnlockAfterBackground() }
+                if (verifyPin(input.text.toString())) {
+                    if (afterBackground) needsUnlockAfterBackground = false else openApp()
+                } else { Toast.makeText(this, "Incorrect PIN.", Toast.LENGTH_SHORT).show(); showPinUnlockDialog(afterBackground) }
             }.setNegativeButton("Exit") { _, _ -> finish() }.show()
     }
 
@@ -522,26 +559,7 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("myday", MODE_PRIVATE).contains("pin_hash")
 
     private fun requestUnlock(): Boolean {
-        val input = EditText(this).apply {
-            hint = "Enter PIN"
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
-                android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-        }
-        AlertDialog.Builder(this)
-            .setTitle("My Day is locked")
-            .setMessage("Enter your security PIN to continue.")
-            .setView(input)
-            .setCancelable(false)
-            .setPositiveButton("Unlock") { _, _ ->
-                if (verifyPin(input.text.toString())) {
-                    openApp()
-                } else {
-                    Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
-                    requestUnlock()
-                }
-            }
-            .setNegativeButton("Exit") { _, _ -> finish() }
-            .show()
+        launchBiometric({ openApp() }, { showPinUnlockDialog(false) })
         return false
     }
 
