@@ -65,6 +65,8 @@ import androidx.compose.ui.window.Dialog
 import com.pushkal.productivity.ui.model.AppRoute
 import com.pushkal.productivity.ui.model.DowntimeItem
 import com.pushkal.productivity.ui.model.TaskItem
+import com.pushkal.productivity.ui.model.RecurrenceRule
+import com.pushkal.productivity.ui.model.RecurrenceType
 import com.pushkal.productivity.ui.model.WatchlistItem
 import com.pushkal.productivity.ui.theme.LocalMyDayColors
 
@@ -321,7 +323,7 @@ fun TaskEditorDialog(
                                 Text("Schedule and reminders", color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                                 Text("Repeat", color = c.mute, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf("Never", "Weekdays", "Weekends", "Every day").forEach { r ->
+                                    listOf("Never", "Weekdays", "Weekends", "Every day", "Every week", "Every month").forEach { r ->
                                         val active = repeatRule == r
                                         Text(
                                             r,
@@ -419,6 +421,26 @@ fun TaskEditorDialog(
                                             } else {
                                                 reminder
                                             }
+                                            val recurrenceType = when (repeatRule) {
+                                                "Every day" -> RecurrenceType.DAILY
+                                                "Weekdays", "Weekends", "Every week" -> RecurrenceType.WEEKLY
+                                                "Every month" -> RecurrenceType.MONTHLY
+                                                else -> RecurrenceType.NONE
+                                            }
+                                            val recurrenceWeekdays = when (repeatRule) {
+                                                "Weekdays" -> setOf("Mon", "Tue", "Wed", "Thu", "Fri")
+                                                "Weekends" -> setOf("Sat", "Sun")
+                                                "Every week" -> repeatDays.ifEmpty {
+                                                    setOf(java.time.LocalDate.parse(startDate).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH))
+                                                }
+                                                else -> emptySet()
+                                            }
+                                            val recurrence = RecurrenceRule(
+                                                type = recurrenceType,
+                                                interval = 1,
+                                                weekdays = recurrenceWeekdays,
+                                                endDateIso = endDate
+                                            )
                                             onSave(
                                                 TaskItem(
                                                     id = editingTask?.id ?: System.currentTimeMillis().toString(),
@@ -435,6 +457,7 @@ fun TaskEditorDialog(
                                                     subtasks = parsedSubtasks,
                                                     repeatRule = repeatRule,
                                                     repeatDays = repeatDays,
+                                                    recurrence = recurrence,
                                                     reminderLabel = finalReminder,
                                                     autoComplete = autoComplete
                                                 )
