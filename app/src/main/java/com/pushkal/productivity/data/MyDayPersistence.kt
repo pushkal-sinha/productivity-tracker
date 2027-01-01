@@ -1,0 +1,170 @@
+package com.pushkal.productivity.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerParameters
+import com.pushkal.productivity.ui.model.AppPreferences
+import com.pushkal.productivity.ui.model.EventItem
+import com.pushkal.productivity.ui.model.HolidayItem
+import com.pushkal.productivity.ui.model.MyDayStoreState
+import com.pushkal.productivity.ui.model.StoreStatus
+import com.pushkal.productivity.ui.model.TaskItem
+import kotlinx.coroutines.flow.first
+import java.time.Duration
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.concurrent.TimeUnit
+
+private val Context.myDayDataStore by preferencesDataStore(name = "my_day_store_prefs")
+
+object MyDayPersistence {
+    private val KEY_PREFS = stringPreferencesKey("prefs_v1")
+    private val KEY_TASKS = stringPreferencesKey("tasks_v1")
+    private val KEY_EVENTS = stringPreferencesKey("events_v1")
+    private val KEY_HOLIDAYS = stringPreferencesKey("holidays_v1")
+
+    suspend fun loadState(context: Context): Result<MyDayStoreState> = runCatching {
+        val prefsMap = context.myDayDataStore.data.first()
+        val rawPrefs = prefsMap[KEY_PREFS]
+        val appPrefs = if (rawPrefs.isNullOrBlank()) {
+            AppPreferences()
+        } else {
+            val parts = rawPrefs.split("|")
+            AppPreferences(
+                themeIndex = parts.getOrNull(0)?.toIntOrNull() ?: 1,
+                colourMode = parts.getOrNull(1) ?: "light",
+                userName = parts.getOrNull(2) ?: "Pushkal",
+                regionCode = parts.getOrNull(3) ?: "IN",
+                use24HourClock = parts.getOrNull(4)?.toBoolean() ?: true,
+                notificationsExplanationShown = parts.getOrNull(5)?.toBoolean() ?: false,
+                notificationsPermissionGranted = parts.getOrNull(6)?.toBoolean() ?: false,
+                appLockEnabled = parts.getOrNull(7)?.toBoolean() ?: false,
+                biometricAuthEnabled = parts.getOrNull(8)?.toBoolean() ?: true
+            )
+        }
+        val tasks = prefsMap[KEY_TASKS].orEmpty()
+            .lineSequence()
+            .filter { it.isNotBlank() }
+            .mapNotNull { line ->
+                val p = line.split("\t")
+                if (p.size < 7) null else TaskItem(
+                    id = p[0],
+                    title = p[1],
+                    dateIso = p[2],
+                    start = p[3],
+                    end = p[4],
+                    durationLabel = "30 min",
+                    category = p[5],
+                    isDone = p[6].toBoolean(),
+                    reminderEnabled = p.getOrNull(7)?.toBoolean() ?: false,
+                    reminderLabel = p.getOrNull(8) ?: "Off"
+                )
+            }.toList()
+
+        val events = prefsMap[KEY_EVENTS].orEmpty()
+            .lineSequence()
+            .filter { it.isNotBlank() }
+            .mapNotNull { line ->
+                val p = line.split("\t")
+                if (p.size < 4) null else EventItem(
+                    id = p[0],
+                    kind = p[1],
+                    name = p[2],
+                    dateIso = p[3],
+                    reminderEnabled = p.getOrNull(4)?.toBoolean() ?: true,
+                    reminderTime24 = p.getOrNull(5) ?: "09:00"
+                )
+            }.toList()
+
+        val holidays = prefsMap[KEY_HOLIDAYS].orEmpty()
+            .lineSequence()
+            .filter { it.isNotBlank() }
+            .mapNotNull { line ->
+                val p = line.split("\t")
+                if (p.size < 3) null else HolidayItem(
+                    dateIso = p[0],
+                    name = p[1],
+                    kind = p[2],
+                    regionCode = p.getOrNull(3) ?: appPrefs.regionCode,
+                    source = p.getOrNull(4) ?: "PERSONAL"
+                )
+            }.toList()
+
+        MyDayStoreState(
+            status = StoreStatus.READY,
+            preferences = appPrefs,
+            tasks = tasks,
+            events = events,
+            holidays = holidays
+        )
+    }
+
+    suspend fun saveState(context: Context, state: MyDayStoreState) {
+        val p = state.preferences
+        val prefsEncoded = listOf(
+            p.themeIndex,
+            p.colourMode,
+            p.userName.replace("|", " "),
+            p.regionCode,
+            p.use24HourClock,
+            p.notificationsExplanationShown,
+            p.notificationsPermissionGranted,
+            p.appLockEnabled,
+            p.biometricAuthEnabled
+        ).joinToString("|")
+
+        val tasksEncoded = state.tasks.joinToString("\n") { t ->
+            listOf(
+                t.id,
+                t.title.replace("\t", " "),
+                t.dateIso,
+                t.start,
+                t.end,
+                t.category,
+                t.isDone,
+                t.reminderEnabled,
+                t.reminderLabel
+            ).joinToString("\t")
+        }
+        val eventsEncoded = state.events.joinToString("\n") { ev ->
+            listOf(ev.id, ev.kind, ev.name.replace("\t", " "), ev.dateIso, ev.reminderEnabled, ev.reminderTime24).joinToString("\t")
+        }
+        val holidaysEncoded = state.holidays.joinToString("\n") { h ->
+            listOf(h.dateIso, h.name.replace("\t", " "), h.kind, h.regionCode, h.source).joinToString("\t")
+        }
+
+        context.myDayDataStore.edit { store ->
+            store[KEY_PREFS] = prefsEncoded
+            store[KEY_TASKS] = tasksEncoded
+            store[KEY_EVENTS] = eventsEncoded
+            store[KEY_HOLIDAYS] = holidaysEncoded
+        }
+    }
+
+    fun syncReminders(context: Context, state: MyDayStoreState) {
+        val wm = WorkManager.getInstance(context)
+        val entries = MyDayStoreEngine.buildReminderSchedules(state, ZoneId.systemDefault().id)
+        val now = LocalDateTime.now()
+        entries.forEach { entry ->
+            val target = runCatching { LocalDateTime.parse(entry.triggerIso) }.getOrNull() ?: return@forEach
+            val delayMs = Duration.between(now, target).toMillis().coerceAtLeast(0L)
+            val req = OneTimeWorkRequestBuilder<ReminderWorker>()
+                .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                .build()
+            wm.enqueueUniqueWork(entry.id, ExistingWorkPolicy.REPLACE, req)
+        }
+    }
+}
+
+class ReminderWorker(
+    appContext: Context,
+    params: WorkerParameters
+) : Worker(appContext, params) {
+    override fun doWork(): Result = Result.success()
+}

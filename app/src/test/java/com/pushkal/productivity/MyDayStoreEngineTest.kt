@@ -1,0 +1,103 @@
+package com.pushkal.productivity
+
+import com.pushkal.productivity.data.MyDayStoreEngine
+import com.pushkal.productivity.ui.model.AutomationRule
+import com.pushkal.productivity.ui.model.BookItem
+import com.pushkal.productivity.ui.model.EditScope
+import com.pushkal.productivity.ui.model.RecurrenceRule
+import com.pushkal.productivity.ui.model.RecurrenceType
+import com.pushkal.productivity.ui.model.TaskItem
+import com.pushkal.productivity.ui.model.WatchlistItem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class MyDayStoreEngineTest {
+    @Test
+    fun monthlyRecurrenceClampsFebAndLeapYear() {
+        val task = TaskItem(
+            id = "t_m",
+            title = "Monthly review",
+            dateIso = "2027-01-31",
+            start = "09:00",
+            end = "10:00",
+            durationLabel = "1 h",
+            category = "Work",
+            recurrence = RecurrenceRule(type = RecurrenceType.MONTHLY, clampMonthlyToLastDay = true)
+        )
+        val state = MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(task))
+        assertEquals(1, MyDayStoreEngine.tasksForDate(state, "2027-02-28").size)
+        assertEquals(1, MyDayStoreEngine.tasksForDate(state, "2028-02-29").size)
+    }
+
+    @Test
+    fun occurrenceOverridePreservesSeriesId() {
+        val task = TaskItem(
+            id = "t_r",
+            title = "Standup",
+            dateIso = "2027-01-01",
+            start = "09:00",
+            end = "09:15",
+            durationLabel = "15 min",
+            category = "Team",
+            recurrence = RecurrenceRule(type = RecurrenceType.DAILY)
+        )
+        val s0 = MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(task))
+        val s1 = MyDayStoreEngine.upsertTask(s0, task.copy(title = "Special standup", dateIso = "2027-01-03"), EditScope.THIS_OCCURRENCE).getOrThrow()
+        assertEquals("Standup", MyDayStoreEngine.tasksForDate(s1, "2027-01-02").first().title)
+        assertEquals("Special standup", MyDayStoreEngine.tasksForDate(s1, "2027-01-03").first().title)
+    }
+
+    @Test
+    fun automationApprovalIsIdempotent() {
+        val parent = TaskItem("p1", "Parent", "2027-01-02", "", "09:00", "10:00", "1 h", "Work", isDone = false)
+        val child = TaskItem(
+            id = "c1",
+            title = "Child",
+            dateIso = "2027-01-02",
+            start = "10:00",
+            end = "11:00",
+            durationLabel = "1 h",
+            category = "Work",
+            autoComplete = true,
+            automationRule = AutomationRule("r1", "c1", enabled = true, referencedId = "p1", requiresApproval = true)
+        )
+        val s0 = MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(parent, child))
+        val s1 = MyDayStoreEngine.toggleTaskOccurrence(s0, "p1", "2027-01-02")
+        val s2 = MyDayStoreEngine.evaluateAutomations(s1, "TASK_TOGGLE:p1__2027-01-02")
+        assertEquals(1, s2.automationLogs.size)
+        assertFalse(s2.tasks.first { it.id == "c1" }.isDone)
+    }
+
+    @Test
+    fun movieDeletePreservesDowntimeSnapshot() {
+        val movie = WatchlistItem("m1", "Arrival", "Movie", "Sci-Fi", "2016", "", "Watched")
+        val dt = com.pushkal.productivity.ui.model.DowntimeItem("d1", "Movie or show", "Arrival", "2027-01-02", linkedItemId = "m1", linkedItemSnapshotTitle = "Arrival")
+        val s0 = MyDayStoreEngine.initialEmptyState().copy(movies = listOf(movie), downtime = listOf(dt))
+        val s1 = MyDayStoreEngine.deleteMoviePreserveSnapshots(s0, "m1")
+        assertTrue(s1.movies.isEmpty())
+        assertNull(s1.downtime.first().linkedItemId)
+        assertEquals("Arrival", s1.downtime.first().linkedItemSnapshotTitle)
+    }
+
+    @Test
+    fun workbookMergeWorkbookWinsOnMatchingId() {
+        val local = TaskItem("1", "Local", "2027-01-02", "", "09:00", "10:00", "1 h", "Work", isDone = false)
+        val wb = TaskItem("1", "Workbook Title", "2027-01-02", "", "09:00", "10:00", "1 h", "Work", isDone = true)
+        val s0 = MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(local))
+        val s1 = MyDayStoreEngine.mergeWorkbookSnapshot(s0, listOf(wb), emptyList(), emptyList()).getOrThrow()
+        assertEquals("Workbook Title", s1.tasks.first().title)
+        assertTrue(s1.tasks.first().isDone)
+    }
+
+    @Test
+    fun feb29AnnualOccurrenceFallsBackToFeb28InNonLeapYear() {
+        val next = MyDayStoreEngine.nextAnnualOccurrence("2024-02-29", LocalDate.of(2027, 1, 1))
+        assertNotNull(next)
+        assertEquals(LocalDate.of(2027, 2, 28), next)
+    }
+}

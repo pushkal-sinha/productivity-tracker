@@ -1,0 +1,732 @@
+package com.pushkal.productivity.data
+
+import com.pushkal.productivity.ui.model.AppPreferences
+import com.pushkal.productivity.ui.model.AutomationLogEntry
+import com.pushkal.productivity.ui.model.BookItem
+import com.pushkal.productivity.ui.model.DowntimeItem
+import com.pushkal.productivity.ui.model.EditScope
+import com.pushkal.productivity.ui.model.EventItem
+import com.pushkal.productivity.ui.model.GoalItem
+import com.pushkal.productivity.ui.model.HolidayItem
+import com.pushkal.productivity.ui.model.MyDayStoreState
+import com.pushkal.productivity.ui.model.OccurrenceOverride
+import com.pushkal.productivity.ui.model.RecurrenceType
+import com.pushkal.productivity.ui.model.StoreStatus
+import com.pushkal.productivity.ui.model.SyncQueueItem
+import com.pushkal.productivity.ui.model.TaskItem
+import com.pushkal.productivity.ui.model.WatchlistItem
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.YearMonth
+import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+import java.util.UUID
+
+data class TaskValidationErrors(
+    val titleError: String? = null,
+    val dateError: String? = null,
+    val timeError: String? = null,
+    val recurrenceError: String? = null,
+    val automationError: String? = null
+) {
+    val isValid: Boolean
+        get() = titleError == null && dateError == null && timeError == null && recurrenceError == null && automationError == null
+}
+
+data class ReminderScheduleEntry(
+    val id: String,
+    val ownerType: String, // TASK, EVENT, DOWNTIME
+    val ownerId: String,
+    val triggerIso: String,
+    val zoneId: String
+)
+
+object MyDayStoreEngine {
+    fun occurrenceKey(seriesId: String, dateIso: String): String = "${seriesId}__${dateIso}"
+
+    fun nowIso(): String = Instant.now().toString()
+
+    fun newId(prefix: String): String = "${prefix}_${UUID.randomUUID()}"
+
+    fun initialEmptyState(): MyDayStoreState = MyDayStoreState(
+        status = StoreStatus.READY,
+        preferences = AppPreferences(),
+        tasks = emptyList(),
+        holidays = emptyList(),
+        events = emptyList(),
+        goals = emptyList(),
+        downtime = emptyList(),
+        movies = emptyList(),
+        books = emptyList()
+    )
+
+    fun validateTaskStep1(
+        title: String,
+        dateIso: String,
+        startTime24: String,
+        endTime24: String,
+        allowOvernight: Boolean = false
+    ): TaskValidationErrors {
+        val trimmed = title.trim()
+        val titleError = if (trimmed.isEmpty()) "Task name is required." else null
+        val parsedDate = runCatching { LocalDate.parse(dateIso) }.getOrNull()
+        val dateError = if (parsedDate == null) "Enter a valid calendar date (YYYY-MM-DD)." else null
+
+        val s = parseTime24(startTime24)
+        val e = parseTime24(endTime24)
+        val timeError = when {
+            s == null || e == null -> "Enter valid start and end times."
+            !allowOvernight && !e.isAfter(s) -> "End time must be after start time (or enable overnight)."
+            else -> null
+        }
+        return TaskValidationErrors(titleError = titleError, dateError = dateError, timeError = timeError)
+    }
+
+    fun validateTaskStep2(
+        state: MyDayStoreState,
+        taskId: String,
+        recurrenceType: RecurrenceType,
+        interval: Int,
+        weekdays: Set<String>,
+        startDateIso: String,
+        endDateIso: String,
+        autoComplete: Boolean,
+        referencedId: String
+    ): TaskValidationErrors {
+        var recErr: String? = null
+        if (recurrenceType != RecurrenceType.NONE) {
+            if (interval <= 0) recErr = "Repeat interval must be greater than 0."
+            if (recurrenceType == RecurrenceType.WEEKLY && weekdays.isEmpty()) {
+                recErr = "Select at least one weekday for weekly recurrence."
+            }
+            val startD = runCatching { LocalDate.parse(startDateIso) }.getOrNull()
+            val endD = if (endDateIso.isBlank()) null else runCatching { LocalDate.parse(endDateIso) }.getOrNull()
+            if (endDateIso.isNotBlank() && endD == null) {
+                recErr = "End date must be YYYY-MM-DD."
+            } else if (startD != null && endD != null && endD.isBefore(startD)) {
+                recErr = "End date cannot be before start date."
+            }
+        }
+
+        var autoErr: String? = null
+        if (autoComplete && referencedId.isNotBlank()) {
+            if (referencedId == taskId) {
+                autoErr = "Circular dependency is not allowed."
+            } else {
+                val exists = state.tasks.any { it.id == referencedId } ||
+                    state.movies.any { it.id == referencedId } ||
+                    state.books.any { it.id == referencedId } ||
+                    state.downtime.any { it.id == referencedId }
+                if (!exists) autoErr = "Referenced item does not exist."
+            }
+        }
+        return TaskValidationErrors(recurrenceError = recErr, automationError = autoErr)
+    }
+
+    fun parseTime24(value: String): LocalTime? {
+        val parts = value.trim().split(":")
+        if (parts.size != 2) return null
+        val h = parts[0].toIntOrNull()?.takeIf { it in 0..23 } ?: return null
+        val m = parts[1].toIntOrNull()?.takeIf { it in 0..59 } ?: return null
+        return LocalTime.of(h, m)
+    }
+
+    fun isTaskScheduledOn(task: TaskItem, dateIso: String, overrides: Map<String, OccurrenceOverride>): Boolean {
+        val ov = overrides[occurrenceKey(task.id, dateIso)]
+        if (ov?.deleted == true) return false
+        val target = runCatching { LocalDate.parse(dateIso) }.getOrNull() ?: return false
+        val start = runCatching { LocalDate.parse(task.dateIso) }.getOrNull() ?: return false
+        if (target.isBefore(start)) return false
+
+        val rec = task.recurrence
+        if (rec.endDateIso.isNotBlank()) {
+            val end = runCatching { LocalDate.parse(rec.endDateIso) }.getOrNull()
+            if (end != null && target.isAfter(end)) return false
+        }
+
+        return when (rec.type) {
+            RecurrenceType.NONE -> task.dateIso == dateIso
+            RecurrenceType.DAILY -> {
+                val interval = rec.interval.coerceAtLeast(1)
+                val daysDiff = ChronoUnit.DAYS.between(start, target)
+                daysDiff >= 0 && daysDiff % interval == 0L
+            }
+            RecurrenceType.WEEKLY -> {
+                val weekdayLabel = target.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+                val allowed = if (rec.weekdays.isEmpty()) {
+                    setOf(start.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH))
+                } else {
+                    rec.weekdays
+                }
+                weekdayLabel in allowed
+            }
+            RecurrenceType.MONTHLY -> {
+                val requestedDay = start.dayOfMonth
+                val ym = YearMonth.from(target)
+                val effectiveDay = if (rec.clampMonthlyToLastDay) {
+                    requestedDay.coerceAtMost(ym.lengthOfMonth())
+                } else {
+                    requestedDay
+                }
+                target.dayOfMonth == effectiveDay
+            }
+        }
+    }
+
+    fun tasksForDate(state: MyDayStoreState, dateIso: String): List<TaskItem> {
+        return state.tasks
+            .filter { isTaskScheduledOn(it, dateIso, state.occurrenceOverrides) }
+            .map { base ->
+                val ov = state.occurrenceOverrides[occurrenceKey(base.id, dateIso)]
+                if (ov == null) base else base.copy(
+                    dateIso = dateIso,
+                    title = ov.titleOverride ?: base.title,
+                    start = ov.startOverride ?: base.start,
+                    end = ov.endOverride ?: base.end,
+                    isDone = ov.completed,
+                    completedAtIso = ov.completedAtIso
+                )
+            }
+            .sortedBy { it.start }
+    }
+
+    fun nextAnnualOccurrence(dateIso: String, referenceDate: LocalDate = LocalDate.now()): LocalDate? {
+        val orig = runCatching { LocalDate.parse(dateIso) }.getOrNull() ?: return null
+        fun forYear(year: Int): LocalDate {
+            val month = orig.monthValue
+            val day = if (month == 2 && orig.dayOfMonth == 29 && !java.time.Year.isLeap(year.toLong())) {
+                28
+            } else {
+                orig.dayOfMonth.coerceAtMost(YearMonth.of(year, month).lengthOfMonth())
+            }
+            return LocalDate.of(year, month, day)
+        }
+        val candidate = forYear(referenceDate.year)
+        return if (candidate.isBefore(referenceDate)) forYear(referenceDate.year + 1) else candidate
+    }
+
+    fun downtimeForDate(state: MyDayStoreState, dateIso: String): List<DowntimeItem> {
+        return state.downtime
+            .filter { it.dateIso == dateIso }
+            .sortedWith(compareBy<DowntimeItem> { if (it.fullDay) "00:00" else it.startTime }.thenBy { it.name })
+    }
+
+    fun upcomingDowntimePreview(state: MyDayStoreState, dateIso: String): List<DowntimeItem> {
+        val exactDay = state.downtime
+            .filter { !it.isDone && it.dateIso == dateIso }
+            .sortedWith(compareBy<DowntimeItem> { if (it.fullDay) "00:00" else it.startTime }.thenBy { it.name })
+        return if (exactDay.isNotEmpty()) {
+            exactDay.take(3)
+        } else {
+            emptyList()
+        }
+    }
+
+    fun upsertTask(
+        state: MyDayStoreState,
+        incoming: TaskItem,
+        editScope: EditScope = EditScope.THIS_AND_FUTURE
+    ): Result<MyDayStoreState> {
+        val errors = validateTaskStep1(incoming.title, incoming.dateIso, incoming.start, incoming.end, allowOvernight = true)
+        if (errors.titleError != null) return Result.failure(IllegalArgumentException(errors.titleError))
+        if (errors.dateError != null) return Result.failure(IllegalArgumentException(errors.dateError))
+
+        val now = nowIso()
+        val existing = state.tasks.firstOrNull { it.id == incoming.id }
+
+        if (existing != null && existing.recurrence.type != RecurrenceType.NONE && editScope == EditScope.THIS_OCCURRENCE) {
+            val key = occurrenceKey(existing.id, incoming.dateIso)
+            val updatedOv = OccurrenceOverride(
+                seriesId = existing.id,
+                dateIso = incoming.dateIso,
+                completed = incoming.isDone,
+                completedAtIso = if (incoming.isDone) (incoming.completedAtIso ?: now) else null,
+                titleOverride = incoming.title.trim(),
+                startOverride = incoming.start,
+                endOverride = incoming.end,
+                deleted = false
+            )
+            val nextQueue = state.syncQueue + SyncQueueItem(
+                id = newId("sync"),
+                entityType = "OCCURRENCE_OVERRIDE",
+                entityId = key,
+                operation = "UPSERT",
+                version = existing.version + 1,
+                queuedAtIso = now
+            )
+            return Result.success(
+                state.copy(
+                    occurrenceOverrides = state.occurrenceOverrides + (key to updatedOv),
+                    syncQueue = nextQueue
+                )
+            )
+        }
+
+        val saved = incoming.copy(
+            id = existing?.id ?: incoming.id.ifBlank { newId("task") },
+            title = incoming.title.trim(),
+            createdAtIso = existing?.createdAtIso ?: now,
+            updatedAtIso = now,
+            version = (existing?.version ?: 0) + 1
+        )
+        val nextTasks = if (existing != null) {
+            state.tasks.map { if (it.id == saved.id) saved else it }
+        } else {
+            state.tasks + saved
+        }
+        val nextQueue = state.syncQueue + SyncQueueItem(
+            id = newId("sync"),
+            entityType = "TASK",
+            entityId = saved.id,
+            operation = "UPSERT",
+            version = saved.version,
+            queuedAtIso = now
+        )
+        return Result.success(
+            evaluateAutomations(
+                state.copy(tasks = nextTasks, syncQueue = nextQueue),
+                trigger = "TASK_UPSERT:${saved.id}"
+            )
+        )
+    }
+
+    fun toggleTaskOccurrence(
+        state: MyDayStoreState,
+        taskId: String,
+        dateIso: String
+    ): MyDayStoreState {
+        val task = state.tasks.firstOrNull { it.id == taskId } ?: return state
+        val now = nowIso()
+        val key = occurrenceKey(taskId, dateIso)
+
+        val updatedState = if (task.recurrence.type == RecurrenceType.NONE && task.dateIso == dateIso) {
+            val nextDone = !task.isDone
+            val updated = task.copy(
+                isDone = nextDone,
+                completedAtIso = if (nextDone) now else null,
+                updatedAtIso = now,
+                version = task.version + 1
+            )
+            state.copy(tasks = state.tasks.map { if (it.id == taskId) updated else it })
+        } else {
+            val currentOv = state.occurrenceOverrides[key]
+            val nextDone = !(currentOv?.completed ?: task.isDone)
+            val nextOv = OccurrenceOverride(
+                seriesId = taskId,
+                dateIso = dateIso,
+                completed = nextDone,
+                completedAtIso = if (nextDone) now else null,
+                titleOverride = currentOv?.titleOverride,
+                startOverride = currentOv?.startOverride,
+                endOverride = currentOv?.endOverride,
+                deleted = false
+            )
+            state.copy(occurrenceOverrides = state.occurrenceOverrides + (key to nextOv))
+        }
+
+        val reconciledLogs = updatedState.automationLogs.map { log ->
+            if (log.occurrenceKey == key && log.status == "PENDING_APPROVAL") {
+                log.copy(status = "REVERTED", decidedAtIso = now)
+            } else {
+                log
+            }
+        }
+        return evaluateAutomations(
+            updatedState.copy(automationLogs = reconciledLogs),
+            trigger = "TASK_TOGGLE:$key"
+        )
+    }
+
+    fun deleteTask(
+        state: MyDayStoreState,
+        taskId: String,
+        dateIso: String,
+        scope: EditScope = EditScope.THIS_AND_FUTURE
+    ): MyDayStoreState {
+        val task = state.tasks.firstOrNull { it.id == taskId } ?: return state
+        val now = nowIso()
+        if (task.recurrence.type != RecurrenceType.NONE && scope == EditScope.THIS_OCCURRENCE) {
+            val key = occurrenceKey(taskId, dateIso)
+            val ov = (state.occurrenceOverrides[key] ?: OccurrenceOverride(taskId, dateIso)).copy(deleted = true)
+            return state.copy(occurrenceOverrides = state.occurrenceOverrides + (key to ov))
+        }
+        val remainingTasks = state.tasks.filterNot { it.id == taskId }
+        val remainingOverrides = state.occurrenceOverrides.filterValues { it.seriesId != taskId }
+        val queue = state.syncQueue + SyncQueueItem(
+            id = newId("sync"),
+            entityType = "TASK",
+            entityId = taskId,
+            operation = "DELETE",
+            version = task.version + 1,
+            queuedAtIso = now
+        )
+        return state.copy(
+            tasks = remainingTasks,
+            occurrenceOverrides = remainingOverrides,
+            syncQueue = queue
+        )
+    }
+
+    fun evaluateAutomations(state: MyDayStoreState, trigger: String): MyDayStoreState {
+        val now = nowIso()
+        val taskById = state.tasks.associateBy { it.id }
+        val movieIds = state.movies.map { it.id }.toSet()
+        val bookIds = state.books.map { it.id }.toSet()
+        val downtimeIds = state.downtime.map { it.id }.toSet()
+        val existingKeys = state.automationLogs.map { "${it.ruleId}|${it.occurrenceKey}|${it.trigger}" }.toSet()
+
+        val newLogs = mutableListOf<AutomationLogEntry>()
+        val updatedTasks = state.tasks.map { task ->
+            val rule = task.automationRule ?: return@map task
+            if (!rule.enabled || !task.autoComplete) return@map task
+
+            val refId = rule.referencedId
+            val refValid = refId.isBlank() || refId in taskById || refId in movieIds || refId in bookIds || refId in downtimeIds
+            val circular = refId == task.id
+            if (!refValid || circular) {
+                return@map task.copy(
+                    automationRule = rule.copy(
+                        invalidReferenceWarning = if (circular) "Circular dependency detected." else "Referenced record missing."
+                    )
+                )
+            }
+
+            val refTask = taskById[refId]
+            val shouldFire = refTask?.isDone == true && !task.isDone
+            if (!shouldFire) return@map task.copy(automationRule = rule.copy(invalidReferenceWarning = null))
+
+            val occKey = occurrenceKey(task.id, task.dateIso)
+            val idempotencyKey = "${rule.id}|$occKey|$trigger"
+            if (idempotencyKey in existingKeys) return@map task
+
+            if (rule.requiresApproval) {
+                newLogs += AutomationLogEntry(
+                    id = newId("alog"),
+                    ruleId = rule.id,
+                    occurrenceKey = occKey,
+                    trigger = trigger,
+                    status = "PENDING_APPROVAL",
+                    createdAtIso = now
+                )
+                task.copy(automationRule = rule.copy(invalidReferenceWarning = null))
+            } else {
+                newLogs += AutomationLogEntry(
+                    id = newId("alog"),
+                    ruleId = rule.id,
+                    occurrenceKey = occKey,
+                    trigger = trigger,
+                    status = "EXECUTED",
+                    createdAtIso = now,
+                    decidedAtIso = now
+                )
+                task.copy(
+                    isDone = true,
+                    completedAtIso = now,
+                    automationRule = rule.copy(invalidReferenceWarning = null)
+                )
+            }
+        }
+
+        return state.copy(
+            tasks = updatedTasks,
+            automationLogs = state.automationLogs + newLogs
+        )
+    }
+
+    fun setAutomationRuleEnabled(state: MyDayStoreState, taskId: String, enabled: Boolean): MyDayStoreState {
+        val now = nowIso()
+        val nextTasks = state.tasks.map { t ->
+            if (t.id == taskId && t.automationRule != null) {
+                t.copy(
+                    automationRule = t.automationRule.copy(enabled = enabled),
+                    updatedAtIso = now,
+                    version = t.version + 1
+                )
+            } else {
+                t
+            }
+        }
+        val nextState = state.copy(tasks = nextTasks)
+        return if (enabled) evaluateAutomations(nextState, trigger = "RULE_ENABLED:$taskId") else nextState
+    }
+
+    fun decideAutomationLog(state: MyDayStoreState, logId: String, approve: Boolean): MyDayStoreState {
+        val log = state.automationLogs.firstOrNull { it.id == logId } ?: return state
+        val now = nowIso()
+        val nextStatus = if (approve) "APPROVED" else "REJECTED"
+        val nextLogs = state.automationLogs.map {
+            if (it.id == logId) it.copy(status = nextStatus, decidedAtIso = now) else it
+        }
+        val nextTasks = if (!approve) {
+            state.tasks
+        } else {
+            val taskId = log.occurrenceKey.split("__").firstOrNull()
+            state.tasks.map { t ->
+                if (t.id == taskId && !t.isDone) t.copy(isDone = true, completedAtIso = now) else t
+            }
+        }
+        return state.copy(tasks = nextTasks, automationLogs = nextLogs)
+    }
+
+    fun upsertMovie(state: MyDayStoreState, item: WatchlistItem): Result<MyDayStoreState> {
+        if (item.title.trim().isEmpty()) {
+            return Result.failure(IllegalArgumentException("Movie or show title is required."))
+        }
+        val now = nowIso()
+        val existing = state.movies.firstOrNull { it.id == item.id }
+        val finishedAt = if (item.status == "Watched") {
+            existing?.finishedAtIso ?: item.finishedAtIso ?: now
+        } else {
+            null
+        }
+        val saved = item.copy(
+            title = item.title.trim(),
+            finishedAtIso = finishedAt,
+            createdAtIso = existing?.createdAtIso ?: now,
+            updatedAtIso = now,
+            version = (existing?.version ?: 0) + 1
+        )
+        val nextMovies = if (existing != null) state.movies.map { if (it.id == saved.id) saved else it } else state.movies + saved
+        return Result.success(state.copy(movies = nextMovies))
+    }
+
+    fun deleteMoviePreserveSnapshots(state: MyDayStoreState, movieId: String): MyDayStoreState {
+        val target = state.movies.firstOrNull { it.id == movieId }
+        val nextDowntime = state.downtime.map { plan ->
+            if (plan.linkedItemId == movieId) {
+                plan.copy(
+                    linkedItemId = null,
+                    linkedItemSnapshotTitle = plan.linkedItemSnapshotTitle ?: target?.title
+                )
+            } else {
+                plan
+            }
+        }
+        return state.copy(
+            movies = state.movies.filterNot { it.id == movieId },
+            downtime = nextDowntime
+        )
+    }
+
+    fun upsertBook(state: MyDayStoreState, item: BookItem): Result<MyDayStoreState> {
+        if (item.title.trim().isEmpty()) {
+            return Result.failure(IllegalArgumentException("Book title is required."))
+        }
+        val now = nowIso()
+        val existing = state.books.firstOrNull { it.id == item.id }
+        val finishedAt = if (item.status == "Completed") {
+            existing?.finishedAtIso ?: item.finishedAtIso ?: now
+        } else {
+            null
+        }
+        val saved = item.copy(
+            title = item.title.trim(),
+            finishedAtIso = finishedAt,
+            createdAtIso = existing?.createdAtIso ?: now,
+            updatedAtIso = now,
+            version = (existing?.version ?: 0) + 1
+        )
+        val nextBooks = if (existing != null) state.books.map { if (it.id == saved.id) saved else it } else state.books + saved
+        return Result.success(state.copy(books = nextBooks))
+    }
+
+    fun deleteBookPreserveSnapshots(state: MyDayStoreState, bookId: String): MyDayStoreState {
+        val target = state.books.firstOrNull { it.id == bookId }
+        val nextDowntime = state.downtime.map { plan ->
+            if (plan.linkedItemId == bookId) {
+                plan.copy(
+                    linkedItemId = null,
+                    linkedItemSnapshotTitle = plan.linkedItemSnapshotTitle ?: target?.title
+                )
+            } else {
+                plan
+            }
+        }
+        return state.copy(
+            books = state.books.filterNot { it.id == bookId },
+            downtime = nextDowntime
+        )
+    }
+
+    fun upsertDowntime(state: MyDayStoreState, item: DowntimeItem): Result<MyDayStoreState> {
+        if (runCatching { LocalDate.parse(item.dateIso) }.isFailure) {
+            return Result.failure(IllegalArgumentException("Downtime date is required."))
+        }
+        val isLinkedCategory = item.kind == "Movie or show" || item.kind == "Reading"
+        val effectiveTitle = item.name.trim().ifBlank { item.linkedItemSnapshotTitle.orEmpty() }
+        if (effectiveTitle.isBlank()) {
+            return Result.failure(IllegalArgumentException("Downtime title or linked item is required."))
+        }
+        val now = nowIso()
+        val existing = state.downtime.firstOrNull { it.id == item.id }
+        val movedToFuture = existing != null && existing.dateIso < item.dateIso
+        val saved = item.copy(
+            name = effectiveTitle,
+            linkedItemId = if (isLinkedCategory) item.linkedItemId else null,
+            isDone = if (movedToFuture) false else item.isDone,
+            doneAtIso = if (movedToFuture) null else if (item.isDone) (existing?.doneAtIso ?: now) else null,
+            createdAtIso = existing?.createdAtIso ?: now,
+            updatedAtIso = now,
+            version = (existing?.version ?: 0) + 1
+        )
+        val nextList = if (existing != null) state.downtime.map { if (it.id == saved.id) saved else it } else state.downtime + saved
+        return Result.success(state.copy(downtime = nextList))
+    }
+
+    fun toggleDowntimeDone(state: MyDayStoreState, downtimeId: String): MyDayStoreState {
+        val now = nowIso()
+        return state.copy(
+            downtime = state.downtime.map { d ->
+                if (d.id == downtimeId) {
+                    val nextDone = !d.isDone
+                    d.copy(isDone = nextDone, doneAtIso = if (nextDone) now else null, updatedAtIso = now)
+                } else {
+                    d
+                }
+            }
+        )
+    }
+
+    fun deleteDowntime(state: MyDayStoreState, downtimeId: String): MyDayStoreState {
+        return state.copy(downtime = state.downtime.filterNot { it.id == downtimeId })
+    }
+
+    fun mergeWorkbookSnapshot(
+        state: MyDayStoreState,
+        importedTasks: List<TaskItem>,
+        importedHolidays: List<HolidayItem>,
+        importedEvents: List<EventItem>
+    ): Result<MyDayStoreState> {
+        if (importedTasks.any { it.title.isBlank() || runCatching { LocalDate.parse(it.dateIso) }.isFailure }) {
+            return Result.failure(IllegalArgumentException("Invalid workbook snapshot: missing task title or date."))
+        }
+        val taskMap = state.tasks.associateBy { it.id }.toMutableMap()
+        importedTasks.forEach { wbTask ->
+            val current = taskMap[wbTask.id]
+            taskMap[wbTask.id] = wbTask.copy(
+                createdAtIso = current?.createdAtIso ?: wbTask.createdAtIso,
+                updatedAtIso = nowIso(),
+                version = (current?.version ?: 0) + 1
+            )
+        }
+        val mergedHolidays = (state.holidays + importedHolidays).distinctBy { "${it.dateIso}|${it.name.lowercase()}" }
+        val mergedEvents = (state.events + importedEvents).distinctBy { it.id }
+        return Result.success(
+            state.copy(
+                tasks = taskMap.values.toList(),
+                holidays = mergedHolidays,
+                events = mergedEvents,
+                lastWorkbookSyncIso = nowIso()
+            )
+        )
+    }
+
+    fun buildReminderSchedules(state: MyDayStoreState, zoneId: String): List<ReminderScheduleEntry> {
+        val taskReminders = state.tasks
+            .filter { it.reminderEnabled && it.reminderLabel != "Off" }
+            .map { t ->
+                ReminderScheduleEntry(
+                    id = "rem_task_${t.id}",
+                    ownerType = "TASK",
+                    ownerId = t.id,
+                    triggerIso = "${t.dateIso}T${t.start}:00",
+                    zoneId = zoneId
+                )
+            }
+        val eventReminders = state.events
+            .filter { it.reminderEnabled }
+            .map { ev ->
+                val next = nextAnnualOccurrence(ev.dateIso) ?: LocalDate.parse(ev.dateIso)
+                ReminderScheduleEntry(
+                    id = "rem_ev_${ev.id}",
+                    ownerType = "EVENT",
+                    ownerId = ev.id,
+                    triggerIso = "${next}T${ev.reminderTime24}:00",
+                    zoneId = zoneId
+                )
+            }
+        return (taskReminders + eventReminders).distinctBy { it.id }
+    }
+
+    fun detectDowntimeOverlaps(state: MyDayStoreState, candidate: DowntimeItem): List<DowntimeItem> {
+        if (candidate.fullDay) {
+            return state.downtime.filter { it.id != candidate.id && it.dateIso == candidate.dateIso }
+        }
+        val cStart = parseTime24(candidate.startTime) ?: return emptyList()
+        val cDur = parseDurationMinutes(candidate.durationLabel).coerceAtLeast(30)
+        val cEnd = cStart.plusMinutes(cDur.toLong())
+        return state.downtime.filter { existing ->
+            if (existing.id == candidate.id || existing.dateIso != candidate.dateIso) return@filter false
+            if (existing.fullDay) return@filter true
+            val eStart = parseTime24(existing.startTime) ?: return@filter false
+            val eDur = parseDurationMinutes(existing.durationLabel).coerceAtLeast(30)
+            val eEnd = eStart.plusMinutes(eDur.toLong())
+            cStart.isBefore(eEnd) && eStart.isBefore(cEnd)
+        }
+    }
+
+    fun parseDurationMinutes(label: String): Int {
+        val lower = label.lowercase()
+        val hours = Regex("""(\d+)\s*h""").find(lower)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        val mins = Regex("""(\d+)\s*m""").find(lower)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        return hours * 60 + mins
+    }
+
+    fun parseWorkbookRows(csvOrTsv: String): Result<List<TaskItem>> {
+        val lines = csvOrTsv.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.isEmpty()) return Result.failure(IllegalArgumentException("Workbook is empty."))
+        val parsed = mutableListOf<TaskItem>()
+        for ((idx, line) in lines.withIndex()) {
+            val cols = line.split(if (line.contains("\t")) "\t" else ",")
+            if (idx == 0 && cols.firstOrNull()?.equals("ID", ignoreCase = true) == true) continue
+            if (cols.size < 3) return Result.failure(IllegalArgumentException("Row ${idx + 1} is missing required columns."))
+            val id = cols[0].trim().ifBlank { return Result.failure(IllegalArgumentException("Row ${idx + 1} missing ID.")) }
+            val dateIso = cols[1].trim()
+            if (runCatching { LocalDate.parse(dateIso) }.isFailure) {
+                return Result.failure(IllegalArgumentException("Row ${idx + 1} has invalid date '$dateIso'."))
+            }
+            val title = cols[2].trim()
+            if (title.isBlank()) return Result.failure(IllegalArgumentException("Row ${idx + 1} missing task title."))
+            val start = cols.getOrNull(3)?.trim().orEmpty().ifBlank { "09:00" }
+            val end = cols.getOrNull(4)?.trim().orEmpty().ifBlank { "09:30" }
+            val category = cols.getOrNull(5)?.trim().orEmpty().ifBlank { "Work" }
+            val priority = cols.getOrNull(6)?.trim().orEmpty()
+            val notes = cols.getOrNull(7)?.trim().orEmpty()
+            val completed = cols.getOrNull(8)?.trim()?.equals("true", ignoreCase = true) == true ||
+                cols.getOrNull(8)?.trim() == "1"
+            parsed += TaskItem(
+                id = id,
+                title = title,
+                dateIso = dateIso,
+                start = start,
+                end = end,
+                durationLabel = "30 min",
+                category = category,
+                highPriority = priority.equals("high", ignoreCase = true),
+                isDone = completed,
+                notes = notes
+            )
+        }
+        return Result.success(parsed)
+    }
+
+    fun exportWorkbookCsv(state: MyDayStoreState): String {
+        val header = "ID,Date,Task,Start,End,Category,Priority,Notes,Completed"
+        val rows = state.tasks.map { t ->
+            listOf(
+                t.id,
+                t.dateIso,
+                t.title.replace(",", " "),
+                t.start,
+                t.end,
+                t.category,
+                if (t.highPriority) "High" else "Normal",
+                t.notes.replace(",", " "),
+                t.isDone.toString()
+            ).joinToString(",")
+        }
+        return (listOf(header) + rows).joinToString("\n")
+    }
+}

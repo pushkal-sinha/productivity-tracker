@@ -1,0 +1,980 @@
+package com.pushkal.productivity.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pushkal.productivity.ui.components.ConicProgressRing
+import com.pushkal.productivity.ui.model.AppPreferences
+import com.pushkal.productivity.ui.model.AutomationLogEntry
+import com.pushkal.productivity.ui.model.BookItem
+import com.pushkal.productivity.ui.model.DowntimeItem
+import com.pushkal.productivity.ui.model.EventItem
+import com.pushkal.productivity.ui.model.GoalItem
+import com.pushkal.productivity.ui.model.HolidayItem
+import com.pushkal.productivity.ui.model.LeisureTab
+import com.pushkal.productivity.ui.model.TaskItem
+import com.pushkal.productivity.ui.model.WatchlistItem
+import com.pushkal.productivity.ui.theme.LocalMyDayColors
+import com.pushkal.productivity.ui.theme.MyDayThemes
+import kotlinx.coroutines.delay
+
+@Composable
+fun InsightsScreen(
+    tasks: List<TaskItem>,
+    automationLogs: List<AutomationLogEntry> = emptyList(),
+    onDecideLog: (String, Boolean) -> Unit = { _, _ -> },
+    onToggleRuleEnabled: (String, Boolean) -> Unit = { _, _ -> }
+) {
+    val c = LocalMyDayColors.current
+    var selectedCategory by remember { mutableStateOf("All") }
+    val categories = remember(tasks) { listOf("All") + tasks.map { it.category }.distinct() }
+    val filtered = remember(tasks, selectedCategory) {
+        if (selectedCategory == "All") tasks else tasks.filter { it.category == selectedCategory }
+    }
+    val completed = filtered.count { it.isDone }
+    val total = filtered.size
+    val rate = if (total == 0) 0f else (completed.toFloat() / total) * 100f
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(c.paper),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                categories.take(5).forEach { cat ->
+                    val active = cat == selectedCategory
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (active) c.forest else c.card)
+                            .clickable { selectedCategory = cat }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    ) {
+                        Text(cat, color = if (active) Color.White else c.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        item {
+            Surface(shape = RoundedCornerShape(24.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(24.dp))) {
+                Row(
+                    modifier = Modifier.padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    ConicProgressRing(percent = rate, color = c.forest, size = 76.dp, strokeWidth = 8.dp) {
+                        Text("${rate.toInt()}%", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Completion rate · $selectedCategory", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        Text("$completed completed · ${(total - completed).coerceAtLeast(0)} pending", color = c.mute, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+        val pendingLogs = automationLogs.filter { it.status == "PENDING_APPROVAL" }
+        if (pendingLogs.isNotEmpty()) {
+            item {
+                Text("Pending automation approvals", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+            }
+            items(pendingLogs, key = { it.id }) { log ->
+                Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp))) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Rule ${log.ruleId}", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("Occurrence ${log.occurrenceKey}", color = c.mute, fontSize = 11.sp)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Reject", color = c.mute, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onDecideLog(log.id, false) })
+                            Box(
+                                modifier = Modifier.clip(CircleShape).background(c.forest).clickable { onDecideLog(log.id, true) }.padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text("Approve", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val ruleTasks = tasks.filter { it.automationRule != null }
+        if (ruleTasks.isNotEmpty()) {
+            item { Text("Automation rules", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp) }
+            items(ruleTasks, key = { it.id }) { t ->
+                val rule = t.automationRule!!
+                Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp))) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(t.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(rule.conditionSummary, color = c.mute, fontSize = 12.sp)
+                            if (rule.invalidReferenceWarning != null) {
+                                Text(rule.invalidReferenceWarning, color = Color(0xFFD9480F), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Switch(checked = rule.enabled, onCheckedChange = { onToggleRuleEnabled(t.id, it) })
+                    }
+                }
+            }
+        }
+        if (filtered.isEmpty()) {
+            item {
+                Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth()) {
+                    Text("No task occurrences for this filter.", color = c.mute, modifier = Modifier.padding(18.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PomodoroScreen() {
+    val c = LocalMyDayColors.current
+    var secondsLeft by remember { mutableIntStateOf(25 * 60) }
+    var running by remember { mutableStateOf(false) }
+
+    LaunchedEffect(running) {
+        while (running && secondsLeft > 0) {
+            delay(1000L)
+            secondsLeft -= 1
+        }
+        if (secondsLeft == 0) running = false
+    }
+
+    val mins = secondsLeft / 60
+    val secs = secondsLeft % 60
+    val pct = ((25 * 60 - secondsLeft).toFloat() / (25 * 60)) * 100f
+
+    Column(
+        modifier = Modifier.fillMaxSize().background(c.paper).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Spacer(Modifier.height(24.dp))
+        Surface(
+            shape = CircleShape,
+            color = c.card,
+            modifier = Modifier
+                .size(220.dp)
+                .border(1.dp, c.ink.copy(alpha = 0.07f), CircleShape)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                ConicProgressRing(percent = pct, color = c.lime, size = 184.dp, strokeWidth = 10.dp) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(String.format("%02d:%02d", mins, secs), color = c.ink, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(if (running) "DEEP FOCUS" else "READY", color = c.mute, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                modifier = Modifier.clip(CircleShape).background(c.forest).clickable { running = !running }.padding(horizontal = 24.dp, vertical = 12.dp)
+            ) {
+                Text(if (running) "Pause" else "Start focus", color = Color.White, fontWeight = FontWeight.ExtraBold)
+            }
+            Box(
+                modifier = Modifier.clip(CircleShape).background(c.card).clickable { running = false; secondsLeft = 25 * 60 }.padding(horizontal = 20.dp, vertical = 12.dp)
+            ) {
+                Text("Reset", color = c.ink, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+fun PlanScreen(
+    tasks: List<TaskItem>,
+    goals: List<GoalItem>,
+    onAddGoal: (String, String, String) -> Unit
+) {
+    val c = LocalMyDayColors.current
+    var goalTitle by remember { mutableStateOf("") }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(c.paper),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Surface(shape = RoundedCornerShape(22.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Add goal", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    OutlinedTextField(
+                        value = goalTitle,
+                        onValueChange = { goalTitle = it },
+                        label = { Text("Goal title") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    Box(
+                        modifier = Modifier.clip(CircleShape).background(c.forest).clickable {
+                            if (goalTitle.isNotBlank()) {
+                                onAddGoal(goalTitle.trim(), "Growth", "Q1 2027")
+                                goalTitle = ""
+                            }
+                        }.padding(horizontal = 16.dp, vertical = 10.dp)
+                    ) {
+                        Text("Save goal", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+        if (goals.isEmpty()) {
+            item {
+                Text("No goals yet. Add one above to track long-term scope (${tasks.size} tasks active).", color = c.mute, fontSize = 13.sp)
+            }
+        } else {
+            items(goals, key = { it.id }) { g ->
+                Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp))) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(g.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("${g.bucket} · ${g.scope}", color = c.mute, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DowntimeScreen(
+    downtime: List<DowntimeItem>,
+    movies: List<WatchlistItem>,
+    books: List<BookItem>,
+    onOpenPlanSheet: () -> Unit,
+    onOpenMovieSheet: () -> Unit,
+    onOpenBookSheet: () -> Unit,
+    onToggleDowntimeDone: (String) -> Unit = {},
+    onEditDowntime: (DowntimeItem) -> Unit = {},
+    onCycleMovieStatus: (String) -> Unit = {},
+    onCycleBookStatus: (String) -> Unit = {},
+    onDeleteMovie: (String) -> Unit = {},
+    onDeleteBook: (String) -> Unit = {}
+) {
+    val c = LocalMyDayColors.current
+    var tab by remember { mutableStateOf(LeisureTab.DOWNTIME) }
+    var search by remember { mutableStateOf("") }
+    var favouritesOnly by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(c.paper),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LeisureTab.entries.forEach { t ->
+                    val active = tab == t
+                    Box(
+                        modifier = Modifier.clip(CircleShape).background(if (active) c.forest else c.card).clickable { tab = t }.padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text(t.label, color = if (active) Color.White else c.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        if (tab != LeisureTab.DOWNTIME) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        label = { Text("Search") },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = favouritesOnly, onCheckedChange = { favouritesOnly = it })
+                        Text("Fav", color = c.ink, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        when (tab) {
+            LeisureTab.DOWNTIME -> {
+                item {
+                    Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable(onClick = onOpenPlanSheet).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Text("+ Plan downtime", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+                if (downtime.isEmpty()) {
+                    item { Text("No downtime plans scheduled yet.", color = c.mute, fontSize = 13.sp) }
+                } else {
+                    items(downtime, key = { it.id }) { d ->
+                        val title = d.name.ifBlank { d.linkedItemSnapshotTitle ?: d.kind }
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = c.card,
+                            modifier = Modifier.fillMaxWidth().clickable { onEditDowntime(d) }
+                        ) {
+                            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("${d.dateIso} · ${if (d.fullDay) "All day" else d.startTime}", color = c.mute, fontSize = 12.sp)
+                                }
+                                Checkbox(checked = d.isDone, onCheckedChange = { onToggleDowntimeDone(d.id) })
+                            }
+                        }
+                    }
+                }
+            }
+            LeisureTab.MOVIES -> {
+                item {
+                    Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable(onClick = onOpenMovieSheet).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Text("+ Add movie or show", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+                val q = search.trim().lowercase()
+                val filtered = movies.filter { m ->
+                    (!favouritesOnly || m.favourite) &&
+                        (q.isBlank() || listOf(m.title, m.genre, m.year, m.notes).any { it.lowercase().contains(q) })
+                }
+                if (filtered.isEmpty()) {
+                    item { Text("No movies match your filters.", color = c.mute, fontSize = 13.sp) }
+                } else {
+                    items(filtered, key = { it.id }) { m ->
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = c.card,
+                            modifier = Modifier.fillMaxWidth().clickable { onCycleMovieStatus(m.id) }
+                        ) {
+                            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(m.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("${m.mediaType} · ${m.status}${if (m.finishedAtIso != null) " · Finished" else ""}", color = c.mute, fontSize = 12.sp)
+                                }
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = c.mute, modifier = Modifier.clickable { onDeleteMovie(m.id) })
+                            }
+                        }
+                    }
+                }
+            }
+            LeisureTab.BOOKS -> {
+                item {
+                    Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable(onClick = onOpenBookSheet).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Text("+ Add book", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+                val q = search.trim().lowercase()
+                val filtered = books.filter { b ->
+                    (!favouritesOnly || b.favourite) &&
+                        (q.isBlank() || listOf(b.title, b.author, b.genre, b.year, b.notes).any { it.lowercase().contains(q) })
+                }
+                if (filtered.isEmpty()) {
+                    item { Text("No books match your filters.", color = c.mute, fontSize = 13.sp) }
+                } else {
+                    items(filtered, key = { it.id }) { b ->
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = c.card,
+                            modifier = Modifier.fillMaxWidth().clickable { onCycleBookStatus(b.id) }
+                        ) {
+                            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(b.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("${b.author.ifBlank { "Author" }} · ${b.status}${if (b.finishedAtIso != null) " · Finished" else ""}", color = c.mute, fontSize = 12.sp)
+                                }
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = c.mute, modifier = Modifier.clickable { onDeleteBook(b.id) })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun EventsScreen(
+    events: List<EventItem>,
+    onAddEvent: (String, String, String) -> Unit
+) {
+    val c = LocalMyDayColors.current
+    var kind by remember { mutableStateOf("Birthday") }
+    var name by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf("2027-01-02") }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(c.paper),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Surface(shape = RoundedCornerShape(22.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Add special date", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Birthday", "Anniversary").forEach { k ->
+                            val active = kind == k
+                            Box(modifier = Modifier.clip(CircleShape).background(if (active) c.forest else c.paper).clickable { kind = k }.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                Text(k, color = if (active) Color.White else c.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Person or event name") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+                    OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+                    Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable {
+                        if (name.isNotBlank() && date.length >= 10) {
+                            onAddEvent(kind, name.trim(), date.trim())
+                            name = ""
+                        }
+                    }.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Text("Save event", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+        if (events.isEmpty()) {
+            item { Text("No special dates saved.", color = c.mute, fontSize = 13.sp) }
+        } else {
+            items(events, key = { it.id }) { ev ->
+                Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp))) {
+                    Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text("${ev.name}'s ${ev.kind}", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("${ev.dateIso} · Reminder ${ev.reminderTime24}", color = c.mute, fontSize = 12.sp)
+                        }
+                        Text(if (ev.reminderEnabled) "On" else "Off", color = c.forest, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(
+    selectedThemeIndex: Int,
+    colourMode: String,
+    userName: String,
+    preferences: AppPreferences = AppPreferences(),
+    pendingSyncCount: Int = 0,
+    onSelectTheme: (Int) -> Unit,
+    onChangeColourMode: (String) -> Unit,
+    onChangeUserName: (String) -> Unit,
+    onSelectHolidayRegion: (String) -> Unit = {},
+    onAddCustomHoliday: (String, String) -> Unit,
+    onToggleAppLock: (Boolean) -> Unit = {},
+    onImportWorkbookDemo: () -> Unit = {},
+    onPickImportWorkbook: () -> Unit = {},
+    onPickExportWorkbook: () -> Unit = {}
+) {
+    val c = LocalMyDayColors.current
+    var holDate by remember { mutableStateOf("2027-01-15") }
+    var holName by remember { mutableStateOf("") }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(c.paper),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Surface(shape = RoundedCornerShape(22.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Appearance & theme", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(MyDayThemes.size) { idx ->
+                            val preset = MyDayThemes[idx]
+                            val active = idx == selectedThemeIndex
+                            val presetColor = remember(preset.primaryHex) {
+                                Color(android.graphics.Color.parseColor(preset.primaryHex))
+                            }
+                            Box(
+                                modifier = Modifier.clip(CircleShape).background(if (active) c.forest else c.paper).border(1.dp, presetColor, CircleShape).clickable { onSelectTheme(idx) }.padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(preset.name, color = if (active) Color.White else c.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("light" to "Light", "dark" to "Dark").forEach { (mode, label) ->
+                            val active = colourMode == mode
+                            Box(modifier = Modifier.clip(CircleShape).background(if (active) c.forest else c.paper).clickable { onChangeColourMode(mode) }.padding(horizontal = 14.dp, vertical = 7.dp)) {
+                                Text(label, color = if (active) Color.White else c.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    OutlinedTextField(value = userName, onValueChange = onChangeUserName, label = { Text("Display name") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+                }
+            }
+        }
+        item {
+            Surface(shape = RoundedCornerShape(22.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.forest)
+                            Text("Biometric app lock", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                        Switch(checked = preferences.appLockEnabled, onCheckedChange = onToggleAppLock)
+                    }
+                    HorizontalDivider(color = c.paper)
+                    Text("Workbook: ${preferences.workbookName}", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Queued sync changes: $pendingSyncCount", color = c.mute, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable(onClick = onPickImportWorkbook).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                            Text("Import .xlsx/.csv", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                        Box(modifier = Modifier.clip(CircleShape).background(c.paper).clickable(onClick = onPickExportWorkbook).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                            Text("Export workbook", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Surface(shape = RoundedCornerShape(22.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Holiday region (auto-sync)", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    Text(
+                        text = "Selecting a region automatically adds public & national holidays for that region while keeping your personal holidays.",
+                        color = c.mute,
+                        fontSize = 12.sp
+                    )
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(com.pushkal.productivity.data.RegionHolidays.SupportedRegions.size) { idx ->
+                            val reg = com.pushkal.productivity.data.RegionHolidays.SupportedRegions[idx]
+                            val active = preferences.regionCode.equals(reg.code, ignoreCase = true)
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(if (active) c.forest else c.paper)
+                                    .clickable { onSelectHolidayRegion(reg.code) }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                            ) {
+                                Text(
+                                    text = "${reg.code} · ${reg.label}",
+                                    color = if (active) Color.White else c.ink,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Surface(shape = RoundedCornerShape(22.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Add personal holiday", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    OutlinedTextField(value = holDate, onValueChange = { holDate = it }, label = { Text("Date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+                    OutlinedTextField(value = holName, onValueChange = { holName = it }, label = { Text("Holiday name") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+                    Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable {
+                        if (holName.isNotBlank() && holDate.length >= 10) {
+                            onAddCustomHoliday(holDate.trim(), holName.trim())
+                            holName = ""
+                        }
+                    }.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Text("Add holiday", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AddBookDialog(
+    onDismiss: () -> Unit,
+    onSave: (BookItem) -> Unit
+) {
+    val c = LocalMyDayColors.current
+    var title by remember { mutableStateOf("") }
+    var author by remember { mutableStateOf("") }
+    var genre by remember { mutableStateOf("Fiction") }
+    var year by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("To Read") }
+    var favourite by remember { mutableStateOf(false) }
+    var notes by remember { mutableStateOf("") }
+    var titleError by remember { mutableStateOf<String?>(null) }
+
+    val statuses = listOf("To Read", "Currently Reading", "Completed")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add book", fontWeight = FontWeight.ExtraBold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it; titleError = null },
+                    label = { Text("Title *") },
+                    isError = titleError != null,
+                    supportingText = { if (titleError != null) Text(titleError!!) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = author,
+                    onValueChange = { author = it },
+                    label = { Text("Author") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = genre,
+                        onValueChange = { genre = it },
+                        label = { Text("Genre") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = year,
+                        onValueChange = { year = it },
+                        label = { Text("Year") },
+                        singleLine = true,
+                        modifier = Modifier.weight(0.7f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    statuses.forEach { st ->
+                        val active = status == st
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (active) c.forest else c.paper)
+                                .clickable { status = st }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(st, color = if (active) Color.White else c.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = favourite, onCheckedChange = { favourite = it })
+                    Text("Favourite", color = c.ink, fontSize = 13.sp)
+                }
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Notes") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val trimmed = title.trim()
+                if (trimmed.isEmpty()) {
+                    titleError = "Book title is required."
+                    return@TextButton
+                }
+                onSave(
+                    BookItem(
+                        id = com.pushkal.productivity.data.MyDayStoreEngine.newId("book"),
+                        title = trimmed,
+                        author = author.trim(),
+                        genre = genre.trim().ifBlank { "General" },
+                        status = status,
+                        favourite = favourite,
+                        year = year.trim(),
+                        notes = notes.trim()
+                    )
+                )
+            }) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+fun EditMovieDialog(
+    movie: WatchlistItem,
+    onDismiss: () -> Unit,
+    onSave: (WatchlistItem) -> Unit
+) {
+    val c = LocalMyDayColors.current
+    var title by remember(movie) { mutableStateOf(movie.title) }
+    var genre by remember(movie) { mutableStateOf(movie.genre) }
+    var year by remember(movie) { mutableStateOf(movie.year) }
+    var status by remember(movie) { mutableStateOf(movie.status) }
+    var favourite by remember(movie) { mutableStateOf(movie.favourite) }
+    var notes by remember(movie) { mutableStateOf(movie.notes) }
+    val statuses = listOf("To Watch", "Watching", "Watched")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit movie or show", fontWeight = FontWeight.ExtraBold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = genre, onValueChange = { genre = it }, label = { Text("Genre") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = year, onValueChange = { year = it }, label = { Text("Year") }, singleLine = true, modifier = Modifier.weight(0.7f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    statuses.forEach { st ->
+                        val active = status == st
+                        Box(
+                            modifier = Modifier.clip(CircleShape).background(if (active) c.forest else c.paper).clickable { status = st }.padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text(st, color = if (active) Color.White else c.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = favourite, onCheckedChange = { favourite = it })
+                    Text("Favourite", color = c.ink, fontSize = 13.sp)
+                }
+                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (title.isNotBlank()) {
+                    onSave(movie.copy(title = title.trim(), genre = genre.trim(), year = year.trim(), status = status, favourite = favourite, notes = notes.trim()))
+                }
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+fun EditBookDialog(
+    book: BookItem,
+    onDismiss: () -> Unit,
+    onSave: (BookItem) -> Unit
+) {
+    val c = LocalMyDayColors.current
+    var title by remember(book) { mutableStateOf(book.title) }
+    var author by remember(book) { mutableStateOf(book.author) }
+    var genre by remember(book) { mutableStateOf(book.genre) }
+    var year by remember(book) { mutableStateOf(book.year) }
+    var status by remember(book) { mutableStateOf(book.status) }
+    var favourite by remember(book) { mutableStateOf(book.favourite) }
+    var notes by remember(book) { mutableStateOf(book.notes) }
+    val statuses = listOf("To Read", "Currently Reading", "Completed")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit book", fontWeight = FontWeight.ExtraBold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = author, onValueChange = { author = it }, label = { Text("Author") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = genre, onValueChange = { genre = it }, label = { Text("Genre") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = year, onValueChange = { year = it }, label = { Text("Year") }, singleLine = true, modifier = Modifier.weight(0.7f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    statuses.forEach { st ->
+                        val active = status == st
+                        Box(
+                            modifier = Modifier.clip(CircleShape).background(if (active) c.forest else c.paper).clickable { status = st }.padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text(st, color = if (active) Color.White else c.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = favourite, onCheckedChange = { favourite = it })
+                    Text("Favourite", color = c.ink, fontSize = 13.sp)
+                }
+                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (title.isNotBlank()) {
+                    onSave(book.copy(title = title.trim(), author = author.trim(), genre = genre.trim(), year = year.trim(), status = status, favourite = favourite, notes = notes.trim()))
+                }
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+fun NotificationsScreen(
+    tasks: List<TaskItem>,
+    events: List<EventItem>,
+    automationLogs: List<AutomationLogEntry>,
+    preferences: AppPreferences,
+    onRequestPermission: () -> Unit,
+    onToggleTaskReminder: (String, Boolean) -> Unit,
+    onToggleEventReminder: (String, Boolean) -> Unit,
+    onDecideAutomationLog: (String, Boolean) -> Unit,
+    onOpenTaskById: (String) -> Unit
+) {
+    val c = LocalMyDayColors.current
+    val reminderTasks = tasks.filter { it.reminderEnabled || it.reminderLabel != "Off" }
+    val pendingApprovals = automationLogs.filter { it.status == "PENDING_APPROVAL" }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(c.paper),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Surface(shape = RoundedCornerShape(22.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Notification permission", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                            Text(
+                                text = if (preferences.notificationsPermissionGranted) "Allowed · Reminders active" else "Not granted · Local schedules still saved",
+                                color = c.mute,
+                                fontSize = 12.sp
+                            )
+                        }
+                        if (!preferences.notificationsPermissionGranted) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(c.forest)
+                                    .clickable(onClick = onRequestPermission)
+                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Text("Enable", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (pendingApprovals.isNotEmpty()) {
+            item { Text("Pending automation approvals", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp) }
+            items(pendingApprovals, key = { it.id }) { log ->
+                Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp))) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Rule ${log.ruleId}", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("Occurrence ${log.occurrenceKey}", color = c.mute, fontSize = 11.sp)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Reject", color = c.mute, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onDecideAutomationLog(log.id, false) })
+                            Box(
+                                modifier = Modifier.clip(CircleShape).background(c.forest).clickable { onDecideAutomationLog(log.id, true) }.padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text("Approve", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item { Text("Scheduled task reminders", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp) }
+        if (reminderTasks.isEmpty()) {
+            item {
+                Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp))) {
+                    Text("No task reminders configured yet.", color = c.mute, fontSize = 13.sp, modifier = Modifier.padding(14.dp))
+                }
+            }
+        } else {
+            items(reminderTasks, key = { it.id }) { task ->
+                Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp))) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).clickable { onOpenTaskById(task.id) }) {
+                            Text(task.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("${task.dateIso} · ${task.start} · ${task.reminderLabel}", color = c.mute, fontSize = 12.sp)
+                        }
+                        Switch(
+                            checked = task.reminderEnabled,
+                            onCheckedChange = { onToggleTaskReminder(task.id, it) }
+                        )
+                    }
+                }
+            }
+        }
+
+        item { Text("Special date reminders", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp) }
+        if (events.isEmpty()) {
+            item {
+                Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp))) {
+                    Text("No special dates with reminders.", color = c.mute, fontSize = 13.sp, modifier = Modifier.padding(14.dp))
+                }
+            }
+        } else {
+            items(events, key = { it.id }) { ev ->
+                Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp))) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("${ev.name}'s ${ev.kind}", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("${ev.dateIso} · ${ev.reminderTime24}", color = c.mute, fontSize = 12.sp)
+                        }
+                        Switch(
+                            checked = ev.reminderEnabled,
+                            onCheckedChange = { onToggleEventReminder(ev.id, it) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
