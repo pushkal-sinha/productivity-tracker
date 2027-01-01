@@ -644,7 +644,7 @@ fun SettingsScreen(
     onSyncWorkbookNow: () -> Unit = {}
 ) {
     val c = LocalMyDayColors.current
-    var holDate by remember { mutableStateOf("2027-01-15") }
+    var holDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var holName by remember { mutableStateOf("") }
 
     LazyColumn(
