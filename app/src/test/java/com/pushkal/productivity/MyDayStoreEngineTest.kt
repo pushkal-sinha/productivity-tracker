@@ -171,6 +171,26 @@ class MyDayStoreEngineTest {
     }
 
     @Test
+    fun oneTimeEventReminderDoesNotRepeatAndAnnualEventDoes() {
+        val today = LocalDate.now()
+        val oneTimeDate = today.plusDays(2)
+        val oneTime = com.pushkal.productivity.ui.model.EventItem(
+            "one-time", "Appointment", "Dentist", oneTimeDate.toString(),
+            reminderEnabled = true, annual = false
+        )
+        val annual = com.pushkal.productivity.ui.model.EventItem(
+            "annual", "Birthday", "A", today.minusYears(2).toString(),
+            reminderEnabled = true, annual = true
+        )
+        val schedules = MyDayStoreEngine.buildReminderSchedules(
+            MyDayStoreEngine.initialEmptyState().copy(events = listOf(oneTime, annual)),
+            "Asia/Kolkata"
+        )
+        assertTrue(schedules.any { it.id == "rem_ev_one-time" && it.triggerIso.startsWith(oneTimeDate.toString()) })
+        assertTrue(schedules.any { it.id == "rem_ev_annual" })
+    }
+
+    @Test
     fun taskReminderUsesConfiguredLeadTime() {
         val task = TaskItem(
             id = "reminder-1", title = "Reminder", dateIso = "2027-01-02",
