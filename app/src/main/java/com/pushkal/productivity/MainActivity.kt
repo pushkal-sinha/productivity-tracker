@@ -378,7 +378,10 @@ private fun MyDayAppRoot(
     val exportWorkbookLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { uri ->
         if (uri != null) {
             WorkbookSyncManager.writeWorkbookToUri(context, uri, storeState)
-                .onSuccess { statusMessage = "Exported ${WorkbookSyncManager.DEFAULT_WORKBOOK_NAME}." }
+                .onSuccess {
+                    onUpdateStore(storeState.copy(syncQueue = emptyList(), lastWorkbookSyncIso = MyDayStoreEngine.nowIso()))
+                    statusMessage = "Exported ${WorkbookSyncManager.DEFAULT_WORKBOOK_NAME}."
+                }
                 .onFailure { err -> statusMessage = "Workbook export failed: ${err.message}" }
         }
     }
