@@ -450,23 +450,35 @@ private fun MyDayAppRoot(
     }
     val exportWorkbookLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { uri ->
         if (uri != null) {
-            WorkbookSyncManager.writeWorkbookToUri(context, uri, storeState)
-                .onSuccess {
-                    onUpdateStore(storeState.copy(syncQueue = emptyList(), lastWorkbookSyncIso = MyDayStoreEngine.nowIso()))
-                    statusMessage = "Exported ${WorkbookSyncManager.DEFAULT_WORKBOOK_NAME}."
-                    if (showSetupDialog || pendingConnectAfterExport) {
+            val exportState = storeState
+            val shouldConnect = showSetupDialog || pendingConnectAfterExport
+            statusMessage = "Creating Excel workbook…"
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    WorkbookSyncManager.writeWorkbookToUri(context, uri, exportState)
+                }
+                result.onSuccess {
+                    var next = exportState.copy(syncQueue = emptyList(), lastWorkbookSyncIso = MyDayStoreEngine.nowIso())
+                    if (shouldConnect) {
                         val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                        runCatching { context.contentResolver.takePersistableUriPermission(uri, flags) }
-                        onUpdateStore(storeState.copy(preferences = prefs.copy(
+                        val writable = runCatching {
+                            context.contentResolver.takePersistableUriPermission(uri, flags)
+                            true
+                        }.getOrDefault(false)
+                        next = next.copy(preferences = next.preferences.copy(
                             workbookUri = uri.toString(),
                             workbookName = WorkbookSyncManager.DEFAULT_WORKBOOK_NAME,
-                            workbookAutoSyncEnabled = true
-                        )))
+                            workbookAutoSyncEnabled = writable
+                        ))
                         pendingConnectAfterExport = false
                         if (showSetupDialog) setupStep = 1
                     }
+                    onUpdateStore(next)
+                    statusMessage = if (shouldConnect) "Excel workbook created." else "Excel workbook exported."
+                }.onFailure { err ->
+                    statusMessage = "Workbook creation failed: ${err.message ?: "Unable to write file."}"
                 }
-                .onFailure { err -> statusMessage = "Workbook export failed: ${err.message}" }
+            }
         }
     }
 
