@@ -216,20 +216,25 @@ fun MyDayHomeScreen(
                 .clip(RoundedCornerShape(bottomStart = bottomRadius, bottomEnd = bottomRadius))
                 .background(
                     Brush.verticalGradient(
-                        listOf(
-                            Color(
-                                red = (c.forest.red * if (c.isDark) 0.62f else 0.72f).coerceIn(0f, 1f),
-                                green = (c.forest.green * if (c.isDark) 0.62f else 0.72f).coerceIn(0f, 1f),
-                                blue = (c.forest.blue * if (c.isDark) 0.62f else 0.72f).coerceIn(0f, 1f),
-                                alpha = 1f
-                            ),
-                            Color(
-                                red = (c.second.red * if (c.isDark) 0.45f else 0.54f).coerceIn(0f, 1f),
-                                green = (c.second.green * if (c.isDark) 0.45f else 0.54f).coerceIn(0f, 1f),
-                                blue = (c.second.blue * if (c.isDark) 0.45f else 0.54f).coerceIn(0f, 1f),
-                                alpha = 1f
+                        if (c.isDark) {
+                            // Keep the dark header lifted from the page canvas instead of crushing it to black.
+                            listOf(c.forest, c.second)
+                        } else {
+                            listOf(
+                                Color(
+                                    red = (c.forest.red * 0.78f).coerceIn(0f, 1f),
+                                    green = (c.forest.green * 0.78f).coerceIn(0f, 1f),
+                                    blue = (c.forest.blue * 0.78f).coerceIn(0f, 1f),
+                                    alpha = 1f
+                                ),
+                                Color(
+                                    red = (c.second.red * 0.68f).coerceIn(0f, 1f),
+                                    green = (c.second.green * 0.68f).coerceIn(0f, 1f),
+                                    blue = (c.second.blue * 0.68f).coerceIn(0f, 1f),
+                                    alpha = 1f
+                                )
                             )
-                        )
+                        }
                     )
                 )
         ) {
