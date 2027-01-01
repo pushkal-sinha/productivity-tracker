@@ -1,15 +1,21 @@
 package com.pushkal.productivity.data
 
 import android.content.Context
+import android.net.Uri
 import com.google.gson.Gson
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.Constraints
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import androidx.work.CoroutineWorker
 import com.pushkal.productivity.ui.model.AppPreferences
 import com.pushkal.productivity.ui.model.EventItem
 import com.pushkal.productivity.ui.model.HolidayItem
@@ -17,6 +23,8 @@ import com.pushkal.productivity.ui.model.MyDayStoreState
 import com.pushkal.productivity.ui.model.StoreStatus
 import com.pushkal.productivity.ui.model.TaskItem
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -167,6 +175,42 @@ object MyDayPersistence {
         }
     }
 
+    fun scheduleWorkbookAutoSync(context: Context, enabled: Boolean, uriString: String?) {
+        val manager = WorkManager.getInstance(context.applicationContext)
+        if (!enabled || uriString.isNullOrBlank()) {
+            manager.cancelUniqueWork("my_day_workbook_auto_sync")
+            return
+        }
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = PeriodicWorkRequestBuilder<WorkbookAutoSyncWorker>(15, TimeUnit.MINUTES)
+            .setInputData(androidx.work.workDataOf("workbook_uri" to uriString))
+            .setConstraints(constraints)
+            .build()
+        manager.enqueueUniquePeriodicWork(
+            "my_day_workbook_auto_sync",
+            ExistingPeriodicWorkPolicy.UPDATE,
+            request
+        )
+    }
+
+    fun syncWorkbookNow(context: Context, uriString: String?) {
+        if (uriString.isNullOrBlank()) return
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = OneTimeWorkRequestBuilder<WorkbookAutoSyncWorker>()
+            .setInputData(androidx.work.workDataOf("workbook_uri" to uriString))
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+            "my_day_workbook_sync_now",
+            ExistingWorkPolicy.REPLACE,
+            request
+        )
+    }
+
     fun syncReminders(context: Context, state: MyDayStoreState) {
         runCatching {
             val appCtx = context.applicationContext
@@ -213,5 +257,29 @@ class ReminderWorker(
             .setContentText("Scheduled reminder").setContentIntent(pending).setAutoCancel(true).build()
         manager.notify(id.hashCode(), notification)
         return Result.success()
+    }
+}
+
+class WorkbookAutoSyncWorker(
+    applicationContext: Context,
+    params: WorkerParameters
+) : CoroutineWorker(applicationContext, params) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val uriString = inputData.getString("workbook_uri") ?: return@withContext Result.failure()
+        val state = MyDayPersistence.loadState(applicationContext).getOrElse {
+            return@withContext if (runAttemptCount < 3) Result.retry() else Result.failure()
+        }
+        val syncedAt = MyDayStoreEngine.nowIso()
+        val exportState = state.copy(syncQueue = emptyList(), lastWorkbookSyncIso = syncedAt)
+        val writeResult = WorkbookSyncManager.writeWorkbookToUri(
+            applicationContext,
+            Uri.parse(uriString),
+            exportState
+        )
+        if (writeResult.isFailure) {
+            return@withContext if (runAttemptCount < 5) Result.retry() else Result.failure()
+        }
+        MyDayPersistence.saveState(applicationContext, exportState)
+        Result.success()
     }
 }
