@@ -70,6 +70,7 @@ import com.pushkal.productivity.ui.model.WatchlistItem
 import com.pushkal.productivity.ui.theme.LocalMyDayColors
 import com.pushkal.productivity.ui.theme.MyDayThemes
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 
 @Composable
 fun InsightsScreen(
@@ -147,6 +148,38 @@ fun InsightsScreen(
                                 Text(value, color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
                                 Text(label, color = c.mute, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            val today = LocalDate.now()
+            val weekly = (6 downTo 0).map { offset ->
+                val date = today.minusDays(offset.toLong())
+                val dayTasks = tasks.filter { it.dateIso == date.toString() }
+                Triple(date.dayOfWeek.name.take(3), dayTasks.size, dayTasks.count { it.isDone })
+            }
+            val maxCount = weekly.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = c.card,
+                modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Text("Your week", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    Text("Daily task completion · last 7 days", color = c.mute, fontSize = 11.sp)
+                    weekly.forEachIndexed { index, day ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text(day.first, color = c.mute, fontSize = 10.sp, modifier = Modifier.width(30.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Box(Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(c.paper)) {
+                                    Box(Modifier.fillMaxWidth(day.second.toFloat() / maxCount).height(9.dp).clip(CircleShape).background(
+                                        listOf(Color(0xFF0F9D8A), Color(0xFF4C6EF5), Color(0xFFE09B16), Color(0xFF9B5DE5), Color(0xFFE64980), Color(0xFF0891B2), Color(0xFF65A30D))[index]
+                                    ))
+                                }
+                            }
+                            Text("${day.third}/${day.second}", color = c.ink, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
