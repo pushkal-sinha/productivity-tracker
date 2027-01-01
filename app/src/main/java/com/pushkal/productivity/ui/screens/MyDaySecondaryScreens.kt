@@ -216,7 +216,6 @@ fun PomodoroScreen(
                         completedAtIso = com.pushkal.productivity.data.MyDayStoreEngine.nowIso()
                     )
                 )
-                onActiveTimerChange(null)
                 break
             }
         }
