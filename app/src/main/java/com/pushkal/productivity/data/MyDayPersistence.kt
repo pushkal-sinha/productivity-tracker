@@ -181,20 +181,20 @@ object MyDayPersistence {
 }
 
 class ReminderWorker(
-    appContext: Context,
+    applicationContext: Context,
     params: WorkerParameters
-) : Worker(appContext, params) {
+) : Worker(applicationContext, params) {
     override fun doWork(): Result {
         val title = inputData.getString("title") ?: return Result.success()
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            androidx.core.content.ContextCompat.checkSelfPermission(appContext, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return Result.success()
-        val manager = appContext.getSystemService(android.app.NotificationManager::class.java)
+            androidx.core.content.ContextCompat.checkSelfPermission(applicationContext, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return Result.success()
+        val manager = applicationContext.getSystemService(android.app.NotificationManager::class.java)
         val channel = "my_day_reminders"
         manager.createNotificationChannel(android.app.NotificationChannel(channel, "Reminders", android.app.NotificationManager.IMPORTANCE_DEFAULT))
-        val intent = android.content.Intent(appContext, com.pushkal.productivity.MainActivity::class.java)
+        val intent = android.content.Intent(applicationContext, com.pushkal.productivity.MainActivity::class.java)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val pending = android.app.PendingIntent.getActivity(appContext, id.hashCode(), intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
-        val notification = androidx.core.app.NotificationCompat.Builder(appContext, channel)
+        val pending = android.app.PendingIntent.getActivity(applicationContext, id.hashCode(), intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        val notification = androidx.core.app.NotificationCompat.Builder(applicationContext, channel)
             .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(title)
             .setContentText("Scheduled reminder").setContentIntent(pending).setAutoCancel(true).build()
         manager.notify(id.hashCode(), notification)
