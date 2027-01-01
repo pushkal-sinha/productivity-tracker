@@ -100,4 +100,37 @@ class MyDayStoreEngineTest {
         assertNotNull(next)
         assertEquals(LocalDate.of(2027, 2, 28), next)
     }
+
+    @Test
+    fun weeklyAndMonthlyRecurrenceRespectIntervals() {
+        val weekly = TaskItem(
+            id = "weekly", title = "Weekly", dateIso = "2027-01-04",
+            start = "09:00", end = "10:00", durationLabel = "1 h", category = "Work",
+            recurrence = RecurrenceRule(type = RecurrenceType.WEEKLY, interval = 2, weekdays = setOf("Mon"))
+        )
+        val monthly = TaskItem(
+            id = "monthly", title = "Monthly", dateIso = "2027-01-15",
+            start = "09:00", end = "10:00", durationLabel = "1 h", category = "Work",
+            recurrence = RecurrenceRule(type = RecurrenceType.MONTHLY, interval = 2)
+        )
+        assertTrue(MyDayStoreEngine.isTaskScheduledOn(weekly, "2027-01-18", emptyMap()))
+        assertFalse(MyDayStoreEngine.isTaskScheduledOn(weekly, "2027-01-11", emptyMap()))
+        assertTrue(MyDayStoreEngine.isTaskScheduledOn(monthly, "2027-03-15", emptyMap()))
+        assertFalse(MyDayStoreEngine.isTaskScheduledOn(monthly, "2027-02-15", emptyMap()))
+    }
+
+    @Test
+    fun csvWorkbookRoundTripsCommasQuotesAndNewlines() {
+        val task = TaskItem(
+            id = "csv-1", title = "Review, phase \"two\"\ncontinued",
+            dateIso = "2027-01-02", start = "09:00", end = "10:00",
+            durationLabel = "1 h", category = "Work, personal",
+            notes = "Line one, \"quoted\"\nline two"
+        )
+        val csv = MyDayStoreEngine.exportWorkbookCsv(MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(task)))
+        val parsed = MyDayStoreEngine.parseWorkbookRows(csv).getOrThrow()
+        assertEquals(task.title, parsed.single().title)
+        assertEquals(task.category, parsed.single().category)
+        assertEquals(task.notes, parsed.single().notes)
+    }
 }
