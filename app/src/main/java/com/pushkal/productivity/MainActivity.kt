@@ -991,7 +991,7 @@ private fun MyDayAppRoot(
         AlertDialog(
             onDismissRequest = { pendingScopeTask = null },
             title = { Text("Edit recurring task", fontWeight = FontWeight.ExtraBold) },
-            text = { Text("Apply changes to this occurrence only or this and future occurrences?") },
+            text = { Text("Choose whether these changes apply to this occurrence, this and future occurrences, or the entire series.") },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = {
@@ -1029,7 +1029,7 @@ private fun MyDayAppRoot(
         AlertDialog(
             onDismissRequest = { pendingDeleteScopeTask = null },
             title = { Text("Delete recurring task", fontWeight = FontWeight.ExtraBold) },
-            text = { Text("Delete only this date's occurrence, or remove the entire recurring series?") },
+            text = { Text("Choose whether to delete this occurrence, this and future occurrences, or the entire series.") },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = {
