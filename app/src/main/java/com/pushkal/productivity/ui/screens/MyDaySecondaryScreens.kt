@@ -394,7 +394,33 @@ fun PlanScreen(
                             Text(if (linkedTasks.isNotEmpty()) "Linked tasks · ${linkedTasks.count { it.isDone }}/${linkedTasks.size}" else "Manual progress", color = c.mute, fontSize = 11.sp)
                             Text("$displayedProgress%", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         }
-                        LinearProgressIndicator(progress = { displayedProgress / 100f }, modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(
+                            progress = { displayedProgress / 100f },
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                            color = c.second,
+                            trackColor = c.paper
+                        )
+                        if (linkedTasks.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                linkedTasks.take(2).forEach { linkedTask ->
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Box(Modifier.size(6.dp).clip(CircleShape).background(if (linkedTask.isDone) c.second else c.mute.copy(alpha = 0.55f)))
+                                        Text(
+                                            linkedTask.title,
+                                            color = if (linkedTask.isDone) c.mute else c.ink,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(if (linkedTask.isDone) "Done" else "Open", color = c.mute, fontSize = 10.sp)
+                                    }
+                                }
+                                if (linkedTasks.size > 2) {
+                                    Text("+${linkedTasks.size - 2} more linked tasks", color = c.mute, fontSize = 10.sp)
+                                }
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             Text("Edit", color = c.ink, modifier = Modifier.clickable { editingGoal = g }.padding(8.dp))
                             Text("Delete", color = c.ink, modifier = Modifier.clickable { deletingGoal = g }.padding(8.dp))
