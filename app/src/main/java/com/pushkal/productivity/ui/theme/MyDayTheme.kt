@@ -101,8 +101,8 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
         MyDayColors(
             forest = primary,
             second = secondary,
-            paper = bg,
-            card = Color.White,
+            paper = Color(0xFFF7F5EF),
+            card = Color(0xFFF0EDE5),
             ink = Color(0xFF202A27),
             mute = Color(0xFF66736E),
             lime = accent,
