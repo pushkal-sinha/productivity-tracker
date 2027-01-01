@@ -481,12 +481,18 @@ fun DowntimeScreen(
 @Composable
 fun EventsScreen(
     events: List<EventItem>,
-    onAddEvent: (String, String, String) -> Unit
+    onAddEvent: (String, String, String) -> Unit,
+    onUpdateEvent: (EventItem) -> Unit = {},
+    onDeleteEvent: (String) -> Unit = {}
 ) {
     val c = LocalMyDayColors.current
     var kind by remember { mutableStateOf("Birthday") }
     var name by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("2027-01-02") }
+    var editingEvent by remember { mutableStateOf<EventItem?>(null) }
+    var editName by remember(editingEvent?.id) { mutableStateOf(editingEvent?.name.orEmpty()) }
+    var editDate by remember(editingEvent?.id) { mutableStateOf(editingEvent?.dateIso.orEmpty()) }
+    var deleteEvent by remember { mutableStateOf<EventItem?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(c.paper),
@@ -508,7 +514,7 @@ fun EventsScreen(
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Person or event name") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
                     OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
                     Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable {
-                        if (name.isNotBlank() && date.length >= 10) {
+                        if (name.isNotBlank() && runCatching { java.time.LocalDate.parse(date.trim()) }.isSuccess) {
                             onAddEvent(kind, name.trim(), date.trim())
                             name = ""
                         }
@@ -518,21 +524,49 @@ fun EventsScreen(
                 }
             }
         }
-        if (events.isEmpty()) {
-            item { Text("No special dates saved.", color = c.mute, fontSize = 13.sp) }
-        } else {
-            items(events, key = { it.id }) { ev ->
-                Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp))) {
-                    Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column {
-                            Text("${ev.name}'s ${ev.kind}", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("${ev.dateIso} · Reminder ${ev.reminderTime24}", color = c.mute, fontSize = 12.sp)
-                        }
-                        Text(if (ev.reminderEnabled) "On" else "Off", color = c.forest, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        if (events.isEmpty()) item { Text("No special dates saved.", color = c.mute, fontSize = 13.sp) }
+        else items(events, key = { it.id }) { ev ->
+            Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp))) {
+                Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("${ev.name}'s ${ev.kind}", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("${ev.dateIso} · Reminder ${ev.reminderTime24}", color = c.mute, fontSize = 12.sp)
                     }
+                    TextButton(onClick = { editingEvent = ev; editName = ev.name; editDate = ev.dateIso }) { Text("Edit") }
+                    TextButton(onClick = { deleteEvent = ev }) { Text("Delete", color = c.mute) }
                 }
             }
         }
+    }
+    editingEvent?.let { target ->
+        AlertDialog(
+            onDismissRequest = { editingEvent = null },
+            title = { Text("Edit special date") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Name") })
+                    OutlinedTextField(value = editDate, onValueChange = { editDate = it }, label = { Text("Date (YYYY-MM-DD)") })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (editName.isNotBlank() && runCatching { java.time.LocalDate.parse(editDate.trim()) }.isSuccess) {
+                        onUpdateEvent(target.copy(name = editName.trim(), dateIso = editDate.trim(), updatedAtIso = com.pushkal.productivity.data.MyDayStoreEngine.nowIso(), version = target.version + 1))
+                        editingEvent = null
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { editingEvent = null }) { Text("Cancel") } }
+        )
+    }
+    deleteEvent?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteEvent = null },
+            title = { Text("Delete special date?") },
+            text = { Text("This will also remove its scheduled reminder.") },
+            confirmButton = { TextButton(onClick = { onDeleteEvent(target.id); deleteEvent = null }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { deleteEvent = null }) { Text("Cancel") } }
+        )
     }
 }
 
