@@ -207,6 +207,15 @@ private fun MyDayAppRoot(
         MyDayStoreEngine.buildReminderSchedules(storeState, ZoneId.systemDefault().id)
     }
 
+    var showSetupDialog by remember { mutableStateOf(false) }
+    var setupStep by remember { mutableStateOf(0) }
+    var onboardingRegionCodes by remember(prefs.regionCodes, prefs.regionCode) {
+        mutableStateOf(prefs.regionCodes.orEmpty().ifEmpty { listOf(prefs.regionCode) })
+    }
+    LaunchedEffect(storeState.status, prefs.onboardingComplete) {
+        if (storeState.status == StoreStatus.READY && !prefs.onboardingComplete) showSetupDialog = true
+    }
+
     var showAddMenu by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     var showTaskEditor by remember { mutableStateOf(false) }
@@ -399,6 +408,16 @@ private fun MyDayAppRoot(
                 .onSuccess {
                     onUpdateStore(storeState.copy(syncQueue = emptyList(), lastWorkbookSyncIso = MyDayStoreEngine.nowIso()))
                     statusMessage = "Exported ${WorkbookSyncManager.DEFAULT_WORKBOOK_NAME}."
+                    if (showSetupDialog) {
+                        val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        runCatching { context.contentResolver.takePersistableUriPermission(uri, flags) }
+                        onUpdateStore(storeState.copy(preferences = prefs.copy(
+                            workbookUri = uri.toString(),
+                            workbookName = WorkbookSyncManager.DEFAULT_WORKBOOK_NAME,
+                            workbookAutoSyncEnabled = true
+                        )))
+                        setupStep = 1
+                    }
                 }
                 .onFailure { err -> statusMessage = "Workbook export failed: ${err.message}" }
         }
@@ -424,6 +443,7 @@ private fun MyDayAppRoot(
                     )
                 )
                 statusMessage = "Workbook connected. Automatic backup sync is enabled."
+                if (showSetupDialog) setupStep = 1
             } else {
                 statusMessage = "Could not keep access to this workbook. Choose it again from a provider that supports persistent access."
             }
@@ -773,19 +793,17 @@ private fun MyDayAppRoot(
                             onSelectTheme = { idx -> onUpdateStore(storeState.copy(preferences = prefs.copy(themeIndex = idx))) },
                             onChangeColourMode = { mode -> onUpdateStore(storeState.copy(preferences = prefs.copy(colourMode = mode))) },
                             onChangeUserName = { name -> onUpdateStore(storeState.copy(preferences = prefs.copy(userName = name))) },
-                            onSelectHolidayRegion = { newRegion ->
-                                val updatedHolidays = RegionHolidays.applyRegionHolidays(
+                            onSelectHolidayRegions = { regions ->
+                                val selected = regions.ifEmpty { listOf("IN") }
+                                val updatedHolidays = RegionHolidays.applyRegionsHolidays(
                                     existing = storeState.holidays,
-                                    regionCode = newRegion,
-                                    replacePreviousRegionCache = true
+                                    regionCodes = selected
                                 )
-                                onUpdateStore(
-                                    storeState.copy(
-                                        preferences = prefs.copy(regionCode = newRegion),
-                                        holidays = updatedHolidays
-                                    )
-                                )
-                                statusMessage = "Added $newRegion regional holidays."
+                                onUpdateStore(storeState.copy(
+                                    preferences = prefs.copy(regionCode = selected.first(), regionCodes = selected),
+                                    holidays = updatedHolidays
+                                ))
+                                statusMessage = "Updated holidays for ${selected.joinToString()}."
                             },
                             onAddCustomHoliday = { d, name ->
                                 onUpdateStore(
@@ -860,6 +878,65 @@ private fun MyDayAppRoot(
     }
 
 
+
+    if (showSetupDialog) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text(if (setupStep == 0) "Welcome to My Day" else "Set up your holiday calendar", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (setupStep == 0) {
+                        Text("Step 1 of 2 · Choose how to store your data", color = c.mute, fontSize = 13.sp)
+                        Text("Connect an existing Excel workbook or create a new one. You can also do this later in Settings.", color = c.ink, fontSize = 14.sp)
+                    } else {
+                        Text("Step 2 of 2 · Select the countries whose public holidays you want on your calendar.", color = c.mute, fontSize = 13.sp)
+                        RegionHolidays.SupportedRegions.forEach { region ->
+                            val active = region.code in onboardingRegionCodes
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                    .background(if (active) c.forest.copy(alpha = 0.16f) else c.card)
+                                    .clickable {
+                                        onboardingRegionCodes = if (active) {
+                                            (onboardingRegionCodes - region.code).ifEmpty { listOf(region.code) }
+                                        } else onboardingRegionCodes + region.code
+                                    }.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(if (active) "✓" else "○", color = if (active) c.forest else c.mute, fontWeight = FontWeight.Bold)
+                                Text("  ${region.label}", color = c.ink, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (setupStep == 0) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        TextButton(onClick = { chooseSyncWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) }) { Text("Connect existing Excel") }
+                        TextButton(onClick = { exportWorkbookLauncher.launch(WorkbookSyncManager.DEFAULT_WORKBOOK_NAME) }) { Text("Create new Excel workbook") }
+                        TextButton(onClick = { setupStep = 1 }) { Text("Continue without Excel") }
+                    }
+                } else {
+                    TextButton(onClick = {
+                        val selected = onboardingRegionCodes.ifEmpty { listOf("IN") }
+                        val updated = RegionHolidays.applyRegionsHolidays(storeState.holidays, selected)
+                        onUpdateStore(storeState.copy(
+                            preferences = prefs.copy(
+                                regionCode = selected.first(),
+                                regionCodes = selected,
+                                onboardingComplete = true
+                            ),
+                            holidays = updated
+                        ))
+                        showSetupDialog = false
+                    }) { Text("Finish setup") }
+                }
+            },
+            dismissButton = {
+                if (setupStep == 1) TextButton(onClick = { setupStep = 0 }) { Text("Back") }
+            }
+        )
+    }
 
     if (showTaskEditor) {
         TaskEditorDialog(
