@@ -82,11 +82,10 @@ fun CalendarScreen(
 ) {
     val c = LocalMyDayColors.current
     var mode by remember { mutableStateOf("Month") }
+    val selectedDate = remember(selectedDateIso) { LocalDate.parse(selectedDateIso) }
     var currentMonth by remember { mutableStateOf(YearMonth.from(LocalDate.now())) }
     val displayMonth = if (mode == "Month") currentMonth else YearMonth.from(selectedDate)
     var dragTotal by remember { mutableFloatStateOf(0f) }
-
-    val selectedDate = remember(selectedDateIso) { LocalDate.parse(selectedDateIso) }
     val selectedDayTasks = remember(tasks, selectedDateIso) { tasks.filter { it.dateIso == selectedDateIso } }
     val holidayDates = remember(holidayItems) { holidayItems.map { it.dateIso }.toSet() }
     val eventDatesMmDd = remember(events) { events.filter { it.dateIso.length >= 10 }.map { it.dateIso.substring(5, 10) }.toSet() }
