@@ -133,12 +133,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 )
             }
             LaunchedEffect(Unit) {
+                val hasSavedData = MyDayPersistence.hasSavedData(context)
                 MyDayPersistence.loadState(context).onSuccess { loaded ->
-                    if (loaded.tasks.isNotEmpty() || loaded.events.isNotEmpty() || loaded.preferences.notificationsExplanationShown) {
-                        storeState = loaded.copy(status = StoreStatus.READY)
-                    } else {
-                        storeState = storeState.copy(status = StoreStatus.READY)
-                    }
+                    // An intentionally empty saved snapshot is still authoritative.
+                    // Do not resurrect demo records after the user deletes everything.
+                    storeState = if (hasSavedData) loaded.copy(status = StoreStatus.READY)
+                    else storeState.copy(status = StoreStatus.READY)
                 }.onFailure { err ->
                     storeState = storeState.copy(status = StoreStatus.ERROR, errorMessage = err.message)
                 }
