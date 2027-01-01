@@ -231,6 +231,19 @@ object MyDayStoreEngine {
         val errors = validateTaskStep1(incoming.title, incoming.dateIso, incoming.start, incoming.end, allowOvernight = true)
         if (errors.titleError != null) return Result.failure(IllegalArgumentException(errors.titleError))
         if (errors.dateError != null) return Result.failure(IllegalArgumentException(errors.dateError))
+        val recurrenceErrors = validateTaskStep2(
+            state = state,
+            taskId = incoming.id,
+            recurrenceType = incoming.recurrence.type,
+            interval = incoming.recurrence.interval,
+            weekdays = incoming.recurrence.weekdays,
+            startDateIso = incoming.dateIso,
+            endDateIso = incoming.recurrence.endDateIso,
+            autoComplete = incoming.autoComplete,
+            referencedId = incoming.automationRule?.referencedId.orEmpty()
+        )
+        val recurrenceError = recurrenceErrors.recurrenceError ?: recurrenceErrors.automationError
+        if (recurrenceError != null) return Result.failure(IllegalArgumentException(recurrenceError))
 
         val now = nowIso()
         val existing = state.tasks.firstOrNull { it.id == incoming.id }
