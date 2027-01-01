@@ -372,15 +372,14 @@ private fun MyDayAppRoot(
 
     val importWorkbookLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            WorkbookSyncManager.readWorkbookFromUri(context, uri)
-                .mapCatching { raw -> WorkbookSyncManager.mergeFromRawText(storeState, raw).getOrThrow() }
+            WorkbookSyncManager.importWorkbookFromUri(context, uri, storeState)
                 .onSuccess { report ->
                     onUpdateStore(report.mergedState)
                     val warn = report.warnings.firstOrNull()?.let { " · $it" }.orEmpty()
-                    statusMessage = "Imported ${report.importedTasksCount} workbook row(s)$warn"
+                    statusMessage = "Imported ${report.importedTasksCount} task(s) from Excel$warn"
                 }
                 .onFailure { err ->
-                    statusMessage = "Workbook import failed (local data preserved): ${err.message}"
+                    statusMessage = "Excel import failed (local data preserved): ${err.message}"
                 }
         }
     }
