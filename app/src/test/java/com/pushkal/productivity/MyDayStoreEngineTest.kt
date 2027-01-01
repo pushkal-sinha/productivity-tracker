@@ -160,6 +160,45 @@ class MyDayStoreEngineTest {
     }
 
     @Test
+    fun thisOccurrenceEditPersistsCategoryPriorityNotesAndSubtasks() {
+        val task = TaskItem(
+            id = "occurrence-edit",
+            title = "Original",
+            dateIso = "2027-01-01",
+            start = "09:00",
+            end = "10:00",
+            durationLabel = "1 h",
+            category = "Work",
+            recurrence = RecurrenceRule(type = RecurrenceType.DAILY)
+        )
+        val state = MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(task))
+        val edited = MyDayStoreEngine.upsertTask(
+            state,
+            task.copy(
+                dateIso = "2027-01-03",
+                title = "Special",
+                category = "Personal",
+                highPriority = true,
+                notes = "Occurrence-only note",
+                subtasks = listOf("One", "Two"),
+                completedSubtaskIndexes = setOf(1)
+            ),
+            EditScope.THIS_OCCURRENCE
+        ).getOrThrow()
+        val occurrence = MyDayStoreEngine.tasksForDate(edited, "2027-01-03").single()
+        val otherDay = MyDayStoreEngine.tasksForDate(edited, "2027-01-02").single()
+
+        assertEquals("Special", occurrence.title)
+        assertEquals("Personal", occurrence.category)
+        assertTrue(occurrence.highPriority)
+        assertEquals("Occurrence-only note", occurrence.notes)
+        assertEquals(listOf("One", "Two"), occurrence.subtasks)
+        assertEquals(setOf(1), occurrence.completedSubtaskIndexes)
+        assertEquals("Original", otherDay.title)
+        assertEquals("Work", otherDay.category)
+    }
+
+    @Test
     fun automationApprovalIsIdempotent() {
         val parent = TaskItem("p1", "Parent", "2027-01-02", "", "09:00", "10:00", "1 h", "Work", isDone = false)
         val child = TaskItem(
