@@ -226,29 +226,7 @@ fun MyDayHomeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(bottomStart = bottomRadius, bottomEnd = bottomRadius))
-                .background(
-                    Brush.verticalGradient(
-                        if (c.isDark) {
-                            // Keep the dark header lifted from the page canvas instead of crushing it to black.
-                            listOf(c.forest, c.second)
-                        } else {
-                            listOf(
-                                Color(
-                                    red = (c.forest.red * 0.78f).coerceIn(0f, 1f),
-                                    green = (c.forest.green * 0.78f).coerceIn(0f, 1f),
-                                    blue = (c.forest.blue * 0.78f).coerceIn(0f, 1f),
-                                    alpha = 1f
-                                ),
-                                Color(
-                                    red = (c.second.red * 0.68f).coerceIn(0f, 1f),
-                                    green = (c.second.green * 0.68f).coerceIn(0f, 1f),
-                                    blue = (c.second.blue * 0.68f).coerceIn(0f, 1f),
-                                    alpha = 1f
-                                )
-                            )
-                        }
-                    )
-                )
+                .background(if (c.isDark) Color(0xFF15352D) else Color(0xFFF8F7F3))
         ) {
             Column(
                 modifier = Modifier
@@ -267,15 +245,15 @@ fun MyDayHomeScreen(
                     Surface(
                         modifier = Modifier.size(actionSize).clickable(onClick = onOpenNotifications),
                         shape = CircleShape,
-                        color = Color.White.copy(alpha = 0.14f)
+                        color = if (c.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFE8E9E2)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Notifications, contentDescription = "Notifications", tint = Color.White, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.Notifications, contentDescription = "Notifications", tint = if (c.isDark) Color.White else Color(0xFF15352D), modifier = Modifier.size(20.dp))
                         }
                     }
                     Text(
                         text = if (collapseFraction > 0.72f && focusTask != null) "My Day · ${focusTask.start}" else "My Day",
-                        color = Color.White,
+                        color = if (c.isDark) Color.White else Color(0xFF15352D),
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = if (collapseFraction > 0.72f) 15.sp else 18.sp,
                         maxLines = 1,
@@ -302,7 +280,7 @@ fun MyDayHomeScreen(
                     onSelectDay = onSelectDay,
                     onShiftWeek = onShiftWeek,
                     onJumpToday = onJumpToday,
-                    onHeroGradient = true
+                    onHeroGradient = c.isDark
                 )
             }
         }
