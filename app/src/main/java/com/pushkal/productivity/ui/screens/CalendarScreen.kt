@@ -73,7 +73,7 @@ import kotlin.math.abs
 @Composable
 fun CalendarScreen(
     selectedDateIso: String,
-    tasks: List<TaskItem>,
+    tasksForDate: (String) -> List<TaskItem>,
     holidayItems: List<HolidayItem>,
     events: List<EventItem>,
     onSelectDate: (String) -> Unit,
@@ -86,15 +86,15 @@ fun CalendarScreen(
     var currentMonth by remember { mutableStateOf(YearMonth.from(LocalDate.now())) }
     val displayMonth = if (mode == "Month") currentMonth else YearMonth.from(selectedDate)
     var dragTotal by remember { mutableFloatStateOf(0f) }
-    val selectedDayTasks = remember(tasks, selectedDateIso) { tasks.filter { it.dateIso == selectedDateIso } }
+    val selectedDayTasks = remember(selectedDateIso) { tasksForDate(selectedDateIso) }
     val holidayDates = remember(holidayItems) { holidayItems.map { it.dateIso }.toSet() }
-    val eventDatesMmDd = remember(events) { events.filter { it.dateIso.length >= 10 }.map { it.dateIso.substring(5, 10) }.toSet() }
+    val eventDatesMmDd = remember(events, displayMonth) { events.filter { event -> event.dateIso.length >= 10 && (event.annual || event.dateIso.substring(0, 7) == displayMonth.toString()) }.map { it.dateIso.substring(5, 10) }.toSet() }
     val selectedDayHolidays = remember(holidayItems, selectedDateIso) {
         holidayItems.filter { it.dateIso == selectedDateIso }
     }
     val selectedDayEvents = remember(events, selectedDateIso) {
         val mmdd = if (selectedDateIso.length >= 10) selectedDateIso.substring(5, 10) else ""
-        events.filter { it.dateIso.length >= 10 && it.dateIso.substring(5, 10) == mmdd }
+        events.filter { event -> event.dateIso.length >= 10 && if (event.annual) event.dateIso.substring(5, 10) == mmdd else event.dateIso == selectedDateIso }
     }
 
     LazyColumn(
@@ -317,7 +317,7 @@ private fun MonthGridView(
                     val selected = iso == selectedDateIso
                     val isHoliday = iso in holidays || (d.monthValue == 1 && d.dayOfMonth == 26)
                     val hasEvent = iso.length >= 10 && iso.substring(5, 10) in eventDatesMmDd
-                    val dayTasks = tasks.filter { it.dateIso == iso }
+                    val dayTasks = tasksForDate(iso)
                     val hasTasks = dayTasks.isNotEmpty()
                     val progressFraction = if (hasTasks) {
                         dayTasks.count { it.isDone }.toFloat() / dayTasks.size.toFloat()
