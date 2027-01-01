@@ -672,29 +672,64 @@ object MyDayStoreEngine {
         return hours * 60 + mins
     }
 
-    fun parseWorkbookRows(csvOrTsv: String): Result<List<TaskItem>> {
-        val lines = csvOrTsv.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        if (lines.isEmpty()) return Result.failure(IllegalArgumentException("Workbook is empty."))
-        val parsed = mutableListOf<TaskItem>()
-        for ((idx, line) in lines.withIndex()) {
-            val cols = line.split(if (line.contains("\t")) "\t" else ",")
-            if (idx == 0 && cols.firstOrNull()?.equals("ID", ignoreCase = true) == true) continue
-            if (cols.size < 3) return Result.failure(IllegalArgumentException("Row ${idx + 1} is missing required columns."))
-            val id = cols[0].trim().ifBlank { return Result.failure(IllegalArgumentException("Row ${idx + 1} missing ID.")) }
-            val dateIso = cols[1].trim()
-            if (runCatching { LocalDate.parse(dateIso) }.isFailure) {
-                return Result.failure(IllegalArgumentException("Row ${idx + 1} has invalid date '$dateIso'."))
+    private fun parseDelimitedRows(input: String): List<List<String>> {
+        val firstLine = input.lineSequence().firstOrNull().orEmpty()
+        val delimiter = if (firstLine.count { it == '\t' } > firstLine.count { it == ',' }) '\t' else ','
+        val rows = mutableListOf<List<String>>()
+        var row = mutableListOf<String>()
+        val field = StringBuilder()
+        var quoted = false
+        var i = 0
+        while (i < input.length) {
+            val ch = input[i]
+            when {
+                ch == '"' && quoted && i + 1 < input.length && input[i + 1] == '"' -> {
+                    field.append('"')
+                    i++
+                }
+                ch == '"' -> quoted = !quoted
+                ch == delimiter && !quoted -> {
+                    row.add(field.toString())
+                    field.setLength(0)
+                }
+                (ch == '\n' || ch == '\r') && !quoted -> {
+                    if (ch == '\r' && i + 1 < input.length && input[i + 1] == '\n') i++
+                    row.add(field.toString())
+                    field.setLength(0)
+                    if (row.any { it.isNotBlank() }) rows.add(row)
+                    row = mutableListOf()
+                }
+                else -> field.append(ch)
             }
+            i++
+        }
+        row.add(field.toString())
+        if (row.any { it.isNotBlank() }) rows.add(row)
+        require(!quoted) { "CSV contains an unterminated quoted field." }
+        return rows
+    }
+
+    fun parseWorkbookRows(csvOrTsv: String): Result<List<TaskItem>> = runCatching {
+        val rows = parseDelimitedRows(csvOrTsv)
+        require(rows.isNotEmpty()) { "Workbook is empty." }
+        val hasHeader = rows.first().firstOrNull()?.trim()?.equals("ID", ignoreCase = true) == true
+        val dataRows = if (hasHeader) rows.drop(1) else rows
+        dataRows.mapIndexed { index, cols ->
+            val rowNumber = index + if (hasHeader) 2 else 1
+            require(cols.size >= 3) { "Row $rowNumber is missing required columns." }
+            val id = cols[0].trim()
+            require(id.isNotBlank()) { "Row $rowNumber is missing ID." }
+            val dateIso = cols[1].trim()
+            require(runCatching { LocalDate.parse(dateIso) }.isSuccess) { "Row $rowNumber has invalid date '$dateIso'." }
             val title = cols[2].trim()
-            if (title.isBlank()) return Result.failure(IllegalArgumentException("Row ${idx + 1} missing task title."))
+            require(title.isNotBlank()) { "Row $rowNumber is missing task title." }
             val start = cols.getOrNull(3)?.trim().orEmpty().ifBlank { "09:00" }
             val end = cols.getOrNull(4)?.trim().orEmpty().ifBlank { "09:30" }
             val category = cols.getOrNull(5)?.trim().orEmpty().ifBlank { "Work" }
             val priority = cols.getOrNull(6)?.trim().orEmpty()
-            val notes = cols.getOrNull(7)?.trim().orEmpty()
-            val completed = cols.getOrNull(8)?.trim()?.equals("true", ignoreCase = true) == true ||
-                cols.getOrNull(8)?.trim() == "1"
-            parsed += TaskItem(
+            val notes = cols.getOrNull(7).orEmpty()
+            val completed = cols.getOrNull(8)?.trim().orEmpty()
+            TaskItem(
                 id = id,
                 title = title,
                 dateIso = dateIso,
@@ -703,28 +738,21 @@ object MyDayStoreEngine {
                 durationLabel = "30 min",
                 category = category,
                 highPriority = priority.equals("high", ignoreCase = true),
-                isDone = completed,
+                isDone = completed.equals("true", ignoreCase = true) || completed == "1",
                 notes = notes
             )
         }
-        return Result.success(parsed)
     }
 
     fun exportWorkbookCsv(state: MyDayStoreState): String {
-        val header = "ID,Date,Task,Start,End,Category,Priority,Notes,Completed"
-        val rows = state.tasks.map { t ->
+        fun quote(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
+        val header = listOf("ID", "Date", "Task", "Start", "End", "Category", "Priority", "Notes", "Completed")
+        val rows = state.tasks.map { task ->
             listOf(
-                t.id,
-                t.dateIso,
-                t.title.replace(",", " "),
-                t.start,
-                t.end,
-                t.category,
-                if (t.highPriority) "High" else "Normal",
-                t.notes.replace(",", " "),
-                t.isDone.toString()
-            ).joinToString(",")
+                task.id, task.dateIso, task.title, task.start, task.end, task.category,
+                if (task.highPriority) "High" else "Normal", task.notes, task.isDone.toString()
+            )
         }
-        return (listOf(header) + rows).joinToString("\n")
+        return (listOf(header) + rows).joinToString("\n") { row -> row.joinToString(",") { quote(it) } }
     }
 }
