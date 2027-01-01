@@ -142,7 +142,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                             tracked.preferences.workbookAutoSyncEnabled,
                             tracked.preferences.workbookUri
                         )
-                        scope.launch { MyDayPersistence.saveState(context, tracked) }
+                        scope.launch {
+                            MyDayPersistence.saveState(context, tracked)
+                            if (tracked.preferences.workbookAutoSyncEnabled && !tracked.preferences.workbookUri.isNullOrBlank()) {
+                                MyDayPersistence.syncWorkbookNow(context, tracked.preferences.workbookUri)
+                            }
+                        }
                     },
                     onUpdateStatusBar = { darkIcons ->
                         enableEdgeToEdge(
