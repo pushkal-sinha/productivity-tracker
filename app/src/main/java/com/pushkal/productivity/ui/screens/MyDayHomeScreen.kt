@@ -226,7 +226,7 @@ fun MyDayHomeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(bottomStart = bottomRadius, bottomEnd = bottomRadius))
-                .background(if (c.isDark) Color(0xFF15352D) else Color(0xFFF8F7F3))
+                .background(c.paper)
         ) {
             Column(
                 modifier = Modifier
@@ -245,10 +245,10 @@ fun MyDayHomeScreen(
                     Surface(
                         modifier = Modifier.size(actionSize).clickable(onClick = onOpenNotifications),
                         shape = CircleShape,
-                        color = if (c.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFE8E9E2)
+                        color = c.card
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Notifications, contentDescription = "Notifications", tint = if (c.isDark) Color.White else Color(0xFF15352D), modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.Notifications, contentDescription = "Notifications", tint = c.ink, modifier = Modifier.size(20.dp))
                         }
                     }
                     Text(
@@ -280,7 +280,7 @@ fun MyDayHomeScreen(
                     onSelectDay = onSelectDay,
                     onShiftWeek = onShiftWeek,
                     onJumpToday = onJumpToday,
-                    onHeroGradient = c.isDark
+                    onHeroGradient = false
                 )
             }
         }
@@ -399,25 +399,28 @@ fun MyDayHomeScreen(
                     if (focusTask != null) {
                         Column(
                             modifier = Modifier.fillMaxWidth()
-                                .background(Color(0xFF15352D))
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(c.card)
+                                .border(1.dp, c.forest.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
                                 .clickable { onOpenTask(focusTask) }
                                 .padding(horizontal = 20.dp, vertical = 20.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Text("●  FOCUS NOW", color = Color(0xFFD4FF48), fontSize = 12.sp,
+                                Text("●  FOCUS NOW", color = c.forest, fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold)
-                                Text("$doneCount of $totalCount done", color = Color(0xFFD5E6DD), fontSize = 12.sp)
+                                Text("$doneCount of $totalCount done", color = c.mute, fontSize = 12.sp)
                             }
-                            Text(focusTask.title, color = Color.White, fontSize = 21.sp,
+                            Text(focusTask.title, color = c.ink, fontSize = 21.sp,
                                 fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 PillTag(if (focusTask.isDone) "Completed" else "Pending",
-                                    bg = Color(0xFFD4FF48), fg = Color(0xFF15352D), bold = true)
+                                    bg = c.lime, fg = c.onAccent, bold = true)
                                 PillTag("${focusTask.start} – ${focusTask.end}",
-                                    bg = Color(0xFF294C40), fg = Color.White)
-                                PillTag(focusTask.category, bg = Color(0xFF294C40), fg = Color.White)
+                                    bg = c.forest.copy(alpha = 0.16f), fg = c.ink)
+                                PillTag(focusTask.category, bg = c.forest.copy(alpha = 0.16f), fg = c.ink)
                             }
                         }
                     }
@@ -1163,28 +1166,28 @@ private fun PinnedDayCell(
     modifier: Modifier = Modifier
 ) {
     val c = LocalMyDayColors.current
-    val holidayTone = Color(0xFFFFA8A8)
+    val holidayTone = if (c.isDark) Color(0xFFFFA8A8) else Color(0xFFB42340)
     val weekdayColor = when {
-        day.isSelected -> Color(0xFFD4FF48)
+        day.isSelected -> c.onAccent
         isHoliday -> holidayTone
         onHeroGradient -> Color.White.copy(alpha = 0.85f)
         else -> c.mute
     }
     val dayNumColor = when {
-        day.isSelected && isHoliday -> Color(0xFF15352D)
-        day.isSelected -> Color(0xFF15352D)
+        day.isSelected && isHoliday -> c.ink
+        day.isSelected -> c.ink
         isHoliday -> holidayTone
         onHeroGradient -> Color.White
         else -> c.ink
     }
-    val selectedCardBg = Color(0xFFF8F7F3)
+    val selectedCardBg = c.card
     val cellScale by animateFloatAsState(
         targetValue = if (day.isSelected) 1.05f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "dayCellScale"
     )
     val animatedHeaderBg by animateColorAsState(
-        targetValue = if (day.isSelected) Color(0xFF15352D) else Color.Transparent,
+        targetValue = if (day.isSelected) c.forest else Color.Transparent,
         animationSpec = tween(220),
         label = "dayHeaderBg"
     )
