@@ -49,6 +49,62 @@ class WorkbookSnapshotTest {
     }
 
     @Test
+    fun editedExcelTablesImportChangesAndDeletionsByStableId() {
+        val originalTask = TaskItem(
+            id = "t1", title = "Old title", dateIso = "2027-01-02",
+            start = "09:00", end = "10:00", durationLabel = "1 h", category = "Work"
+        )
+        val originalEvent = EventItem("e1", "Birthday", "Alex", "1990-02-01")
+        val originalGoal = GoalItem("g1", "Read", "Personal", "Year")
+        val original = MyDayStoreState(
+            tasks = listOf(originalTask),
+            events = listOf(originalEvent),
+            goals = listOf(originalGoal)
+        )
+        val sheets = mapOf(
+            "Tasks" to listOf(
+                listOf("ID","Title","Date","End date","Start","End","Category","Priority","Completed","Notes","Subtasks","Completed subtask indexes","Recurrence","Reminder"),
+                listOf("t1","Updated title","2027-01-03","","10:00","11:00","Study","High","true","Edited in Excel","Read chapter","0","NONE","false"),
+                listOf("","New task","2027-01-04","","12:00","12:30","Personal","Normal","false","","","","NONE","false")
+            ),
+            "Events" to listOf(
+                listOf("ID","Type","Name","Date","Annual","Reminder","Reminder time"),
+                listOf("e1","Anniversary","Alex","1990-02-02","true","true","08:30")
+            ),
+            "Goals" to listOf(
+                listOf("ID","Title","Bucket","Scope","Progress percent","Linked task IDs"),
+                listOf("g1","Read 12 books","Personal","Annual","65","")
+            )
+        )
+        val imported = WorkbookSyncManager.applyEditableSheets(original, sheets)
+        assertEquals(2, imported.tasks.size)
+        assertEquals("Updated title", imported.tasks.first { it.id == "t1" }.title)
+        assertTrue(imported.tasks.first { it.id == "t1" }.isDone)
+        assertEquals("Alex", imported.events.single().name)
+        assertEquals("1990-02-02", imported.events.single().dateIso)
+        assertEquals("Read 12 books", imported.goals.single().title)
+        assertEquals(65, imported.goals.single().progressPercent)
+    }
+
+    @Test
+    fun removingRowsFromEditableExcelSheetDeletesThoseRecords() {
+        val original = MyDayStoreState(
+            tasks = listOf(
+                TaskItem("t1", "Keep", "2027-01-02", start = "09:00", end = "10:00", durationLabel = "1 h", category = "Work"),
+                TaskItem("t2", "Delete", "2027-01-03", start = "10:00", end = "11:00", durationLabel = "1 h", category = "Work")
+            )
+        )
+        val sheets = mapOf(
+            "Tasks" to listOf(
+                listOf("ID","Title","Date","End date","Start","End","Category","Priority","Completed","Notes","Subtasks","Completed subtask indexes","Recurrence","Reminder"),
+                listOf("t1","Keep","2027-01-02","","09:00","10:00","Work","Normal","false","","","","NONE","false")
+            )
+        )
+        val imported = WorkbookSyncManager.applyEditableSheets(original, sheets)
+        assertEquals(listOf("t1"), imported.tasks.map { it.id })
+    }
+
+    @Test
     fun snapshotRejectsDuplicateEntityIds() {
         val task = TaskItem("same", "A", "2027-01-02", start = "09:00", end = "10:00", durationLabel = "1 h", category = "Work")
         val state = MyDayStoreState(tasks = listOf(task, task))
