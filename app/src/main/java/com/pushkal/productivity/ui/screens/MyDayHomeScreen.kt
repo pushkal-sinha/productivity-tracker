@@ -401,7 +401,7 @@ fun MyDayHomeScreen(
                             modifier = Modifier.fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                                 .clip(RoundedCornerShape(22.dp))
-                                .background(c.card)
+                                .background(c.forest)
                                 .border(1.dp, c.forest.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
                                 .clickable { onOpenTask(focusTask) }
                                 .padding(horizontal = 20.dp, vertical = 20.dp),
@@ -409,18 +409,27 @@ fun MyDayHomeScreen(
                         ) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Text("●  FOCUS NOW", color = c.forest, fontSize = 12.sp,
+                                Text("●  FOCUS NOW", color = c.onAccent, fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold)
-                                Text("$doneCount of $totalCount done", color = c.mute, fontSize = 12.sp)
+                                Text("$doneCount of $totalCount done", color = c.onAccent, fontSize = 12.sp)
                             }
-                            Text(focusTask.title, color = c.ink, fontSize = 21.sp,
-                                fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(focusTask.title, modifier = Modifier.weight(1f), color = c.onAccent, fontSize = 21.sp,
+                                    fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                AnimatedFocusTaskArt(focusTask.title, focusTask.category,
+                                    Modifier.size(width = 84.dp, height = 60.dp)
+                                        .clip(RoundedCornerShape(14.dp)).background(c.forest))
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 PillTag(if (focusTask.isDone) "Completed" else "Pending",
                                     bg = c.lime, fg = c.onAccent, bold = true)
                                 PillTag("${focusTask.start} – ${focusTask.end}",
-                                    bg = c.forest.copy(alpha = 0.16f), fg = c.ink)
-                                PillTag(focusTask.category, bg = c.forest.copy(alpha = 0.16f), fg = c.ink)
+                                    bg = c.onAccent.copy(alpha = 0.16f), fg = c.onAccent)
+                                PillTag(focusTask.category, bg = c.onAccent.copy(alpha = 0.16f), fg = c.onAccent)
                             }
                         }
                     }
