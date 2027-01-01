@@ -49,11 +49,21 @@ object MyDayPersistence {
         val snapshot = prefsMap[KEY_SNAPSHOT]
         if (!snapshot.isNullOrBlank()) {
             val restored = gson.fromJson(snapshot, MyDayStoreState::class.java)
+            val restoredPreferences = restored.preferences ?: AppPreferences()
             return@runCatching restored.copy(
                 status = StoreStatus.READY,
                 errorMessage = null,
+                tasks = restored.tasks.orEmpty().map { task ->
+                    task.copy(
+                        subtasks = task.subtasks.orEmpty(),
+                        completedSubtaskIndexes = task.completedSubtaskIndexes.orEmpty()
+                    )
+                },
+                goals = restored.goals.orEmpty().map { goal ->
+                    goal.copy(linkedTaskIds = goal.linkedTaskIds.orEmpty())
+                },
                 focusSessions = restored.focusSessions.orEmpty(),
-                preferences = restored.preferences.copy(customCategories = restored.preferences.customCategories.orEmpty())
+                preferences = restoredPreferences.copy(customCategories = restoredPreferences.customCategories.orEmpty())
             )
         }
         val rawPrefs = prefsMap[KEY_PREFS]
