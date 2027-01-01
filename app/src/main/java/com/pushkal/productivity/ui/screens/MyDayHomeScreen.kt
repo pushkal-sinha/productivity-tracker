@@ -727,6 +727,50 @@ fun MyDayHomeScreen(
             contentPadding = PaddingValues(top = 8.dp, bottom = 152.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (tasks.isEmpty()) {
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        shape = RoundedCornerShape(28.dp),
+                        color = c.card,
+                        tonalElevation = 2.dp
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(22.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.size(38.dp).clip(CircleShape).background(c.forest), contentAlignment = Alignment.Center) {
+                                    Text("✦", color = c.lime, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                                Text("A fresh start", color = c.second, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                            Text("Your day is open.", color = c.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(
+                                "Add a task, plan a focus block, or leave some space for yourself. Your schedule will take shape here.",
+                                color = c.mute, fontSize = 14.sp, lineHeight = 21.sp
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                    .background(c.forest).clickable { onAddInGap("09:00") }
+                                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Add your first task", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("＋", color = c.lime, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("Plan one priority", "Take a break", "Stay flexible").forEach { tip ->
+                                    Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(c.paper).padding(horizontal = 8.dp, vertical = 9.dp)) {
+                                        Text(tip, color = c.mute, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             itemsIndexed(tasks, key = { _, t -> t.id }) { index, row ->
                 if (index > 0) {
                     val prevTask = tasks[index - 1]
