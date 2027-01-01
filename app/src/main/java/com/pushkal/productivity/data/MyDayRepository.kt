@@ -63,6 +63,77 @@ object MyDayStoreEngine {
         books = emptyList()
     )
 
+    /**
+     * Records every user-visible data mutation in the workbook outbox.
+     * Replaces an older pending operation for the same record so an edit
+     * followed by a delete cannot leave a stale UPSERT as the latest action.
+     */
+    fun trackSyncChanges(previous: MyDayStoreState, next: MyDayStoreState): MyDayStoreState {
+        val queue = next.syncQueue.toMutableList()
+
+        fun enqueue(type: String, id: String, operation: String, version: Int) {
+            queue.removeAll { it.entityType == type && it.entityId == id }
+            queue.add(
+                SyncQueueItem(
+                    id = newId("sync"),
+                    entityType = type,
+                    entityId = id,
+                    operation = operation,
+                    version = version.coerceAtLeast(1),
+                    queuedAtIso = nowIso()
+                )
+            )
+        }
+
+        fun <T> trackList(
+            type: String,
+            before: List<T>,
+            after: List<T>,
+            key: (T) -> String,
+            version: (T) -> Int
+        ) {
+            val oldById = before.associateBy(key)
+            val newById = after.associateBy(key)
+            after.forEach { item ->
+                val id = key(item)
+                if (oldById[id] != item) enqueue(type, id, "UPSERT", version(item))
+            }
+            before.forEach { item ->
+                val id = key(item)
+                if (!newById.containsKey(id)) enqueue(type, id, "DELETE", version(item) + 1)
+            }
+        }
+
+        trackList("TASK", previous.tasks, next.tasks, { it.id }, { it.version })
+        trackList("EVENT", previous.events, next.events, { it.id }, { it.version })
+        trackList("GOAL", previous.goals, next.goals, { it.id }, { it.version })
+        trackList("DOWNTIME", previous.downtime, next.downtime, { it.id }, { it.version })
+        trackList("MOVIE", previous.movies, next.movies, { it.id }, { it.version })
+        trackList("BOOK", previous.books, next.books, { it.id }, { it.version })
+        trackList(
+            "HOLIDAY",
+            previous.holidays,
+            next.holidays,
+            { "${it.regionCode}|${it.dateIso}|${it.name}" },
+            { 1 }
+        )
+        trackList("FOCUS_SESSION", previous.focusSessions.orEmpty(), next.focusSessions.orEmpty(), { it.id }, { 1 })
+
+        val overrideKeys = previous.occurrenceOverrides.keys + next.occurrenceOverrides.keys
+        overrideKeys.forEach { key ->
+            val oldValue = previous.occurrenceOverrides[key]
+            val newValue = next.occurrenceOverrides[key]
+            if (oldValue != newValue) {
+                enqueue("OCCURRENCE_OVERRIDE", key, if (newValue == null) "DELETE" else "UPSERT", 1)
+            }
+        }
+        if (previous.preferences != next.preferences) {
+            enqueue("PREFERENCES", "app", "UPSERT", 1)
+        }
+
+        return next.copy(syncQueue = queue.distinctBy { it.id })
+    }
+
     fun validateTaskStep1(
         title: String,
         dateIso: String,
