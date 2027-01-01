@@ -435,25 +435,32 @@ private fun MyDayAppRoot(
 
     val chooseSyncWorkbookLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            val importBase = storeState
             val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
                 android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             val permissionResult = runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, flags)
             }
             if (permissionResult.isSuccess) {
-                val displayName = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
-                    ?: WorkbookSyncManager.DEFAULT_WORKBOOK_NAME
-                onUpdateStore(
-                    storeState.copy(
-                        preferences = prefs.copy(
+                statusMessage = "Reading Excel workbook…"
+                scope.launch {
+                    val imported = withContext(Dispatchers.IO) {
+                        runCatching { WorkbookSyncManager.importWorkbookFromUri(context, uri, importBase).getOrThrow() }
+                    }
+                    imported.onSuccess { report ->
+                        val displayName = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+                            ?: WorkbookSyncManager.DEFAULT_WORKBOOK_NAME
+                        onUpdateStore(report.mergedState.copy(preferences = report.mergedState.preferences.copy(
                             workbookUri = uri.toString(),
                             workbookName = displayName,
                             workbookAutoSyncEnabled = true
-                        )
-                    )
-                )
-                statusMessage = "Workbook connected. Automatic backup sync is enabled."
-                if (showSetupDialog) setupStep = 1
+                        )))
+                        statusMessage = "Excel connected and imported ${report.importedTasksCount} task(s)."
+                        if (showSetupDialog) setupStep = 1
+                    }.onFailure { err ->
+                        statusMessage = "Excel was not connected: ${err.message ?: "The workbook could not be read."} Create a new workbook or choose a valid Productivity Tracker .xlsx file."
+                    }
+                }
             } else {
                 statusMessage = "Could not keep access to this workbook. Choose it again from a provider that supports persistent access."
             }
