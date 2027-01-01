@@ -317,6 +317,9 @@ class MainActivity : FragmentActivity() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     Log.i("ProductivityWebView", "Page loaded: " + url)
+                    if (url?.startsWith("file:///android_asset/") == true) {
+                        maybePromptWorkbookSetup()
+                    }
                 }
                 override fun onReceivedError(view: WebView?, request: android.webkit.WebResourceRequest?, error: android.webkit.WebResourceError?) {
                     super.onReceivedError(view, request, error)
