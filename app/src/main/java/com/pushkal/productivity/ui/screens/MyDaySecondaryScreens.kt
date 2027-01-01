@@ -721,7 +721,7 @@ fun SettingsScreen(
     onAddCustomHoliday: (String, String) -> Unit,
     onToggleAppLock: (Boolean) -> Unit = {},
     onImportWorkbookDemo: () -> Unit = {},
-    onPickImportExcel file: () -> Unit = {},
+    onPickImportWorkbook: () -> Unit = {},
     onPickExportWorkbook: () -> Unit = {},
     onChooseSyncWorkbook: () -> Unit = {},
     onToggleWorkbookAutoSync: (Boolean) -> Unit = {},
