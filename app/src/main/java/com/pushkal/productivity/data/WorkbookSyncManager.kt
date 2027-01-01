@@ -85,9 +85,12 @@ object WorkbookSyncManager {
             }
         }
         val shared = entries["xl/sharedStrings.xml"]?.let { parseSharedStrings(it) }.orEmpty()
-        val sheetOrder = parseSheetOrder(entries["xl/workbook.xml"] ?: error("Workbook metadata is missing."))
-        val rowsByName = sheetOrder.mapIndexedNotNull { index, name ->
-            val xml = entries["xl/worksheets/sheet${index + 1}.xml"] ?: return@mapIndexedNotNull null
+        val sheetFiles = parseSheetFiles(
+            entries["xl/workbook.xml"] ?: error("Workbook metadata is missing."),
+            entries["xl/_rels/workbook.xml.rels"] ?: error("Workbook relationships are missing.")
+        )
+        val rowsByName = sheetFiles.mapNotNull { (name, file) ->
+            val xml = entries[file] ?: return@mapNotNull null
             name to parseWorksheet(xml, shared)
         }.toMap()
         val appData = rowsByName["AppData"].orEmpty().mapNotNull { it.firstOrNull() }.joinToString("")
@@ -100,18 +103,88 @@ object WorkbookSyncManager {
         )
     }
 
-    private fun parseSheetOrder(bytes: ByteArray): List<String> {
+    private fun parseSheetFiles(workbookBytes: ByteArray, relationshipsBytes: ByteArray): List<Pair<String, String>> {
+        val relParser = XmlPullParserFactory.newInstance().newPullParser()
+        relParser.setInput(relationshipsBytes.inputStream(), "UTF-8")
+        val targets = mutableMapOf<String, String>()
+        var event = relParser.eventType
+        while (event != XmlPullParser.END_DOCUMENT) {
+            if (event == XmlPullParser.START_TAG && relParser.name == "Relationship") {
+                val id = relParser.getAttributeValue(null, "Id")
+                val target = relParser.getAttributeValue(null, "Target")
+                if (!id.isNullOrBlank() && !target.isNullOrBlank()) {
+                    targets[id] = if (target.startsWith("/")) target.removePrefix("/")
+                    else "xl/" + target.removePrefix("xl/")
+                }
+            }
+            event = relParser.next()
+        }
         val parser = XmlPullParserFactory.newInstance().newPullParser()
-        parser.setInput(bytes.inputStream(), "UTF-8")
-        val names = mutableListOf<String>()
-        var event = parser.eventType
+        parser.setInput(workbookBytes.inputStream(), "UTF-8")
+        val sheets = mutableListOf<Pair<String, String>>()
+        event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
             if (event == XmlPullParser.START_TAG && parser.name == "sheet") {
-                parser.getAttributeValue(null, "name")?.let(names::add)
+                val name = parser.getAttributeValue(null, "name")
+                val relId = parser.getAttributeValue("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id")
+                    ?: parser.getAttributeValue(null, "r:id")
+                val file = relId?.let(targets::get)
+                if (!name.isNullOrBlank() && !file.isNullOrBlank()) sheets.add(name to file)
             }
             event = parser.next()
         }
-        return names
+        return sheets
+    }
+
+    private fun columnIndex(cellReference: String?): Int {
+        if (cellReference.isNullOrBlank()) return 0
+        var result = 0
+        cellReference.takeWhile { it.isLetter() }.uppercase().forEach { ch ->
+            result = result * 26 + (ch.code - 'A'.code + 1)
+        }
+        return (result - 1).coerceAtLeast(0)
+    }
+
+    private fun parseWorksheet(bytes: ByteArray, shared: List<String>): List<List<String>> {
+        val parser = XmlPullParserFactory.newInstance().newPullParser()
+        parser.setInput(bytes.inputStream(), "UTF-8")
+        val rows = mutableListOf<List<String>>()
+        val row = sortedMapOf<Int, String>()
+        var cellType = ""
+        var currentColumn = 0
+        var inCell = false
+        var inValue = false
+        val value = StringBuilder()
+        var event = parser.eventType
+        while (event != XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                XmlPullParser.START_TAG -> when (parser.name) {
+                    "row" -> row.clear()
+                    "c" -> {
+                        inCell = true
+                        cellType = parser.getAttributeValue(null, "t").orEmpty()
+                        currentColumn = columnIndex(parser.getAttributeValue(null, "r"))
+                        value.clear()
+                    }
+                    "v", "t" -> if (inCell) inValue = true
+                }
+                XmlPullParser.TEXT -> if (inValue) value.append(parser.text)
+                XmlPullParser.END_TAG -> when (parser.name) {
+                    "v", "t" -> inValue = false
+                    "c" -> {
+                        val raw = value.toString()
+                        row[currentColumn] = if (cellType == "s") shared.getOrNull(raw.toIntOrNull() ?: -1).orEmpty() else raw
+                        inCell = false
+                    }
+                    "row" -> if (row.isNotEmpty()) {
+                        val maxColumn = row.lastKey()
+                        rows.add((0..maxColumn).map { row[it].orEmpty() })
+                    }
+                }
+            }
+            event = parser.next()
+        }
+        return rows
     }
 
     private fun cell(rows: List<List<String>>, row: Int, column: Int): String =
@@ -124,7 +197,7 @@ object WorkbookSyncManager {
             else -> fallback
         }
 
-    private fun applyEditableSheets(base: MyDayStoreState, sheets: Map<String, List<List<String>>>): MyDayStoreState {
+    internal fun applyEditableSheets(base: MyDayStoreState, sheets: Map<String, List<List<String>>>): MyDayStoreState {
         val now = MyDayStoreEngine.nowIso()
         fun rows(name: String) = sheets[name].orEmpty().drop(1).filter { it.any(String::isNotBlank) }
 
@@ -220,7 +293,6 @@ object WorkbookSyncManager {
                 r.getOrNull(3).orEmpty().ifBlank { base.preferences.regionCode }, r.getOrNull(4).orEmpty().ifBlank { "PERSONAL" })
         } else base.holidays
 
-        val oldFocus = base.focusSessions.associateBy { it.id }
         val focus = if (sheets.containsKey("Focus Sessions")) rows("Focus Sessions").mapNotNull { r ->
             val id = r.getOrNull(0).orEmpty().ifBlank { MyDayStoreEngine.newId("focus") }
             val started = r.getOrNull(1).orEmpty()
