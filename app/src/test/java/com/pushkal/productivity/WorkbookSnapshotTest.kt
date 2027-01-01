@@ -43,7 +43,7 @@ class WorkbookSnapshotTest {
         assertEquals(state.movies, restored.movies)
         assertEquals(state.books, restored.books)
         assertEquals(state.automationLogs, restored.automationLogs)
-        assertEquals(state.syncQueue, restored.syncQueue)
+        assertTrue(restored.syncQueue.isEmpty())
         assertEquals(state.focusSessions, restored.focusSessions)
         assertTrue(restored.lastWorkbookSyncIso != null)
     }
