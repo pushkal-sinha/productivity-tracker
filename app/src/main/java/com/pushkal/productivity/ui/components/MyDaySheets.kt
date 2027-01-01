@@ -204,6 +204,7 @@ fun TaskEditorDialog(
     var newCategory by remember { mutableStateOf("") }
     var notes by remember(editingTask) { mutableStateOf(editingTask?.notes ?: "") }
     var subtasksText by remember(editingTask) { mutableStateOf(editingTask?.subtasks?.joinToString("\n") ?: "") }
+    var completedSubtaskIndexes by remember(editingTask) { mutableStateOf(editingTask?.completedSubtaskIndexes ?: emptySet()) }
     var repeatRule by remember(editingTask) { mutableStateOf(editingTask?.repeatRule ?: "Never") }
     var repeatDays by remember(editingTask) { mutableStateOf(editingTask?.repeatDays ?: emptySet()) }
     var reminder by remember(editingTask) { mutableStateOf(editingTask?.reminderLabel ?: "Off") }
@@ -320,6 +321,18 @@ fun TaskEditorDialog(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp)
                                 )
+                                val subtaskLines = subtasksText.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                                subtaskLines.forEachIndexed { index, subtask ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(
+                                            checked = index in completedSubtaskIndexes,
+                                            onCheckedChange = { checked ->
+                                                completedSubtaskIndexes = if (checked) completedSubtaskIndexes + index else completedSubtaskIndexes - index
+                                            }
+                                        )
+                                        Text(subtask, color = if (index in completedSubtaskIndexes) c.mute else c.ink, fontSize = 12.sp)
+                                    }
+                                }
                                 Text("Schedule and reminders", color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                                 Text("Repeat", color = c.mute, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -459,6 +472,7 @@ fun TaskEditorDialog(
                                                     occursOnHoliday = occursOnHoliday,
                                                     notes = notes,
                                                     subtasks = parsedSubtasks,
+                                                    completedSubtaskIndexes = completedSubtaskIndexes.filter { it in parsedSubtasks.indices }.toSet(),
                                                     repeatRule = repeatRule,
                                                     repeatDays = repeatDays,
                                                     recurrence = recurrence,
