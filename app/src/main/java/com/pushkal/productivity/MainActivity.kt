@@ -707,9 +707,14 @@ private fun MyDayAppRoot(
 
                         AppRoute.EVENTS -> EventsScreen(
                             events = events,
-                            onAddEvent = { kind, name, date ->
+                            onAddEvent = { kind, name, date, annual ->
                                 val now = MyDayStoreEngine.nowIso()
-                                onUpdateStore(storeState.copy(events = storeState.events + EventItem(MyDayStoreEngine.newId("ev"), kind, name, date, createdAtIso = now, updatedAtIso = now)))
+                                onUpdateStore(storeState.copy(events = storeState.events + EventItem(
+                                    MyDayStoreEngine.newId("ev"), kind, name, date,
+                                    annual = annual,
+                                    createdAtIso = now,
+                                    updatedAtIso = now
+                                )))
                             },
                             onUpdateEvent = { updated ->
                                 val existing = storeState.events.firstOrNull { it.id == updated.id }
