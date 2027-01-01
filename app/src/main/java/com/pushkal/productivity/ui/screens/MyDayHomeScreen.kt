@@ -207,6 +207,18 @@ fun MyDayHomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(c.paper)
+            .pointerInput(selectedDateIso) {
+                var drag = 0f
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { _, amount -> drag += amount },
+                    onDragEnd = {
+                        if (drag <= -72f) onSelectDay(java.time.LocalDate.parse(selectedDateIso).plusDays(1).toString())
+                        else if (drag >= 72f) onSelectDay(java.time.LocalDate.parse(selectedDateIso).minusDays(1).toString())
+                        drag = 0f
+                    },
+                    onDragCancel = { drag = 0f }
+                )
+            }
             .nestedScroll(nestedScrollConnection)
     ) {
         // U-shaped pinned header stopping right after the date strip (no background graphics)
@@ -297,10 +309,11 @@ fun MyDayHomeScreen(
 
         // Collapsible top section directly under the date strip: max 2 compact lines when collapsed
         val labelEntries = remember(holidaysForDay, eventsForDay) {
-            holidaysForDay.map { LabelBadgeEntry(true, "Holiday · ${it.name}", c.forest) } +
-                eventsForDay.map {
-                    val emoji = if (it.kind == "Birthday") "🎂" else "💍"
-                    LabelBadgeEntry(false, "$emoji ${it.name}'s ${it.kind}", c.second)
+            holidaysForDay.map { LabelBadgeEntry(true, "☀ ${it.name}", Color(0xFFE09B16)) } +
+                eventsForDay.mapIndexed { index, event ->
+                    val emoji = if (event.kind == "Birthday") "🎂" else "💍"
+                    val accent = if (index % 2 == 0) Color(0xFFE64980) else Color(0xFF4C6EF5)
+                    LabelBadgeEntry(false, "$emoji ${event.name}'s ${event.kind}", accent)
                 }
         }
 
@@ -536,13 +549,13 @@ fun MyDayHomeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     upcomingDowntime.forEach { entry ->
-                                        val badgeAccent = if (entry.isBook) c.second else c.forest
+                                        val badgeAccent = if (entry.isBook) Color(0xFF0F9D8A) else Color(0xFF9B5DE5)
                                         Row(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .clip(CircleShape)
-                                                .background(c.card)
-                                                .border(1.dp, badgeAccent.copy(alpha = 0.35f), CircleShape)
+                                                .background(badgeAccent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
+                                                .border(1.dp, badgeAccent.copy(alpha = 0.72f), CircleShape)
                                                 .clickable(onClick = onSeeAllDowntime)
                                                 .padding(horizontal = 12.dp, vertical = 9.dp),
                                             verticalAlignment = Alignment.CenterVertically,
