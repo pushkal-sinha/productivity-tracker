@@ -137,6 +137,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         val tracked = MyDayStoreEngine.trackSyncChanges(storeState, next)
                         storeState = tracked
                         MyDayPersistence.syncReminders(context, tracked)
+                        MyDayPersistence.scheduleWorkbookAutoSync(
+                            context,
+                            tracked.preferences.workbookAutoSyncEnabled,
+                            tracked.preferences.workbookUri
+                        )
                         scope.launch { MyDayPersistence.saveState(context, tracked) }
                     },
                     onUpdateStatusBar = { darkIcons ->
@@ -376,6 +381,32 @@ private fun MyDayAppRoot(
                     statusMessage = "Exported ${WorkbookSyncManager.DEFAULT_WORKBOOK_NAME}."
                 }
                 .onFailure { err -> statusMessage = "Workbook export failed: ${err.message}" }
+        }
+    }
+
+    val chooseSyncWorkbookLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            val permissionResult = runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, flags)
+            }
+            if (permissionResult.isSuccess) {
+                val displayName = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+                    ?: WorkbookSyncManager.DEFAULT_WORKBOOK_NAME
+                onUpdateStore(
+                    storeState.copy(
+                        preferences = prefs.copy(
+                            workbookUri = uri.toString(),
+                            workbookName = displayName,
+                            workbookAutoSyncEnabled = true
+                        )
+                    )
+                )
+                statusMessage = "Workbook connected. Automatic backup sync is enabled."
+            } else {
+                statusMessage = "Could not keep access to this workbook. Choose it again from a provider that supports persistent access."
+            }
         }
     }
 
@@ -727,7 +758,15 @@ private fun MyDayAppRoot(
                                 }
                             },
                             onPickImportWorkbook = { importWorkbookLauncher.launch(arrayOf("*/*")) },
-                            onPickExportWorkbook = { exportWorkbookLauncher.launch(WorkbookSyncManager.DEFAULT_WORKBOOK_NAME) }
+                            onPickExportWorkbook = { exportWorkbookLauncher.launch(WorkbookSyncManager.DEFAULT_WORKBOOK_NAME) },
+                            onChooseSyncWorkbook = { chooseSyncWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel")) },
+                            onToggleWorkbookAutoSync = { enabled ->
+                                onUpdateStore(storeState.copy(preferences = prefs.copy(workbookAutoSyncEnabled = enabled)))
+                            },
+                            onSyncWorkbookNow = {
+                                MyDayPersistence.syncWorkbookNow(context, prefs.workbookUri)
+                                statusMessage = if (prefs.workbookUri.isNullOrBlank()) "Choose a workbook before syncing." else "Workbook sync queued."
+                            }
                         )
                     }
                 }
