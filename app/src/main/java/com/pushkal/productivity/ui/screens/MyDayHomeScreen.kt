@@ -52,6 +52,8 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Icon
@@ -320,49 +322,45 @@ fun MyDayHomeScreen(
                         },
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Holiday and event chips use the same compact outlined badge treatment as downtime.
+                    // Holiday and event badges use the same icon-led pill design as downtime.
                     if (labelEntries.isNotEmpty()) {
-                        val entries = labelEntries
-                        if (entries.size <= 3) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                entries.forEach { entry ->
-                                    val badgeAccent = entry.accent
+                        val badges = labelEntries.map { entry ->
+                            HeaderBadge(entry.text, entry.accent,
+                                if (entry.isHoliday) Icons.Rounded.WbSunny else Icons.Rounded.Event)
+                        }
+                        if (badges.size <= 3) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                badges.forEach { badge ->
                                     Row(
                                         modifier = Modifier.weight(1f).clip(CircleShape)
-                                            .background(badgeAccent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
-                                            .border(1.dp, badgeAccent.copy(alpha = 0.72f), CircleShape)
+                                            .background(badge.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
+                                            .border(1.dp, badge.accent.copy(alpha = 0.72f), CircleShape)
                                             .padding(horizontal = 10.dp, vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                                     ) {
-                                        Box(Modifier.size(7.dp).clip(CircleShape).background(badgeAccent))
-                                        Text(entry.text, color = badgeAccent, fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Icon(badge.icon, contentDescription = null, tint = badge.accent, modifier = Modifier.size(16.dp))
+                                        Text(badge.text, color = badge.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
                         } else {
-                            LazyRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentPadding = PaddingValues(horizontal = 14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                items(entries.size) { index ->
-                                    val entry = entries[index]
+                            LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(badges.size) { index ->
+                                    val badge = badges[index]
                                     Row(
                                         modifier = Modifier.width(184.dp).clip(CircleShape)
-                                            .background(entry.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
-                                            .border(1.dp, entry.accent.copy(alpha = 0.72f), CircleShape)
+                                            .background(badge.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
+                                            .border(1.dp, badge.accent.copy(alpha = 0.72f), CircleShape)
                                             .padding(horizontal = 10.dp, vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                                     ) {
-                                        Box(Modifier.size(7.dp).clip(CircleShape).background(entry.accent))
-                                        Text(entry.text, color = entry.accent, fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Icon(badge.icon, contentDescription = null, tint = badge.accent, modifier = Modifier.size(16.dp))
+                                        Text(badge.text, color = badge.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -552,73 +550,52 @@ fun MyDayHomeScreen(
                             maxLines = 1
                         )
                     }
-                    // Line 2: Holidays/events + downtime badges always preserved (horizontal scroll if >3)
-                    val downtimeEntries = upcomingDowntime.map { entry ->
-                        val t = entry.subtitle.substringAfter(", ", entry.subtitle)
-                        val iconTag = if (entry.isBook) "📖" else "🎬"
-                        "$iconTag ${entry.title} · $t" to (if (entry.isBook) c.second else c.lime)
-                    }
-                    val line2Items = buildList {
-                        labelEntries.forEach { add(it.text to it.accent) }
-                        if (size < 2) {
-                            downtimeEntries.take(maxOf(2 - size, if (labelEntries.isEmpty()) upcomingDowntime.size else 1)).forEach { add(it) }
-                        } else {
-                            downtimeEntries.take(2).forEach { add(it) }
+                    // Collapsed badges retain the same icon, outline and accent as expanded badges.
+                    val collapsedBadges = buildList {
+                        labelEntries.forEach { entry ->
+                            add(HeaderBadge(entry.text, entry.accent,
+                                if (entry.isHoliday) Icons.Rounded.WbSunny else Icons.Rounded.Event))
+                        }
+                        upcomingDowntime.forEach { entry ->
+                            val subtitle = entry.subtitle.substringAfter(", ", entry.subtitle)
+                            add(HeaderBadge("${entry.title} · $subtitle",
+                                if (entry.isBook) Color(0xFF0F9D8A) else Color(0xFF9B5DE5),
+                                if (entry.isBook) Icons.Rounded.MenuBook else Icons.Rounded.Movie))
                         }
                     }
-                    if (line2Items.isNotEmpty()) {
-                        if (line2Items.size <= 3) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                line2Items.forEach { (txt, accent) ->
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(CircleShape)
-                                            .background(c.card)
-                                            .border(1.dp, accent.copy(alpha = 0.3f), CircleShape)
-                                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                                        contentAlignment = Alignment.Center
+                    if (collapsedBadges.isNotEmpty()) {
+                        if (collapsedBadges.size <= 3) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                collapsedBadges.forEach { badge ->
+                                    Row(
+                                        modifier = Modifier.weight(1f).clip(CircleShape)
+                                            .background(badge.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
+                                            .border(1.dp, badge.accent.copy(alpha = 0.72f), CircleShape)
+                                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
-                                        Text(
-                                            text = txt,
-                                            color = if (c.isDark) c.ink else accent,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.1.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Icon(badge.icon, contentDescription = null, tint = badge.accent, modifier = Modifier.size(14.dp))
+                                        Text(badge.text, color = badge.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
                         } else {
-                            LazyRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                items(line2Items.size) { idx ->
-                                    val (txt, accent) = line2Items[idx]
-                                    Box(
-                                        modifier = Modifier
-                                            .width(156.dp)
-                                            .clip(CircleShape)
-                                            .background(c.card)
-                                            .border(1.dp, accent.copy(alpha = 0.3f), CircleShape)
-                                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                                        contentAlignment = Alignment.Center
+                            LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(collapsedBadges.size) { index ->
+                                    val badge = collapsedBadges[index]
+                                    Row(
+                                        modifier = Modifier.width(156.dp).clip(CircleShape)
+                                            .background(badge.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
+                                            .border(1.dp, badge.accent.copy(alpha = 0.72f), CircleShape)
+                                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
-                                        Text(
-                                            text = txt,
-                                            color = if (c.isDark) c.ink else accent,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.1.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Icon(badge.icon, contentDescription = null, tint = badge.accent, modifier = Modifier.size(14.dp))
+                                        Text(badge.text, color = badge.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
