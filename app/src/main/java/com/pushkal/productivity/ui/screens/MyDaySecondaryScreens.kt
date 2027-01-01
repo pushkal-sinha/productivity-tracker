@@ -830,6 +830,7 @@ fun SettingsScreen(
     onChangeColourMode: (String) -> Unit,
     onChangeUserName: (String) -> Unit,
     onSelectHolidayRegion: (String) -> Unit = {},
+    onSelectHolidayRegions: (List<String>) -> Unit = {},
     onAddCustomHoliday: (String, String) -> Unit,
     onToggleAppLock: (Boolean) -> Unit = {},
     onImportWorkbookDemo: () -> Unit = {},
@@ -842,6 +843,9 @@ fun SettingsScreen(
     val c = LocalMyDayColors.current
     var holDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var holName by remember { mutableStateOf("") }
+    var selectedRegions by remember(preferences.regionCodes, preferences.regionCode) {
+        mutableStateOf(preferences.regionCodes.orEmpty().ifEmpty { listOf(preferences.regionCode) })
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(c.paper),
@@ -948,19 +952,26 @@ fun SettingsScreen(
                         color = c.mute,
                         fontSize = 12.sp
                     )
+                    Text("Select one or more countries", color = c.mute, fontSize = 11.sp)
                     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(com.pushkal.productivity.data.RegionHolidays.SupportedRegions.size) { idx ->
                             val reg = com.pushkal.productivity.data.RegionHolidays.SupportedRegions[idx]
-                            val active = preferences.regionCode.equals(reg.code, ignoreCase = true)
+                            val active = reg.code in selectedRegions
                             Box(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(if (active) c.forest else c.paper)
-                                    .clickable { onSelectHolidayRegion(reg.code) }
+                                    .border(1.dp, if (active) c.forest else c.ink.copy(alpha = 0.12f), CircleShape)
+                                    .clickable {
+                                        selectedRegions = if (active) {
+                                            (selectedRegions - reg.code).ifEmpty { listOf(reg.code) }
+                                        } else selectedRegions + reg.code
+                                        onSelectHolidayRegions(selectedRegions)
+                                    }
                                     .padding(horizontal = 12.dp, vertical = 7.dp)
                             ) {
                                 Text(
-                                    text = "${reg.code} · ${reg.label}",
+                                    text = "${if (active) "✓ " else ""}${reg.code} · ${reg.label}",
                                     color = if (active) Color.White else c.ink,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
