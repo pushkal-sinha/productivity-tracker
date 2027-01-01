@@ -802,6 +802,9 @@ fun EventsScreen(
     var date by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var annual by remember { mutableStateOf(true) }
     var editingEvent by remember { mutableStateOf<EventItem?>(null) }
+    var editReminderEnabled by remember(editingEvent?.id) { mutableStateOf(editingEvent?.reminderEnabled ?: true) }
+    var editReminderTime by remember(editingEvent?.id) { mutableStateOf(editingEvent?.reminderTime24 ?: "09:00") }
+    var pickingEventTime by remember(editingEvent?.id) { mutableStateOf(false) }
     var editAnnual by remember(editingEvent?.id) { mutableStateOf(editingEvent?.annual ?: true) }
     var editName by remember(editingEvent?.id) { mutableStateOf(editingEvent?.name.orEmpty()) }
     var editDate by remember(editingEvent?.id) { mutableStateOf(editingEvent?.dateIso.orEmpty()) }
@@ -855,6 +858,13 @@ fun EventsScreen(
             }
         }
     }
+    if (pickingEventTime) {
+        com.pushkal.productivity.ui.components.StartTimePickerDialog(
+            title = "Event notification time", initialTime24 = editReminderTime,
+            onDismiss = { pickingEventTime = false },
+            onSelectTime24 = { editReminderTime = it; pickingEventTime = false }
+        )
+    }
     editingEvent?.let { target ->
         AlertDialog(
             onDismissRequest = { editingEvent = null },
@@ -864,6 +874,13 @@ fun EventsScreen(
                     OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Name") })
                     OutlinedTextField(value = editDate, onValueChange = { editDate = it }, label = { Text("Date (YYYY-MM-DD)") })
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = editReminderEnabled, onCheckedChange = { editReminderEnabled = it })
+                        Text("Notify me", color = c.ink)
+                    }
+                    if (editReminderEnabled) {
+                        TextButton(onClick = { pickingEventTime = true }) { Text("Notification time · $editReminderTime") }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = editAnnual, onCheckedChange = { editAnnual = it })
                         Text("Repeat every year", color = c.ink, fontSize = 13.sp)
                     }
@@ -872,7 +889,7 @@ fun EventsScreen(
             confirmButton = {
                 TextButton(onClick = {
                     if (editName.isNotBlank() && runCatching { java.time.LocalDate.parse(editDate.trim()) }.isSuccess) {
-                        onUpdateEvent(target.copy(name = editName.trim(), dateIso = editDate.trim(), annual = editAnnual, updatedAtIso = com.pushkal.productivity.data.MyDayStoreEngine.nowIso(), version = target.version + 1))
+                        onUpdateEvent(target.copy(name = editName.trim(), dateIso = editDate.trim(), annual = editAnnual, reminderEnabled = editReminderEnabled, reminderTime24 = editReminderTime, updatedAtIso = com.pushkal.productivity.data.MyDayStoreEngine.nowIso(), version = target.version + 1))
                         editingEvent = null
                     }
                 }) { Text("Save") }
