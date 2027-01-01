@@ -210,12 +210,13 @@ private fun MyDayAppRoot(
     var deleteMovieId by remember { mutableStateOf<String?>(null) }
     var deleteBookId by remember { mutableStateOf<String?>(null) }
     var pendingScopeTask by remember { mutableStateOf<TaskItem?>(null) }
+    var pendingDeleteScopeTask by remember { mutableStateOf<TaskItem?>(null) }
     var pendingOverlapDowntime by remember { mutableStateOf<DowntimeItem?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var autoAskedNotificationPermission by remember { mutableStateOf(false) }
 
     // Back handler priority: popovers -> dialogs -> route
-    BackHandler(enabled = showAddMenu || showMoreMenu || showTaskEditor || showHolidaysDialog || showDowntimeDialog || showMovieDialog || deleteTaskCandidate != null || currentRoute != AppRoute.HOME) {
+    BackHandler(enabled = showAddMenu || showMoreMenu || showTaskEditor || showHolidaysDialog || showDowntimeDialog || showMovieDialog || deleteTaskCandidate != null || pendingDeleteScopeTask != null || currentRoute != AppRoute.HOME) {
         when {
             showAddMenu -> showAddMenu = false
             showMoreMenu -> showMoreMenu = false
@@ -225,6 +226,7 @@ private fun MyDayAppRoot(
             showMovieDialog -> showMovieDialog = false
             showBookDialog -> showBookDialog = false
             deleteTaskCandidate != null -> deleteTaskCandidate = null
+            pendingDeleteScopeTask != null -> pendingDeleteScopeTask = null
             currentRoute != AppRoute.HOME -> currentRoute = AppRoute.HOME
         }
     }
@@ -911,8 +913,12 @@ private fun MyDayAppRoot(
             text = { Text("Remove \"${t.title}\" and cancel its reminders?") },
             confirmButton = {
                 TextButton(onClick = {
-                    onUpdateStore(MyDayStoreEngine.deleteTask(storeState, t.id, selectedDate, EditScope.THIS_AND_FUTURE))
                     deleteTaskCandidate = null
+                    if (t.recurrence.type != RecurrenceType.NONE) {
+                        pendingDeleteScopeTask = t
+                    } else {
+                        onUpdateStore(MyDayStoreEngine.deleteTask(storeState, t.id, selectedDate, EditScope.THIS_AND_FUTURE))
+                    }
                 }) { Text("Delete") }
             },
             dismissButton = {
@@ -978,6 +984,26 @@ private fun MyDayAppRoot(
                         showTaskEditor = false
                         editingTask = null
                     }
+                }) { Text("This occurrence") }
+            }
+        )
+    }
+
+    pendingDeleteScopeTask?.let { scopedTask ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteScopeTask = null },
+            title = { Text("Delete recurring task", fontWeight = FontWeight.ExtraBold) },
+            text = { Text("Delete only this date's occurrence, or remove the entire recurring series?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onUpdateStore(MyDayStoreEngine.deleteTask(storeState, scopedTask.id, selectedDate, EditScope.THIS_AND_FUTURE))
+                    pendingDeleteScopeTask = null
+                }) { Text("Entire series") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    onUpdateStore(MyDayStoreEngine.deleteTask(storeState, scopedTask.id, selectedDate, EditScope.THIS_OCCURRENCE))
+                    pendingDeleteScopeTask = null
                 }) { Text("This occurrence") }
             }
         )
