@@ -109,7 +109,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private enum class TaskArtBucket { WORK, GYM, STUDY, RUN, COOK, GENERAL }
+private data class HeaderBadge(val text: String, val accent: Color, val icon: androidx.compose.ui.graphics.vector.ImageVector)\n\nprivate enum class TaskArtBucket { WORK, GYM, STUDY, RUN, COOK, GENERAL }
 
 private fun resolveTaskArtBucket(title: String, category: String): TaskArtBucket {
     val v = "$title $category".lowercase()
@@ -287,11 +287,10 @@ fun MyDayHomeScreen(
 
         // Collapsible top section directly under the date strip: max 2 compact lines when collapsed
         val labelEntries = remember(holidaysForDay, eventsForDay) {
-            holidaysForDay.map { LabelBadgeEntry(true, "☀ ${it.name}", Color(0xFFE09B16)) } +
+            holidaysForDay.map { LabelBadgeEntry(true, it.name, Color(0xFFE09B16)) } +
                 eventsForDay.mapIndexed { index, event ->
-                    val emoji = if (event.kind == "Birthday") "🎂" else "💍"
                     val accent = if (index % 2 == 0) Color(0xFFE64980) else Color(0xFF4C6EF5)
-                    LabelBadgeEntry(false, "$emoji ${event.name}'s ${event.kind}", accent)
+                    LabelBadgeEntry(false, "${event.name}'s ${event.kind}", accent)
                 }
         }
 
@@ -654,8 +653,8 @@ fun MyDayHomeScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(Modifier.size(38.dp).clip(CircleShape).background(c.forest), contentAlignment = Alignment.Center) {
-                                    Text("✦", color = c.lime, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFF202833)), contentAlignment = Alignment.Center) {
+                                    Text("✦", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                                 }
                                 Text("A fresh start", color = c.second, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                             }
