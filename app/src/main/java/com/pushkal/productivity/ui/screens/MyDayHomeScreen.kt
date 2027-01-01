@@ -417,11 +417,11 @@ fun MyDayHomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Text(focusTask.title, modifier = Modifier.weight(1f), color = c.onAccent, fontSize = 21.sp,
-                                    fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 AnimatedFocusTaskArt(focusTask.title, focusTask.category,
                                     Modifier.size(width = 84.dp, height = 60.dp)
                                         .clip(RoundedCornerShape(14.dp)).background(c.forest))
+                                Text(focusTask.title, modifier = Modifier.weight(1f), color = c.onAccent, fontSize = 21.sp,
+                                    fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 PillTag(if (focusTask.isDone) "Completed" else "Pending",
