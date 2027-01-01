@@ -25,8 +25,8 @@ jobs:
           from pathlib import Path
           html = Path("app/src/main/assets/My Day.html").read_text(encoding="utf-8")
           scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, flags=re.I | re.S)
-if not scripts:
-    raise SystemExit("No inline scripts found; refusing to skip JavaScript validation.")
+          if not scripts:
+              raise SystemExit("No inline scripts found; refusing to skip JavaScript validation.")
           for index, source in enumerate(scripts):
               Path(f"/tmp/inline-{index}.js").write_text(source, encoding="utf-8")
           print(f"Extracted {len(scripts)} inline scripts")
