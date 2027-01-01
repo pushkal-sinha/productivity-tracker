@@ -350,6 +350,68 @@ object MyDayStoreEngine {
             )
         }
 
+        if (existing != null && existing.recurrence.type != RecurrenceType.NONE &&
+            editScope == EditScope.THIS_AND_FUTURE
+        ) {
+            val selectedDate = LocalDate.parse(incoming.dateIso)
+            val seriesStart = LocalDate.parse(existing.dateIso)
+            if (selectedDate.isAfter(seriesStart)) {
+                val newSeriesId = newId("task")
+                val previousSeries = existing.copy(
+                    recurrence = existing.recurrence.copy(endDateIso = selectedDate.minusDays(1).toString()),
+                    updatedAtIso = now,
+                    version = existing.version + 1
+                )
+                val futureOverrides = state.occurrenceOverrides.filterValues { override ->
+                    override.seriesId == existing.id &&
+                        !LocalDate.parse(override.dateIso).isBefore(selectedDate)
+                }
+                val retainedOverrides = state.occurrenceOverrides.filterKeys { key -> key !in futureOverrides.keys }
+                val movedOverrides = futureOverrides.values.associate { override ->
+                    val moved = override.copy(seriesId = newSeriesId)
+                    occurrenceKey(newSeriesId, moved.dateIso) to moved
+                }.toMutableMap()
+                if (occurrenceKey(existing.id, incoming.dateIso) !in futureOverrides) {
+                    if (incoming.isDone) {
+                        movedOverrides[occurrenceKey(newSeriesId, incoming.dateIso)] = OccurrenceOverride(
+                            seriesId = newSeriesId,
+                            dateIso = incoming.dateIso,
+                            completed = true,
+                            completedAtIso = incoming.completedAtIso ?: now
+                        )
+                    }
+                }
+                val futureSeries = incoming.copy(
+                    id = newSeriesId,
+                    isDone = false,
+                    completedAtIso = null,
+                    createdAtIso = now,
+                    updatedAtIso = now,
+                    version = 1
+                )
+                val updatedGoals = state.goals.map { goal ->
+                    if (existing.id in goal.linkedTaskIds) {
+                        goal.copy(
+                            linkedTaskIds = goal.linkedTaskIds + newSeriesId,
+                            updatedAtIso = now,
+                            version = goal.version + 1
+                        )
+                    } else goal
+                }
+                val splitState = state.copy(
+                    tasks = state.tasks.map { if (it.id == existing.id) previousSeries else it } + futureSeries,
+                    occurrenceOverrides = retainedOverrides + movedOverrides,
+                    goals = updatedGoals
+                )
+                return Result.success(
+                    evaluateAutomations(
+                        splitState,
+                        trigger = "TASK_SERIES_SPLIT:${existing.id}:$newSeriesId"
+                    )
+                )
+            }
+        }
+
         val saved = incoming.copy(
             id = existing?.id ?: incoming.id.ifBlank { newId("task") },
             title = incoming.title.trim(),
