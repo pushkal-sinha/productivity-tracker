@@ -561,7 +561,7 @@ private fun MyDayAppRoot(
 
                         AppRoute.CALENDAR -> CalendarScreen(
                             selectedDateIso = selectedDate,
-                            tasks = tasks,
+                            tasksForDate = { dateIso -> MyDayStoreEngine.tasksForDate(storeState, dateIso) },
                             holidayItems = holidayItems,
                             events = events,
                             onSelectDate = { selectedDate = it; anchorDate = LocalDate.parse(it) },
