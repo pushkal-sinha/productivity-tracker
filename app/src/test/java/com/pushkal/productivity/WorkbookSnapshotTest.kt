@@ -19,7 +19,19 @@ class WorkbookSnapshotTest {
         val state = MyDayStoreState(
             preferences = AppPreferences(themeIndex = 4, colourMode = "dark", regionCode = "IN"),
             tasks = listOf(task),
-            occurrenceOverrides = mapOf("task-1__2027-01-09" to OccurrenceOverride("task-1", "2027-01-09", deleted = true)),
+            occurrenceOverrides = mapOf(
+                "task-1__2027-01-09" to OccurrenceOverride(
+                    "task-1", "2027-01-09", deleted = true,
+                    titleOverride = "One-off title",
+                    categoryOverride = "Personal",
+                    highPriorityOverride = true,
+                    notesOverride = "Occurrence notes",
+                    subtasksOverride = listOf("A", "B"),
+                    completedSubtaskIndexesOverride = setOf(1),
+                    reminderLabelOverride = "15 min before",
+                    reminderEnabledOverride = true
+                )
+            ),
             holidays = listOf(HolidayItem("2027-01-26", "Republic Day", "National")),
             events = listOf(EventItem("event-1", "Birthday", "Alex", "1990-02-01")),
             goals = listOf(GoalItem("goal-1", "Learn Compose", "Personal", "Quarterly", progressPercent = 45)),
@@ -110,6 +122,27 @@ class WorkbookSnapshotTest {
         )
         val imported = WorkbookSyncManager.applyEditableSheets(original, sheets)
         assertEquals(listOf("t1"), imported.tasks.map { it.id })
+    }
+
+    @Test
+    fun editableOccurrenceOverrideSheetRoundTripsFullTaskDetails() {
+        val base = MyDayStoreState(tasks = listOf(
+            TaskItem("t1", "Series", "2027-01-01", start = "09:00", end = "10:00", durationLabel = "1 h", category = "Work",
+                recurrence = RecurrenceRule(type = RecurrenceType.DAILY))
+        ))
+        val rows = listOf(
+            listOf("Key","Series ID","Date","Completed","Deleted","Title","Start","End","Category","High priority","Notes","Subtasks","Completed subtask indexes","Reminder label","Reminder enabled"),
+            listOf("t1__2027-01-03","t1","2027-01-03","true","false","Special","10:00","11:00","Personal","true","Note","A|B","1","15 min before","true")
+        )
+        val imported = WorkbookSyncManager.applyEditableSheets(base, mapOf("Occurrence Overrides" to rows))
+        val override = imported.occurrenceOverrides.getValue("t1__2027-01-03")
+        assertEquals("Special", override.titleOverride)
+        assertEquals("Personal", override.categoryOverride)
+        assertEquals(true, override.highPriorityOverride)
+        assertEquals("Note", override.notesOverride)
+        assertEquals(listOf("A", "B"), override.subtasksOverride)
+        assertEquals(setOf(1), override.completedSubtaskIndexesOverride)
+        assertEquals(true, override.reminderEnabledOverride)
     }
 
     @Test
