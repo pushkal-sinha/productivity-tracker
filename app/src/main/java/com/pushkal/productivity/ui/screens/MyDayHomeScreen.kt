@@ -206,7 +206,7 @@ fun MyDayHomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.paper)
+            .background(c.forest)
             .pointerInput(selectedDateIso) {
                 var drag = 0f
                 detectHorizontalDragGestures(
@@ -221,7 +221,7 @@ fun MyDayHomeScreen(
             }
             .nestedScroll(nestedScrollConnection)
     ) {
-        // U-shaped pinned header stopping right after the date strip (no background graphics)
+        // Neutral upper U overlaps the theme-coloured middle layer.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -299,7 +299,6 @@ fun MyDayHomeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 0.dp)
-                .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
                 .background(c.forest)
                 .padding(top = 10.dp, bottom = 12.dp)
                 .clipToBounds()
@@ -402,10 +401,7 @@ fun MyDayHomeScreen(
                     if (focusTask != null) {
                         Column(
                             modifier = Modifier.fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(c.forest)
-                                .border(1.dp, c.forest.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
+                                .padding(horizontal = 0.dp, vertical = 8.dp)
                                 .clickable { onOpenTask(focusTask) }
                                 .padding(horizontal = 20.dp, vertical = 20.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -663,8 +659,10 @@ fun MyDayHomeScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                .background(c.paper)
                 .clipToBounds(),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 152.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 152.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (tasks.isEmpty()) {
