@@ -361,39 +361,6 @@ object WorkbookSyncManager {
         return values
     }
 
-    private fun parseWorksheet(bytes: ByteArray, shared: List<String>): List<List<String>> {
-        val parser = XmlPullParserFactory.newInstance().newPullParser()
-        parser.setInput(bytes.inputStream(), "UTF-8")
-        val rows = mutableListOf<List<String>>()
-        var row = mutableListOf<String>()
-        var cellType = ""
-        var inCell = false
-        var inValue = false
-        val value = StringBuilder()
-        var event = parser.eventType
-        while (event != XmlPullParser.END_DOCUMENT) {
-            when (event) {
-                XmlPullParser.START_TAG -> when (parser.name) {
-                    "row" -> row = mutableListOf()
-                    "c" -> { inCell = true; cellType = parser.getAttributeValue(null, "t").orEmpty(); value.clear() }
-                    "v", "t" -> if (inCell) inValue = true
-                }
-                XmlPullParser.TEXT -> if (inValue) value.append(parser.text)
-                XmlPullParser.END_TAG -> when (parser.name) {
-                    "v", "t" -> inValue = false
-                    "c" -> {
-                        val raw = value.toString()
-                        row.add(if (cellType == "s") shared.getOrNull(raw.toIntOrNull() ?: -1).orEmpty() else raw)
-                        inCell = false
-                    }
-                    "row" -> if (row.isNotEmpty()) rows.add(row.toList())
-                }
-            }
-            event = parser.next()
-        }
-        return rows
-    }
-
     fun mergeFromRawText(state: MyDayStoreState, rawText: String): Result<WorkbookImportReport> {
         if (rawText.startsWith(MARKER)) {
             return decodeSnapshot(rawText).map { imported ->
