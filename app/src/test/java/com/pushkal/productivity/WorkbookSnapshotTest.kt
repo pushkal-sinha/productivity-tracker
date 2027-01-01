@@ -28,7 +28,14 @@ class WorkbookSnapshotTest {
             books = listOf(BookItem("book-1", "Dune", "Frank Herbert", "Sci-Fi", "Completed")),
             automationLogs = listOf(AutomationLogEntry("log-1", "rule-1", "task-1__2027-01-02", "complete", "EXECUTED", "2027-01-01T00:00:00Z")),
             syncQueue = listOf(SyncQueueItem("sync-1", "TASK", "task-1", "DELETE", 3, "2027-01-01T00:00:00Z")),
-            focusSessions = listOf(FocusSession("focus-1", "2027-01-01T10:00:00Z", 1500, "2027-01-01T10:25:00Z"))
+            focusSessions = listOf(FocusSession("focus-1", "2027-01-01T10:00:00Z", 1500, "2027-01-01T10:25:00Z")),
+            activeFocusTimer = ActiveFocusTimer(
+                durationSeconds = 1500,
+                remainingSeconds = 620,
+                startedAtIso = "2027-01-01T10:00:00Z",
+                endsAtEpochMillis = 1798800020000L,
+                isRunning = true
+            )
         )
 
         val restored = WorkbookSyncManager.decodeSnapshot(WorkbookSyncManager.encodeSnapshot(state)).getOrThrow()
@@ -45,6 +52,7 @@ class WorkbookSnapshotTest {
         assertEquals(state.automationLogs, restored.automationLogs)
         assertTrue(restored.syncQueue.isEmpty())
         assertEquals(state.focusSessions, restored.focusSessions)
+        assertEquals(state.activeFocusTimer, restored.activeFocusTimer)
         assertTrue(restored.lastWorkbookSyncIso != null)
     }
 
@@ -102,6 +110,19 @@ class WorkbookSnapshotTest {
         )
         val imported = WorkbookSyncManager.applyEditableSheets(original, sheets)
         assertEquals(listOf("t1"), imported.tasks.map { it.id })
+    }
+
+    @Test
+    fun invalidExcelTaskRowsAreRejectedWithoutProducingPartialState() {
+        val base = MyDayStoreState()
+        val sheets = mapOf(
+            "Tasks" to listOf(
+                listOf("ID","Title","Date","End date","Start","End","Category","Priority","Completed","Notes","Subtasks","Completed subtask indexes","Recurrence","Reminder"),
+                listOf("bad-date","Task","not-a-date","","09:00","10:00","Work","Normal","false","","","","NONE","false")
+            )
+        )
+        val rejected = runCatching { WorkbookSyncManager.applyEditableSheets(base, sheets) }
+        assertTrue(rejected.isFailure)
     }
 
     @Test
