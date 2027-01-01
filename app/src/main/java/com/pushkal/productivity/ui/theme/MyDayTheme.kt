@@ -12,7 +12,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +33,13 @@ val MyDayThemes = listOf(
     ThemePreset("Purple", "#7040A8", "#563080", "#F7F5FA", "#8E44D6"),
     ThemePreset("Teal", "#087F8C", "#06636D", "#F3F8F8", "#0C9B9B"),
     ThemePreset("Crimson", "#B4233A", "#861B2C", "#FAF5F6", "#DC143C"),
+    ThemePreset("Maroon", "#681C32", "#8B304A", "#F8F3F4", "#C66A7B"),
+    ThemePreset("Burgundy", "#542238", "#79334F", "#F8F3F5", "#B65C7A"),
+    ThemePreset("Coffee", "#5C4033", "#795548", "#F7F3EF", "#C08A5B"),
+    ThemePreset("Mocha", "#49352B", "#80624F", "#F6F2EE", "#B78B68"),
+    ThemePreset("Terracotta", "#A64B35", "#C26448", "#FAF4F1", "#D58A62"),
+    ThemePreset("Olive", "#59632B", "#78823B", "#F6F6F0", "#A4A85A"),
+    ThemePreset("Slate", "#34465A", "#52677D", "#F3F5F7", "#6F91B5"),
     ThemePreset("Midnight", "#0A1A2F", "#1D4ED8", "#F4F6F9", "#0D9488")
 )
 
@@ -67,12 +73,6 @@ val LocalMyDayColors = staticCompositionLocalOf {
 private fun parseHexColor(hex: String): Color =
     Color(AndroidColor.parseColor(hex))
 
-private fun relativeLuminance(color: Color): Float {
-    fun channel(c: Float): Float =
-        if (c <= 0.03928f) c / 12.92f else Math.pow(((c + 0.055) / 1.055), 2.4).toFloat()
-    return 0.2126f * channel(color.red) + 0.7152f * channel(color.green) + 0.0722f * channel(color.blue)
-}
-
 private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean): MyDayColors {
     val effectiveMode = preset.forcedMode ?: mode
     val isDark = when (effectiveMode) {
@@ -85,10 +85,8 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
     val accent = parseHexColor(preset.accentHex)
 
     return if (isDark) {
-        // OLED black canvas, with the selected palette retained for accents.
-        val darkPrimary = primary
         MyDayColors(
-            forest = darkPrimary,
+            forest = primary,
             second = secondary,
             paper = Color.Black,
             card = Color(0xFF171717),
