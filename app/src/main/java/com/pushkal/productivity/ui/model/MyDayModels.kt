@@ -184,6 +184,14 @@ data class BookItem(
     val version: Int = 1
 )
 
+data class FocusSession(
+    val id: String,
+    val startedAtIso: String,
+    val durationSeconds: Int,
+    val completedAtIso: String,
+    val status: String = "COMPLETED"
+)
+
 data class SyncQueueItem(
     val id: String,
     val entityType: String,
@@ -223,6 +231,7 @@ data class MyDayStoreState(
     val books: List<BookItem> = emptyList(),
     val automationLogs: List<AutomationLogEntry> = emptyList(),
     val syncQueue: List<SyncQueueItem> = emptyList(),
+    val focusSessions: List<FocusSession> = emptyList(),
     val lastWorkbookSyncIso: String? = null
 )
 
