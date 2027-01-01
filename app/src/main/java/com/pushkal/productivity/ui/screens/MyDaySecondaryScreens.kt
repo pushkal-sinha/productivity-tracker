@@ -863,6 +863,7 @@ fun SettingsScreen(
     onSelectTheme: (Int) -> Unit,
     onChangeColourMode: (String) -> Unit,
     onChangeUserName: (String) -> Unit,
+    onDefaultEventReminderTime: (String) -> Unit = {},
     onSelectHolidayRegion: (String) -> Unit = {},
     onSelectHolidayRegions: (List<String>) -> Unit = {},
     onAddCustomHoliday: (String, String) -> Unit,
@@ -881,11 +882,34 @@ fun SettingsScreen(
         mutableStateOf(preferences.regionCodes.orEmpty().ifEmpty { listOf(preferences.regionCode) })
     }
 
+    var pickingReminderTime by remember { mutableStateOf(false) }
+    if (pickingReminderTime) {
+        com.pushkal.productivity.ui.components.StartTimePickerDialog(
+            title = "Default event notification time",
+            initialTime24 = preferences.defaultEventReminderTime,
+            onDismiss = { pickingReminderTime = false },
+            onSelectTime24 = { onDefaultEventReminderTime(it); pickingReminderTime = false }
+        )
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(c.paper),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.card)
+                    .clickable { pickingReminderTime = true }.padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("Event notification time", color = c.ink, fontWeight = FontWeight.Bold)
+                    Text("Default for newly created events", color = c.mute, fontSize = 12.sp)
+                }
+                Text(preferences.defaultEventReminderTime, color = c.forest, fontWeight = FontWeight.ExtraBold)
+            }
+        }
         item {
             Surface(shape = RoundedCornerShape(22.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
