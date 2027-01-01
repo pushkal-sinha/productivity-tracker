@@ -210,6 +210,8 @@ private fun MyDayAppRoot(
     }
 
     var showSetupDialog by remember { mutableStateOf(false) }
+    var showSyncConnectDialog by remember { mutableStateOf(false) }
+    var pendingConnectAfterExport by remember { mutableStateOf(false) }
     var setupStep by remember { mutableStateOf(0) }
     var onboardingRegionCodes by remember(prefs.regionCodes, prefs.regionCode) {
         mutableStateOf(prefs.regionCodes.orEmpty().ifEmpty { listOf(prefs.regionCode) })
@@ -415,7 +417,7 @@ private fun MyDayAppRoot(
                 .onSuccess {
                     onUpdateStore(storeState.copy(syncQueue = emptyList(), lastWorkbookSyncIso = MyDayStoreEngine.nowIso()))
                     statusMessage = "Exported ${WorkbookSyncManager.DEFAULT_WORKBOOK_NAME}."
-                    if (showSetupDialog) {
+                    if (showSetupDialog || pendingConnectAfterExport) {
                         val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                         runCatching { context.contentResolver.takePersistableUriPermission(uri, flags) }
                         onUpdateStore(storeState.copy(preferences = prefs.copy(
@@ -423,7 +425,8 @@ private fun MyDayAppRoot(
                             workbookName = WorkbookSyncManager.DEFAULT_WORKBOOK_NAME,
                             workbookAutoSyncEnabled = true
                         )))
-                        setupStep = 1
+                        pendingConnectAfterExport = false
+                        if (showSetupDialog) setupStep = 1
                     }
                 }
                 .onFailure { err -> statusMessage = "Workbook export failed: ${err.message}" }
@@ -555,7 +558,7 @@ private fun MyDayAppRoot(
                                 MyDayPersistence.syncWorkbookNow(context, prefs.workbookUri)
                                 statusMessage = "Excel sync started."
                             } else {
-                                chooseSyncWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                                showSyncConnectDialog = true
                             }
                         }
                     )
@@ -624,7 +627,7 @@ private fun MyDayAppRoot(
                                     MyDayPersistence.syncWorkbookNow(context, prefs.workbookUri)
                                     statusMessage = "Excel sync started."
                                 } else {
-                                    chooseSyncWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                                    showSyncConnectDialog = true
                                 }
                             },
                             onSelectDay = { iso -> selectedDate = iso; anchorDate = LocalDate.parse(iso) },
@@ -885,6 +888,28 @@ private fun MyDayAppRoot(
     }
 
 
+
+    if (showSyncConnectDialog) {
+        AlertDialog(
+            onDismissRequest = { showSyncConnectDialog = false },
+            title = { Text("Connect Excel workbook", fontWeight = FontWeight.ExtraBold) },
+            text = { Text("Connect an existing .xlsx workbook or create a new Productivity Tracker workbook. Once connected, the sync button will save your latest app data.", color = c.mute) },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = {
+                        showSyncConnectDialog = false
+                        chooseSyncWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                    }) { Text("Connect existing") }
+                    TextButton(onClick = {
+                        showSyncConnectDialog = false
+                        pendingConnectAfterExport = true
+                        exportWorkbookLauncher.launch(WorkbookSyncManager.DEFAULT_WORKBOOK_NAME)
+                    }) { Text("Create new workbook") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { showSyncConnectDialog = false }) { Text("Cancel") } }
+        )
+    }
 
     if (showSetupDialog) {
         AlertDialog(
