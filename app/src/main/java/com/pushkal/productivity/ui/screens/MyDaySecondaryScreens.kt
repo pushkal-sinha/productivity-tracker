@@ -1098,6 +1098,7 @@ fun EditMovieDialog(
     var title by remember(movie) { mutableStateOf(movie.title) }
     var genre by remember(movie) { mutableStateOf(movie.genre) }
     var year by remember(movie) { mutableStateOf(movie.year) }
+    var mediaType by remember(movie) { mutableStateOf(movie.mediaType) }
     var status by remember(movie) { mutableStateOf(movie.status) }
     var favourite by remember(movie) { mutableStateOf(movie.favourite) }
     var notes by remember(movie) { mutableStateOf(movie.notes) }
@@ -1112,6 +1113,15 @@ fun EditMovieDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = genre, onValueChange = { genre = it }, label = { Text("Genre") }, singleLine = true, modifier = Modifier.weight(1f))
                     OutlinedTextField(value = year, onValueChange = { year = it }, label = { Text("Year") }, singleLine = true, modifier = Modifier.weight(0.7f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Movie", "TV show").forEach { type ->
+                        val active = mediaType == type
+                        Box(
+                            modifier = Modifier.clip(CircleShape).background(if (active) c.forest else c.paper)
+                                .clickable { mediaType = type }.padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) { Text(type, color = if (active) Color.White else c.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     statuses.forEach { st ->
@@ -1131,7 +1141,7 @@ fun EditMovieDialog(
         confirmButton = {
             TextButton(onClick = {
                 if (title.isNotBlank()) {
-                    onSave(movie.copy(title = title.trim(), genre = genre.trim(), year = year.trim(), status = status, favourite = favourite, notes = notes.trim()))
+                    onSave(movie.copy(title = title.trim(), mediaType = mediaType, genre = genre.trim(), year = year.trim(), status = status, favourite = favourite, notes = notes.trim()))
                 }
             }) { Text("Save") }
         },
