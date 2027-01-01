@@ -53,6 +53,66 @@ class MyDayStoreEngineTest {
     }
 
     @Test
+    fun deletingRecurringTaskFromThisDatePreservesPastAndStopsFutureOccurrences() {
+        val task = TaskItem(
+            id = "series-delete",
+            title = "Daily review",
+            dateIso = "2027-01-01",
+            start = "09:00",
+            end = "09:30",
+            durationLabel = "30 min",
+            category = "Work",
+            recurrence = RecurrenceRule(type = RecurrenceType.DAILY)
+        )
+        val state = MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(task))
+        val updated = MyDayStoreEngine.deleteTask(state, task.id, "2027-01-03", EditScope.THIS_AND_FUTURE)
+        assertEquals(1, MyDayStoreEngine.tasksForDate(updated, "2027-01-02").size)
+        assertTrue(MyDayStoreEngine.tasksForDate(updated, "2027-01-03").isEmpty())
+        assertTrue(MyDayStoreEngine.tasksForDate(updated, "2027-01-04").isEmpty())
+        assertEquals("2027-01-02", updated.tasks.single().recurrence.endDateIso)
+    }
+
+    @Test
+    fun deletingEntireRecurringSeriesRemovesPastAndFuture() {
+        val task = TaskItem(
+            id = "series-all",
+            title = "Daily review",
+            dateIso = "2027-01-01",
+            start = "09:00",
+            end = "09:30",
+            durationLabel = "30 min",
+            category = "Work",
+            recurrence = RecurrenceRule(type = RecurrenceType.DAILY)
+        )
+        val state = MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(task))
+        val updated = MyDayStoreEngine.deleteTask(state, task.id, "2027-01-03", EditScope.ENTIRE_SERIES)
+        assertTrue(updated.tasks.isEmpty())
+    }
+
+    @Test
+    fun editingEntireSeriesKeepsOriginalStartDate() {
+        val task = TaskItem(
+            id = "series-edit",
+            title = "Daily review",
+            dateIso = "2027-01-01",
+            start = "09:00",
+            end = "09:30",
+            durationLabel = "30 min",
+            category = "Work",
+            recurrence = RecurrenceRule(type = RecurrenceType.DAILY)
+        )
+        val state = MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(task))
+        val edited = MyDayStoreEngine.upsertTask(
+            state,
+            task.copy(title = "Updated review", dateIso = "2027-01-03"),
+            EditScope.ENTIRE_SERIES
+        ).getOrThrow()
+        assertEquals("2027-01-01", edited.tasks.single().dateIso)
+        assertEquals("Updated review", edited.tasks.single().title)
+        assertTrue(MyDayStoreEngine.tasksForDate(edited, "2027-01-02").isNotEmpty())
+    }
+
+    @Test
     fun automationApprovalIsIdempotent() {
         val parent = TaskItem("p1", "Parent", "2027-01-02", "", "09:00", "10:00", "1 h", "Work", isDone = false)
         val child = TaskItem(
