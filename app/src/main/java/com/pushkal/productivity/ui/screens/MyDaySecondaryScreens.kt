@@ -740,24 +740,37 @@ fun SettingsScreen(
             Surface(shape = RoundedCornerShape(22.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Appearance & theme", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(MyDayThemes.size) { idx ->
                             val preset = MyDayThemes[idx]
                             val active = idx == selectedThemeIndex
                             val presetColor = remember(preset.primaryHex) {
                                 Color(android.graphics.Color.parseColor(preset.primaryHex))
                             }
-                            Box(
-                                modifier = Modifier.clip(CircleShape).background(if (active) c.forest else c.paper).border(1.dp, presetColor, CircleShape).clickable { onSelectTheme(idx) }.padding(horizontal = 12.dp, vertical = 6.dp)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.clip(RoundedCornerShape(14.dp))
+                                    .background(if (active) c.forest.copy(alpha = 0.10f) else c.card)
+                                    .border(if (active) 2.dp else 1.dp, if (active) c.forest else c.ink.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                                    .clickable { onSelectTheme(idx) }
+                                    .padding(horizontal = 11.dp, vertical = 9.dp)
                             ) {
-                                Text(preset.name, color = if (active) Color.White else c.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    listOf(presetColor, Color(android.graphics.Color.parseColor(preset.secondaryHex)), Color(android.graphics.Color.parseColor(preset.accentHex))).forEach { swatch ->
+                                        Box(Modifier.size(13.dp).clip(CircleShape).background(swatch))
+                                    }
+                                }
+                                Text(preset.name, color = c.ink, fontSize = 11.sp, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium)
                             }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("light" to "Light", "dark" to "Dark").forEach { (mode, label) ->
+                        listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (mode, label) ->
                             val active = colourMode == mode
-                            Box(modifier = Modifier.clip(CircleShape).background(if (active) c.forest else c.paper).clickable { onChangeColourMode(mode) }.padding(horizontal = 14.dp, vertical = 7.dp)) {
+                            Box(modifier = Modifier.clip(CircleShape).background(if (active) c.forest else c.card)
+                                .border(1.dp, if (active) c.forest else c.ink.copy(alpha = 0.08f), CircleShape)
+                                .clickable { onChangeColourMode(mode) }.padding(horizontal = 14.dp, vertical = 8.dp)) {
                                 Text(label, color = if (active) Color.White else c.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
