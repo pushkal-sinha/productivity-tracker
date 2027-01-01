@@ -466,6 +466,7 @@ object WorkbookSyncManager {
         return Result.success(WorkbookImportReport(parsed.size, merged, warnings))
     }
 
+    @Synchronized
     fun writeWorkbookToUri(context: Context, uri: Uri, state: MyDayStoreState): Result<Unit> = runCatching {
         val output = context.contentResolver.openOutputStream(uri) ?: error("Unable to write to selected workbook.")
         output.use { writeXlsx(it, state.copy(syncQueue = emptyList(), lastWorkbookSyncIso = MyDayStoreEngine.nowIso())) }
