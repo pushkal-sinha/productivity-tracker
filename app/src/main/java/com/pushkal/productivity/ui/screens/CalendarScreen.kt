@@ -148,11 +148,13 @@ fun CalendarScreen(
                             }
                         }
                     }
-                    androidx.compose.material3.TextButton(onClick = {
+                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.card).clickable {
                         val today = LocalDate.now()
                         currentMonth = YearMonth.from(today)
                         onSelectDate(today.toString())
-                    }) { Text("Today", color = c.forest, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                    }.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text("Today", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                     Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.card).clickable(onClick = onOpenMarkHolidays).padding(horizontal = 14.dp, vertical = 10.dp)) {
                         Text("Holidays", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
@@ -308,7 +310,7 @@ private fun MonthGridView(
     val startOffset = firstDay.dayOfWeek.value - 1
     val gridStart = firstDay.minusDays(startOffset.toLong())
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth()) {
             headers.forEach { h ->
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -317,7 +319,7 @@ private fun MonthGridView(
             }
         }
         repeat(6) { week ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(7) { dayIdx ->
                     val d = gridStart.plusDays((week * 7 + dayIdx).toLong())
                     val inMonth = YearMonth.from(d) == month
@@ -338,7 +340,7 @@ private fun MonthGridView(
                         label = "calRadialSweep"
                     )
                     val calScale by animateFloatAsState(
-                        targetValue = if (selected) 1.1f else 1f,
+                        targetValue = if (selected) 1.0f else 1f,
                         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
                         label = "calDayScale"
                     )
