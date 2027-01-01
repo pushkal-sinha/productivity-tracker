@@ -302,7 +302,34 @@ object WorkbookSyncManager {
             FocusSession(id, started, duration, completed, r.getOrNull(4).orEmpty().ifBlank { "COMPLETED" })
         } else base.focusSessions
 
-        return base.copy(tasks = tasks, events = events, goals = goals, downtime = downtime, movies = movies,
+        require(tasks.map { it.id }.distinct().size == tasks.size) { "Tasks sheet contains duplicate IDs." }
+        require(events.map { it.id }.distinct().size == events.size) { "Events sheet contains duplicate IDs." }
+        require(goals.map { it.id }.distinct().size == goals.size) { "Goals sheet contains duplicate IDs." }
+        require(downtime.map { it.id }.distinct().size == downtime.size) { "Downtime sheet contains duplicate IDs." }
+        require(movies.map { it.id }.distinct().size == movies.size) { "Movies sheet contains duplicate IDs." }
+        require(books.map { it.id }.distinct().size == books.size) { "Books sheet contains duplicate IDs." }
+        require(tasks.all {
+            it.title.isNotBlank() &&
+                runCatching { java.time.LocalDate.parse(it.dateIso) }.isSuccess &&
+                MyDayStoreEngine.parseTime24(it.start) != null &&
+                MyDayStoreEngine.parseTime24(it.end) != null
+        }) { "Tasks sheet has a missing title, invalid date, or invalid time." }
+        require(events.all { it.name.isNotBlank() && runCatching { java.time.LocalDate.parse(it.dateIso) }.isSuccess }) {
+            "Events sheet has a missing name or invalid date."
+        }
+        require(downtime.all {
+            it.name.isNotBlank() && runCatching { java.time.LocalDate.parse(it.dateIso) }.isSuccess &&
+                (it.fullDay || MyDayStoreEngine.parseTime24(it.startTime) != null)
+        }) { "Downtime sheet has a missing name, invalid date, or invalid start time." }
+        require(holidays.all { it.name.isNotBlank() && runCatching { java.time.LocalDate.parse(it.dateIso) }.isSuccess }) {
+            "Holidays sheet has a missing name or invalid date."
+        }
+        val validTaskIds = tasks.map { it.id }.toSet()
+        val sanitizedGoals = goals.map { goal ->
+            goal.copy(linkedTaskIds = goal.linkedTaskIds.intersect(validTaskIds))
+        }
+
+        return base.copy(tasks = tasks, events = events, goals = sanitizedGoals, downtime = downtime, movies = movies,
             books = books, holidays = holidays, focusSessions = focus, status = StoreStatus.READY, errorMessage = null)
     }
 
