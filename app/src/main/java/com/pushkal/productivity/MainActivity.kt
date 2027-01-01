@@ -542,6 +542,12 @@ private fun MyDayAppRoot(
     }
 
     LaunchedEffect(storeState.status) {
+        if (storeState.status == StoreStatus.READY) {
+            val manager = context.getSystemService(android.app.NotificationManager::class.java)
+            manager.createNotificationChannel(android.app.NotificationChannel(
+                "my_day_reminders", "Reminders", android.app.NotificationManager.IMPORTANCE_DEFAULT
+            ).apply { description = "Task and event reminders" })
+        }
         if (storeState.status == StoreStatus.READY && !autoAskedNotificationPermission) {
             autoAskedNotificationPermission = true
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -552,6 +558,8 @@ private fun MyDayAppRoot(
                 if (!grantedNow) {
                     runCatching {
                         requestNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }.onFailure {
+                        statusMessage = "Enable notifications in Android Settings → App info → Notifications."
                     }
                 }
             }
