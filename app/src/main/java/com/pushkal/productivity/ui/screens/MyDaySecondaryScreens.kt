@@ -309,6 +309,8 @@ fun PlanScreen(
 ) {
     val c = LocalMyDayColors.current
     var goalTitle by remember { mutableStateOf("") }
+    var goalBucket by remember { mutableStateOf("Personal") }
+    var goalScope by remember { mutableStateOf("Annual") }
     var editingGoal by remember { mutableStateOf<GoalItem?>(null) }
     var deletingGoal by remember { mutableStateOf<GoalItem?>(null) }
     LazyColumn(
@@ -349,10 +351,22 @@ fun PlanScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = goalBucket, onValueChange = { goalBucket = it },
+                            label = { Text("Category") }, modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp), singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = goalScope, onValueChange = { goalScope = it },
+                            label = { Text("Timeframe") }, modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp), singleLine = true
+                        )
+                    }
                     Box(
                         modifier = Modifier.clip(CircleShape).background(c.forest).clickable {
-                            if (goalTitle.isNotBlank()) {
-                                onAddGoal(goalTitle.trim(), "Growth", "Q1 2027")
+                            if (goalTitle.isNotBlank() && goalBucket.isNotBlank() && goalScope.isNotBlank()) {
+                                onAddGoal(goalTitle.trim(), goalBucket.trim(), goalScope.trim())
                                 goalTitle = ""
                             }
                         }.padding(horizontal = 16.dp, vertical = 10.dp)
