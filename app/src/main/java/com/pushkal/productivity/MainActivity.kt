@@ -583,7 +583,12 @@ private fun MyDayAppRoot(
                             onOpenNotifications = { currentRoute = AppRoute.NOTIFICATIONS },
                             onSync = {
                                 onUpdateStore(MyDayStoreEngine.evaluateAutomations(storeState, trigger = "HOME_SYNC"))
-                                statusMessage = "Refreshed schedule & rules."
+                                if (!prefs.workbookUri.isNullOrBlank()) {
+                                    MyDayPersistence.syncWorkbookNow(context, prefs.workbookUri)
+                                    statusMessage = "Excel workbook sync queued."
+                                } else {
+                                    statusMessage = "Schedule refreshed. Select a local Excel workbook in Settings to sync."
+                                }
                             },
                             onSelectDay = { iso -> selectedDate = iso; anchorDate = LocalDate.parse(iso) },
                             onShiftWeek = { delta -> anchorDate = anchorDate.plusDays(delta * 7L); selectedDate = anchorDate.toString() },
