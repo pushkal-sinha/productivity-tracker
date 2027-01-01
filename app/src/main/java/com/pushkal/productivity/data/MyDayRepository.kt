@@ -682,7 +682,9 @@ object MyDayStoreEngine {
             if (plan.linkedItemId == movieId) {
                 plan.copy(
                     linkedItemId = null,
-                    linkedItemSnapshotTitle = plan.linkedItemSnapshotTitle ?: target?.title
+                    linkedItemSnapshotTitle = plan.linkedItemSnapshotTitle ?: target?.title,
+                    updatedAtIso = nowIso(),
+                    version = plan.version + 1
                 )
             } else {
                 plan
@@ -722,7 +724,9 @@ object MyDayStoreEngine {
             if (plan.linkedItemId == bookId) {
                 plan.copy(
                     linkedItemId = null,
-                    linkedItemSnapshotTitle = plan.linkedItemSnapshotTitle ?: target?.title
+                    linkedItemSnapshotTitle = plan.linkedItemSnapshotTitle ?: target?.title,
+                    updatedAtIso = nowIso(),
+                    version = plan.version + 1
                 )
             } else {
                 plan
@@ -765,7 +769,7 @@ object MyDayStoreEngine {
             downtime = state.downtime.map { d ->
                 if (d.id == downtimeId) {
                     val nextDone = !d.isDone
-                    d.copy(isDone = nextDone, doneAtIso = if (nextDone) now else null, updatedAtIso = now)
+                    d.copy(isDone = nextDone, doneAtIso = if (nextDone) now else null, updatedAtIso = now, version = d.version + 1)
                 } else {
                     d
                 }
