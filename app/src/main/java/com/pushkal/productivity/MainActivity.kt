@@ -204,6 +204,7 @@ private fun MyDayAppRoot(
     var selectedDate by remember { mutableStateOf(anchorDate.toString()) }
     var unlocked by remember(prefs.appLockEnabled) { mutableStateOf(!prefs.appLockEnabled) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
     val activity = context as? androidx.fragment.app.FragmentActivity
     var lockError by remember { mutableStateOf<String?>(null) }
 
