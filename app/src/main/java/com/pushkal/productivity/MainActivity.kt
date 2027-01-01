@@ -711,7 +711,11 @@ private fun MyDayAppRoot(
                                 val now = MyDayStoreEngine.nowIso()
                                 onUpdateStore(storeState.copy(events = storeState.events + EventItem(MyDayStoreEngine.newId("ev"), kind, name, date, createdAtIso = now, updatedAtIso = now)))
                             },
-                            onUpdateEvent = { updated -> onUpdateStore(storeState.copy(events = storeState.events.map { if (it.id == updated.id) updated else it })) },
+                            onUpdateEvent = { updated ->
+                                val existing = storeState.events.firstOrNull { it.id == updated.id }
+                                val saved = updated.copy(updatedAtIso = MyDayStoreEngine.nowIso(), version = (existing?.version ?: 0) + 1)
+                                onUpdateStore(storeState.copy(events = storeState.events.map { if (it.id == saved.id) saved else it }))
+                            },
                             onDeleteEvent = { id -> onUpdateStore(storeState.copy(events = storeState.events.filterNot { it.id == id })) }
                         )
 
@@ -725,14 +729,20 @@ private fun MyDayAppRoot(
                                 val nextTasks = storeState.tasks.map { t ->
                                     if (t.id == taskId) t.copy(
                                         reminderEnabled = enabled,
-                                        reminderLabel = if (enabled && t.reminderLabel == "Off") "At task time" else t.reminderLabel
+                                        reminderLabel = if (enabled && t.reminderLabel == "Off") "At task time" else t.reminderLabel,
+                                        updatedAtIso = MyDayStoreEngine.nowIso(),
+                                        version = t.version + 1
                                     ) else t
                                 }
                                 onUpdateStore(storeState.copy(tasks = nextTasks))
                             },
                             onToggleEventReminder = { eventId, enabled ->
                                 val nextEvents = storeState.events.map { ev ->
-                                    if (ev.id == eventId) ev.copy(reminderEnabled = enabled) else ev
+                                    if (ev.id == eventId) ev.copy(
+                                        reminderEnabled = enabled,
+                                        updatedAtIso = MyDayStoreEngine.nowIso(),
+                                        version = ev.version + 1
+                                    ) else ev
                                 }
                                 onUpdateStore(storeState.copy(events = nextEvents))
                             },
