@@ -623,28 +623,46 @@ object MyDayStoreEngine {
     }
 
     fun buildReminderSchedules(state: MyDayStoreState, zoneId: String): List<ReminderScheduleEntry> {
+        val today = LocalDate.now()
+        val horizon = today.plusDays(30)
         val taskReminders = state.tasks
             .filter { it.reminderEnabled && it.reminderLabel != "Off" }
-            .map { t ->
-                ReminderScheduleEntry(
-                    id = "rem_task_${t.id}",
-                    ownerType = "TASK",
-                    ownerId = t.id,
-                    triggerIso = LocalDateTime.parse(t.dateIso + "T" + t.start + ":00")
-                        .minusMinutes(Regex("""(\d+)\s*min""").find(t.reminderLabel)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L)
-                        .toString(),
-                    zoneId = zoneId
-                )
+            .flatMap { task ->
+                val taskStart = runCatching { LocalDate.parse(task.dateIso) }.getOrNull()
+                    ?: return@flatMap emptyList()
+                val from = if (taskStart.isAfter(today)) taskStart else today
+                val recurrenceEnd = task.recurrence.endDateIso.takeIf { it.isNotBlank() }
+                    ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                val until = recurrenceEnd?.let { minOf(it, horizon) } ?: horizon
+                if (from.isAfter(until)) return@flatMap emptyList()
+                generateSequence(from) { date -> if (date.isBefore(until)) date.plusDays(1) else null }
+                    .filter { date -> isTaskScheduledOn(task, date.toString(), state.occurrenceOverrides) }
+                    .mapNotNull { date ->
+                        val key = occurrenceKey(task.id, date.toString())
+                        val override = state.occurrenceOverrides[key]
+                        if (override?.completed == true || (override == null && task.isDone)) return@mapNotNull null
+                        val leadMinutes = Regex("""(\d+)\s*min""").find(task.reminderLabel)
+                            ?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
+                        val trigger = LocalDateTime.parse(date.toString() + "T" + task.start + ":00")
+                            .minusMinutes(leadMinutes)
+                        ReminderScheduleEntry(
+                            id = "rem_task_" + task.id + "_" + date,
+                            ownerType = "TASK",
+                            ownerId = task.id,
+                            triggerIso = trigger.toString(),
+                            zoneId = zoneId
+                        )
+                    }.toList()
             }
         val eventReminders = state.events
             .filter { it.reminderEnabled }
-            .map { ev ->
-                val next = nextAnnualOccurrence(ev.dateIso) ?: LocalDate.parse(ev.dateIso)
+            .mapNotNull { event ->
+                val next = nextAnnualOccurrence(event.dateIso) ?: return@mapNotNull null
                 ReminderScheduleEntry(
-                    id = "rem_ev_${ev.id}",
+                    id = "rem_ev_" + event.id,
                     ownerType = "EVENT",
-                    ownerId = ev.id,
-                    triggerIso = "${next}T${ev.reminderTime24}:00",
+                    ownerId = event.id,
+                    triggerIso = next.toString() + "T" + event.reminderTime24 + ":00",
                     zoneId = zoneId
                 )
             }
