@@ -29,13 +29,13 @@ data class ThemePreset(
 )
 
 val MyDayThemes = listOf(
-    ThemePreset("Sage", "#087F5B", "#20A879", "#F1FBF6", "#B7F34A"),
-    ThemePreset("Ocean", "#075985", "#0891B2", "#EFFBFF", "#22D3EE"),
-    ThemePreset("Lavender", "#6D28D9", "#A855F7", "#F8F3FF", "#D8B4FE"),
-    ThemePreset("Terracotta", "#C2410C", "#EA580C", "#FFF7ED", "#FDBA74"),
-    ThemePreset("Blush", "#BE185D", "#EC4899", "#FFF1F7", "#FDA4AF"),
-    ThemePreset("Slate", "#1D4ED8", "#3B82F6", "#EFF6FF", "#93C5FD"),
-    ThemePreset("Monochrome", "#30343B", "#68717D", "#F6F7F8", "#C4CBD4")
+    ThemePreset("Electric Blue", "#65C7F7", "#2684E8", "#F6F8FC", "#B9EEFF"),
+    ThemePreset("Lime Pop", "#C5F45B", "#78A923", "#F8F9F4", "#E2FF9B"),
+    ThemePreset("Coral Crush", "#FF927D", "#E75E53", "#FFF7F5", "#FFD3A8"),
+    ThemePreset("Violet Pulse", "#BAA1FF", "#8555E8", "#F8F5FF", "#E5D9FF"),
+    ThemePreset("Bubblegum", "#FF9CCD", "#E45D9C", "#FFF5FA", "#FFD1E8"),
+    ThemePreset("Sunshine", "#FFD15C", "#E7A528", "#FFFAF0", "#FFE9A3"),
+    ThemePreset("Mint Wave", "#6DE5C3", "#22A987", "#F3FBF8", "#B3FBE4")
 )
 
 @Immutable
@@ -87,16 +87,16 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
 
     return if (isDark) {
         // OLED black canvas, with the selected palette retained for accents.
-        val darkPrimary = lerp(primary, Color.White, 0.28f)
+        val darkPrimary = primary
         MyDayColors(
             forest = darkPrimary,
-            second = lerp(secondary, Color.White, 0.18f),
+            second = lerp(secondary, Color.White, 0.12f),
             paper = Color.Black,
             card = Color(0xFF171717),
             ink = Color(0xFFF5F5F5),
             mute = Color(0xFFB3B3B3),
-            lime = lerp(accent, Color.White, 0.24f),
-            onAccent = Color(0xFF17201B),
+            lime = accent,
+            onAccent = Color(0xFF151A20),
             isDark = true
         )
     } else {
@@ -109,7 +109,7 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
             ink = Color(0xFF202A27),
             mute = Color(0xFF66736E),
             lime = accent,
-            onAccent = Color(0xFF1B2922),
+            onAccent = Color(0xFF151A20),
             isDark = false
         )
     }
@@ -134,7 +134,7 @@ fun MyDayTheme(
     val colorScheme = if (tokens.isDark) {
         darkColorScheme(
             primary = tokens.forest,
-            onPrimary = Color.White,
+            onPrimary = tokens.onAccent,
             secondary = tokens.second,
             onSecondary = Color.White,
             tertiary = tokens.lime,
