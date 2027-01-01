@@ -230,6 +230,7 @@ data class AppPreferences(
     val regionCodes: List<String> = listOf("IN"),
     val onboardingComplete: Boolean = false,
     val use24HourClock: Boolean = true,
+    val defaultEventReminderTime: String = "09:00",
     val notificationsExplanationShown: Boolean = false,
     val notificationsPermissionGranted: Boolean = false,
     val appLockEnabled: Boolean = false,
