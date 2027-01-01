@@ -167,6 +167,7 @@ fun FloatingMorePopover(
 @Composable
 private fun MorePopoverRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     val c = LocalMyDayColors.current
+    val menuContent = if (c.isDark) Color.White else Color.Black
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -174,9 +175,9 @@ private fun MorePopoverRow(icon: ImageVector, label: String, onClick: () -> Unit
             .padding(horizontal = 18.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = c.ink, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = menuContent, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(14.dp))
-        Text(label, color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = menuContent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
