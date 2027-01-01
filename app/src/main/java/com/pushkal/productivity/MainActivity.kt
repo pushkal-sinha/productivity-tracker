@@ -6,6 +6,8 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.rememberCoroutineScope
 import com.pushkal.productivity.data.MyDayPersistence
 import kotlinx.coroutines.launch
@@ -164,6 +166,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
         }
     }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
 }
 
 @Composable
@@ -210,6 +220,7 @@ private fun MyDayAppRoot(
     var pendingScopeTask by remember { mutableStateOf<TaskItem?>(null) }
     var pendingOverlapDowntime by remember { mutableStateOf<DowntimeItem?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    var autoAskedNotificationPermission by remember { mutableStateOf(false) }
 
     // Back handler priority: popovers -> dialogs -> route
     BackHandler(enabled = showAddMenu || showMoreMenu || showTaskEditor || showHolidaysDialog || showDowntimeDialog || showMovieDialog || deleteTaskCandidate != null || currentRoute != AppRoute.HOME) {
@@ -372,7 +383,10 @@ private fun MyDayAppRoot(
         }
     }
 
-    val requestNotificationsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    var pendingPermissionCallback by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
+    val requestNotificationsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
         onUpdateStore(
             storeState.copy(
                 preferences = prefs.copy(
@@ -381,6 +395,73 @@ private fun MyDayAppRoot(
                 )
             )
         )
+        pendingPermissionCallback?.invoke(granted)
+        pendingPermissionCallback = null
+    }
+
+    fun requestPostNotificationsSafe(onComplete: (Boolean) -> Unit = {}) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            onUpdateStore(
+                storeState.copy(
+                    preferences = prefs.copy(
+                        notificationsExplanationShown = true,
+                        notificationsPermissionGranted = true
+                    )
+                )
+            )
+            onComplete(true)
+            return
+        }
+        val grantedNow = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (grantedNow) {
+            onUpdateStore(
+                storeState.copy(
+                    preferences = prefs.copy(
+                        notificationsExplanationShown = true,
+                        notificationsPermissionGranted = true
+                    )
+                )
+            )
+            onComplete(true)
+            return
+        }
+        pendingPermissionCallback = onComplete
+        val launched = runCatching {
+            requestNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }.isSuccess
+        if (!launched) {
+            // Fallback: dismiss explanation and let user grant in system app settings if launcher is blocked
+            onUpdateStore(
+                storeState.copy(
+                    preferences = prefs.copy(
+                        notificationsExplanationShown = true,
+                        notificationsPermissionGranted = false
+                    )
+                )
+            )
+            statusMessage = "Open App Info → Notifications to enable alerts."
+            onComplete(false)
+        }
+    }
+
+    LaunchedEffect(storeState.status) {
+        if (storeState.status == StoreStatus.READY && !autoAskedNotificationPermission) {
+            autoAskedNotificationPermission = true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val grantedNow = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (!grantedNow) {
+                    runCatching {
+                        requestNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            }
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -566,20 +647,7 @@ private fun MyDayAppRoot(
                             events = events,
                             automationLogs = storeState.automationLogs,
                             preferences = prefs,
-                            onRequestPermission = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    requestNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    onUpdateStore(
-                                        storeState.copy(
-                                            preferences = prefs.copy(
-                                                notificationsExplanationShown = true,
-                                                notificationsPermissionGranted = true
-                                            )
-                                        )
-                                    )
-                                }
-                            },
+                            onRequestPermission = { requestPostNotificationsSafe() },
                             onToggleTaskReminder = { taskId, enabled ->
                                 val nextTasks = storeState.tasks.map { t ->
                                     if (t.id == taskId) t.copy(
@@ -695,32 +763,7 @@ private fun MyDayAppRoot(
         }
     }
 
-    if (!prefs.notificationsExplanationShown) {
-        val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            onUpdateStore(storeState.copy(preferences = prefs.copy(notificationsExplanationShown = true, notificationsPermissionGranted = granted)))
-        }
-        AlertDialog(
-            onDismissRequest = {
-                onUpdateStore(storeState.copy(preferences = prefs.copy(notificationsExplanationShown = true)))
-            },
-            title = { Text("Notifications", fontWeight = FontWeight.ExtraBold) },
-            text = { Text("My Day can remind you before scheduled tasks and special dates. You can continue without notifications and change this later in Settings.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        onUpdateStore(storeState.copy(preferences = prefs.copy(notificationsExplanationShown = true, notificationsPermissionGranted = true)))
-                    }
-                }) { Text("Allow") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    onUpdateStore(storeState.copy(preferences = prefs.copy(notificationsExplanationShown = true, notificationsPermissionGranted = false)))
-                }) { Text("Not now") }
-            }
-        )
-    }
+
 
     if (showTaskEditor) {
         TaskEditorDialog(

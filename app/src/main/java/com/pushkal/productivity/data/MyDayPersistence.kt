@@ -148,16 +148,19 @@ object MyDayPersistence {
     }
 
     fun syncReminders(context: Context, state: MyDayStoreState) {
-        val wm = WorkManager.getInstance(context)
-        val entries = MyDayStoreEngine.buildReminderSchedules(state, ZoneId.systemDefault().id)
-        val now = LocalDateTime.now()
-        entries.forEach { entry ->
-            val target = runCatching { LocalDateTime.parse(entry.triggerIso) }.getOrNull() ?: return@forEach
-            val delayMs = Duration.between(now, target).toMillis().coerceAtLeast(0L)
-            val req = OneTimeWorkRequestBuilder<ReminderWorker>()
-                .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
-                .build()
-            wm.enqueueUniqueWork(entry.id, ExistingWorkPolicy.REPLACE, req)
+        runCatching {
+            val appCtx = context.applicationContext
+            val wm = WorkManager.getInstance(appCtx)
+            val entries = MyDayStoreEngine.buildReminderSchedules(state, ZoneId.systemDefault().id)
+            val now = LocalDateTime.now()
+            entries.forEach { entry ->
+                val target = runCatching { LocalDateTime.parse(entry.triggerIso) }.getOrNull() ?: return@forEach
+                val delayMs = Duration.between(now, target).toMillis().coerceAtLeast(0L)
+                val req = OneTimeWorkRequestBuilder<ReminderWorker>()
+                    .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                    .build()
+                wm.enqueueUniqueWork(entry.id, ExistingWorkPolicy.REPLACE, req)
+            }
         }
     }
 }
