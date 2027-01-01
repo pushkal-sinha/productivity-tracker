@@ -353,6 +353,9 @@ object MyDayStoreEngine {
         val saved = incoming.copy(
             id = existing?.id ?: incoming.id.ifBlank { newId("task") },
             title = incoming.title.trim(),
+            // Editing the whole series keeps its original anchor; "this and future"
+            // intentionally moves the series anchor to the selected occurrence.
+            dateIso = if (existing != null && editScope == EditScope.ENTIRE_SERIES) existing.dateIso else incoming.dateIso,
             createdAtIso = existing?.createdAtIso ?: now,
             updatedAtIso = now,
             version = (existing?.version ?: 0) + 1
@@ -437,6 +440,19 @@ object MyDayStoreEngine {
             val key = occurrenceKey(taskId, dateIso)
             val ov = (state.occurrenceOverrides[key] ?: OccurrenceOverride(taskId, dateIso)).copy(deleted = true)
             return state.copy(occurrenceOverrides = state.occurrenceOverrides + (key to ov))
+        }
+        if (task.recurrence.type != RecurrenceType.NONE && scope == EditScope.THIS_AND_FUTURE) {
+            val occurrenceDate = runCatching { LocalDate.parse(dateIso) }.getOrNull() ?: return state
+            val seriesStart = runCatching { LocalDate.parse(task.dateIso) }.getOrNull() ?: return state
+            if (occurrenceDate.isAfter(seriesStart)) {
+                val cutoff = occurrenceDate.minusDays(1).toString()
+                val shortened = task.copy(
+                    recurrence = task.recurrence.copy(endDateIso = cutoff),
+                    updatedAtIso = now,
+                    version = task.version + 1
+                )
+                return state.copy(tasks = state.tasks.map { if (it.id == taskId) shortened else it })
+            }
         }
         val remainingTasks = state.tasks.filterNot { it.id == taskId }
         val remainingOverrides = state.occurrenceOverrides.filterValues { it.seriesId != taskId }
