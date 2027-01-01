@@ -175,7 +175,8 @@ object WorkbookSyncManager {
             Sheet("Holidays", listOf(listOf("Date","Name","Type","Region","Source")) + state.holidays.map { h -> listOf(h.dateIso,h.name,h.kind,h.regionCode,h.source) }),
             Sheet("Occurrence Overrides", listOf(listOf("Key","Series ID","Date","Completed","Deleted","Title","Start","End")) + state.occurrenceOverrides.map { (key,o) -> listOf(key,o.seriesId,o.dateIso,o.completed.toString(),o.deleted.toString(),o.titleOverride.orEmpty(),o.startOverride.orEmpty(),o.endOverride.orEmpty()) }),
             Sheet("Automation Logs", listOf(listOf("ID","Rule ID","Occurrence","Trigger","Status","Created","Decided")) + state.automationLogs.map { a -> listOf(a.id,a.ruleId,a.occurrenceKey,a.trigger,a.status,a.createdAtIso,a.decidedAtIso.orEmpty()) }),
-            Sheet("Sync Queue", listOf(listOf("ID","Entity type","Entity ID","Operation","Version","Queued","Conflict","Summary")) + state.syncQueue.map { q -> listOf(q.id,q.entityType,q.entityId,q.operation,q.version.toString(),q.queuedAtIso,q.hasConflict.toString(),q.conflictSummary.orEmpty()) })
+            Sheet("Sync Queue", listOf(listOf("ID","Entity type","Entity ID","Operation","Version","Queued","Conflict","Summary")) + state.syncQueue.map { q -> listOf(q.id,q.entityType,q.entityId,q.operation,q.version.toString(),q.queuedAtIso,q.hasConflict.toString(),q.conflictSummary.orEmpty()) }),
+            Sheet("Focus Sessions", listOf(listOf("ID","Started","Duration seconds","Completed","Status")) + state.focusSessions.map { f -> listOf(f.id,f.startedAtIso,f.durationSeconds.toString(),f.completedAtIso,f.status) })
         )
     }
 
