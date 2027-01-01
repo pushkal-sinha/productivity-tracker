@@ -219,6 +219,7 @@ object WorkbookSyncManager {
                     completedSubtaskIndexes = cell(listOf(r),0,11).split("|").mapNotNull(String::toIntOrNull).toSet(),
                     recurrence = old?.recurrence?.copy(type = recurrence) ?: RecurrenceRule(type = recurrence),
                     reminderEnabled = truth(cell(listOf(r),0,13)),
+                    reminderLabel = cell(listOf(r),0,14).ifBlank { old?.reminderLabel ?: "Off" },
                     updatedAtIso = now, version = (old?.version ?: 0) + 1
                 )
         } else base.tasks
@@ -447,8 +448,8 @@ object WorkbookSyncManager {
         val snapshotRows = encodeSnapshot(state).chunked(CHUNK_SIZE).map { listOf(it) }
         return listOf(
             Sheet("AppData", snapshotRows),
-            Sheet("Tasks", listOf(listOf("ID","Title","Date","End date","Start","End","Category","Priority","Completed","Notes","Subtasks","Completed subtask indexes","Recurrence","Reminder")) + state.tasks.map { t ->
-                listOf(t.id,t.title,t.dateIso,t.endDateIso,t.start,t.end,t.category,if (t.highPriority) "High" else "Normal",t.isDone.toString(),t.notes,t.subtasks.joinToString(" | "),t.completedSubtaskIndexes.sorted().joinToString("|"),t.recurrence.type.name,t.reminderEnabled.toString())
+            Sheet("Tasks", listOf(listOf("ID","Title","Date","End date","Start","End","Category","Priority","Completed","Notes","Subtasks","Completed subtask indexes","Recurrence","Reminder enabled","Reminder label")) + state.tasks.map { t ->
+                listOf(t.id,t.title,t.dateIso,t.endDateIso,t.start,t.end,t.category,if (t.highPriority) "High" else "Normal",t.isDone.toString(),t.notes,t.subtasks.joinToString(" | "),t.completedSubtaskIndexes.sorted().joinToString("|"),t.recurrence.type.name,t.reminderEnabled.toString(),t.reminderLabel)
             }),
             Sheet("Events", listOf(listOf("ID","Type","Name","Date","Annual","Reminder","Reminder time")) + state.events.map { e -> listOf(e.id,e.kind,e.name,e.dateIso,e.annual.toString(),e.reminderEnabled.toString(),e.reminderTime24) }),
             Sheet("Goals", listOf(listOf("ID","Title","Bucket","Scope","Progress percent","Linked task IDs")) + state.goals.map { g ->
