@@ -311,7 +311,7 @@ private fun MyDayAppRoot(
         return
     }
 
-    var customCategories by remember { mutableStateOf(emptyList<String>()) }
+    var customCategories by remember(prefs.customCategories) { mutableStateOf(prefs.customCategories.orEmpty()) }
     val allCategories = remember(customCategories) { (DefaultTaskCategories + customCategories).distinct() }
 
     val holidayItems = storeState.holidays
@@ -771,7 +771,11 @@ private fun MyDayAppRoot(
             initialStartTime = taskEditorStartTime,
             editingTask = editingTask,
             allCategories = allCategories,
-            onAddCategory = { customCategories = (customCategories + it).distinct() },
+            onAddCategory = { value ->
+                val updated = (customCategories + value.trim()).filter { it.isNotBlank() }.distinct()
+                customCategories = updated
+                onUpdateStore(storeState.copy(preferences = prefs.copy(customCategories = updated)))
+            },
             onDismiss = { showTaskEditor = false; editingTask = null },
             onSave = { savedTask ->
                 val isRecurringEdit = editingTask != null && editingTask?.recurrence?.type != RecurrenceType.NONE
