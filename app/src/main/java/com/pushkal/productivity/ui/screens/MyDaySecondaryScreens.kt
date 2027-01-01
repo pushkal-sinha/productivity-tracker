@@ -775,7 +775,7 @@ fun EventsScreen(
                 Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("${ev.name}'s ${ev.kind}", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("${ev.dateIso} · Reminder ${ev.reminderTime24}", color = c.mute, fontSize = 12.sp)
+                        Text("${ev.dateIso} · ${if (ev.annual) "Every year" else "One-time"} · Reminder ${ev.reminderTime24}", color = c.mute, fontSize = 12.sp)
                     }
                     TextButton(onClick = { editingEvent = ev; editName = ev.name; editDate = ev.dateIso; editAnnual = ev.annual }) { Text("Edit") }
                     TextButton(onClick = { deleteEvent = ev }) { Text("Delete", color = c.mute) }
