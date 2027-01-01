@@ -83,9 +83,9 @@ class WorkbookSnapshotTest {
         )
         val sheets = mapOf(
             "Tasks" to listOf(
-                listOf("ID","Title","Date","End date","Start","End","Category","Priority","Completed","Notes","Subtasks","Completed subtask indexes","Recurrence","Reminder"),
-                listOf("t1","Updated title","2027-01-03","","10:00","11:00","Study","High","true","Edited in Excel","Read chapter","0","NONE","false"),
-                listOf("","New task","2027-01-04","","12:00","12:30","Personal","Normal","false","","","","NONE","false")
+                listOf("ID","Title","Date","End date","Start","End","Category","Priority","Completed","Notes","Subtasks","Completed subtask indexes","Recurrence","Reminder enabled","Reminder label"),
+                listOf("t1","Updated title","2027-01-03","","10:00","11:00","Study","High","true","Edited in Excel","Read chapter","0","NONE","false","Off"),
+                listOf("","New task","2027-01-04","","12:00","12:30","Personal","Normal","false","","","","NONE","false","Off")
             ),
             "Events" to listOf(
                 listOf("ID","Type","Name","Date","Annual","Reminder","Reminder time"),
@@ -116,8 +116,8 @@ class WorkbookSnapshotTest {
         )
         val sheets = mapOf(
             "Tasks" to listOf(
-                listOf("ID","Title","Date","End date","Start","End","Category","Priority","Completed","Notes","Subtasks","Completed subtask indexes","Recurrence","Reminder"),
-                listOf("t1","Keep","2027-01-02","","09:00","10:00","Work","Normal","false","","","","NONE","false")
+                listOf("ID","Title","Date","End date","Start","End","Category","Priority","Completed","Notes","Subtasks","Completed subtask indexes","Recurrence","Reminder enabled","Reminder label"),
+                listOf("t1","Keep","2027-01-02","","09:00","10:00","Work","Normal","false","","","","NONE","false","Off")
             )
         )
         val imported = WorkbookSyncManager.applyEditableSheets(original, sheets)
@@ -150,8 +150,8 @@ class WorkbookSnapshotTest {
         val base = MyDayStoreState()
         val sheets = mapOf(
             "Tasks" to listOf(
-                listOf("ID","Title","Date","End date","Start","End","Category","Priority","Completed","Notes","Subtasks","Completed subtask indexes","Recurrence","Reminder"),
-                listOf("bad-date","Task","not-a-date","","09:00","10:00","Work","Normal","false","","","","NONE","false")
+                listOf("ID","Title","Date","End date","Start","End","Category","Priority","Completed","Notes","Subtasks","Completed subtask indexes","Recurrence","Reminder enabled","Reminder label"),
+                listOf("bad-date","Task","not-a-date","","09:00","10:00","Work","Normal","false","","","","NONE","false","Off")
             )
         )
         val rejected = runCatching { WorkbookSyncManager.applyEditableSheets(base, sheets) }
