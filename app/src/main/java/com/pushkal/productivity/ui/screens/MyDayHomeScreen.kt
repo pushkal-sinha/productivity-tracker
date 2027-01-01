@@ -262,10 +262,10 @@ fun MyDayHomeScreen(
                     Surface(
                         modifier = Modifier.size(actionSize).clickable(onClick = onSync),
                         shape = CircleShape,
-                        color = Color.White.copy(alpha = 0.14f)
+                        color = if (c.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFE8E9E2)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Sync, contentDescription = "Sync", tint = Color.White, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.Sync, contentDescription = "Sync", tint = if (c.isDark) Color.White else Color(0xFF15352D), modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -334,8 +334,8 @@ fun MyDayHomeScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .clip(CircleShape)
-                                            .background(c.card)
-                                            .border(1.dp, entry.accent.copy(alpha = 0.35f), CircleShape)
+                                            .background(entry.accent.copy(alpha = 0.18f))
+                                            .border(1.dp, entry.accent.copy(alpha = 0.65f), CircleShape)
                                             .padding(horizontal = 12.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -369,8 +369,8 @@ fun MyDayHomeScreen(
                                         modifier = Modifier
                                             .width(178.dp)
                                             .clip(CircleShape)
-                                            .background(c.card)
-                                            .border(1.dp, entry.accent.copy(alpha = 0.35f), CircleShape)
+                                            .background(entry.accent.copy(alpha = 0.18f))
+                                            .border(1.dp, entry.accent.copy(alpha = 0.65f), CircleShape)
                                             .padding(horizontal = 12.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -395,100 +395,29 @@ fun MyDayHomeScreen(
                         }
                     }
 
-                    // Theme-accented standalone focus task card
+                    // A full-width focus section, separated from the date header and agenda.
                     if (focusTask != null) {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp)
-                                .shadow(6.dp, RoundedCornerShape(22.dp))
-                                .clickable { onOpenTask(focusTask) },
-                            shape = RoundedCornerShape(22.dp),
-                            color = c.forest
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(Color(0xFF15352D))
+                                .clickable { onOpenTask(focusTask) }
+                                .padding(horizontal = 20.dp, vertical = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(1.dp, c.lime.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
-                                    .padding(16.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(9.dp)
-                                                .clip(CircleShape)
-                                                .background(c.lime)
-                                        )
-                                        Text(
-                                            text = if (focusTask.isDone) "DONE" else "PENDING",
-                                            color = c.lime,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
-                                    }
-                                    Text(
-                                        text = "$doneCount of $totalCount done",
-                                        color = Color.White.copy(alpha = 0.85f),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-                                Spacer(Modifier.height(12.dp))
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                                ) {
-                                    AnimatedFocusTaskArt(
-                                        title = focusTask.title,
-                                        category = focusTask.category,
-                                        modifier = Modifier.size(84.dp, 68.dp)
-                                    )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = focusTask.title,
-                                            color = Color.White,
-                                            fontSize = 18.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Spacer(Modifier.height(10.dp))
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            PillTag(
-                                                text = if (focusTask.isDone) "Completed" else "Not done yet",
-                                                bg = c.lime,
-                                                fg = c.onAccent,
-                                                bold = true
-                                            )
-                                            PillTag(
-                                                text = "${focusTask.start} – ${focusTask.end}",
-                                                bg = Color.White.copy(alpha = 0.16f),
-                                                fg = Color.White
-                                            )
-                                            PillTag(
-                                                text = focusTask.category,
-                                                bg = c.lime.copy(alpha = 0.2f),
-                                                fg = c.lime,
-                                                bold = true
-                                            )
-                                        }
-                                        if (focusCarryOver != null) {
-                                            Spacer(Modifier.height(6.dp))
-                                            Text(focusCarryOver, color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp)
-                                        }
-                                    }
-                                }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text("●  FOCUS NOW", color = Color(0xFFD4FF48), fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold)
+                                Text("$doneCount of $totalCount done", color = Color(0xFFD5E6DD), fontSize = 12.sp)
+                            }
+                            Text(focusTask.title, color = Color.White, fontSize = 21.sp,
+                                fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                PillTag(if (focusTask.isDone) "Completed" else "Pending",
+                                    bg = Color(0xFFD4FF48), fg = Color(0xFF15352D), bold = true)
+                                PillTag("${focusTask.start} – ${focusTask.end}",
+                                    bg = Color(0xFF294C40), fg = Color.White)
+                                PillTag(focusTask.category, bg = Color(0xFF294C40), fg = Color.White)
                             }
                         }
                     }
