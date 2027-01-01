@@ -242,10 +242,14 @@ fun PomodoroScreen() {
 fun PlanScreen(
     tasks: List<TaskItem>,
     goals: List<GoalItem>,
-    onAddGoal: (String, String, String) -> Unit
+    onAddGoal: (String, String, String) -> Unit,
+    onUpdateGoal: (GoalItem) -> Unit = {},
+    onDeleteGoal: (String) -> Unit = {}
 ) {
     val c = LocalMyDayColors.current
     var goalTitle by remember { mutableStateOf("") }
+    var editingGoal by remember { mutableStateOf<GoalItem?>(null) }
+    var deletingGoal by remember { mutableStateOf<GoalItem?>(null) }
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(c.paper),
         contentPadding = PaddingValues(16.dp),
@@ -285,13 +289,47 @@ fun PlanScreen(
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(g.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("${g.bucket} · ${g.scope}", color = c.mute, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text("Edit", color = c.ink, modifier = Modifier.clickable { editingGoal = g }.padding(8.dp))
+                            Text("Delete", color = c.ink, modifier = Modifier.clickable { deletingGoal = g }.padding(8.dp))
+                        }
                     }
                 }
             }
         }
     }
+    editingGoal?.let { goal ->
+        var title by remember(goal.id) { mutableStateOf(goal.title) }
+        var bucket by remember(goal.id) { mutableStateOf(goal.bucket) }
+        var scope by remember(goal.id) { mutableStateOf(goal.scope) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { editingGoal = null },
+            title = { Text("Edit goal") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(title, { title = it }, label = { Text("Title") })
+                    OutlinedTextField(bucket, { bucket = it }, label = { Text("Bucket") })
+                    OutlinedTextField(scope, { scope = it }, label = { Text("Scope") })
+                }
+            },
+            confirmButton = { androidx.compose.material3.TextButton(enabled = title.isNotBlank(), onClick = {
+                onUpdateGoal(goal.copy(title = title.trim(), bucket = bucket.trim(), scope = scope.trim(),
+                    updatedAtIso = java.time.Instant.now().toString(), version = goal.version + 1))
+                editingGoal = null
+            }) { Text("Save") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { editingGoal = null }) { Text("Cancel") } }
+        )
+    }
+    deletingGoal?.let { goal ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { deletingGoal = null },
+            title = { Text("Delete goal?") },
+            text = { Text(goal.title) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { onDeleteGoal(goal.id); deletingGoal = null }) { Text("Delete") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { deletingGoal = null }) { Text("Cancel") } }
+        )
+    }
 }
-
 @Composable
 fun DowntimeScreen(
     downtime: List<DowntimeItem>,
