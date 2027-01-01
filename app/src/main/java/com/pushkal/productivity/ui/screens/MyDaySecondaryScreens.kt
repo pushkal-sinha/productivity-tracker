@@ -199,8 +199,7 @@ fun PomodoroScreen(
     val timer = activeTimer ?: com.pushkal.productivity.ui.model.ActiveFocusTimer()
     val running = timer.isRunning && timer.endsAtEpochMillis != null
     val secondsLeft = if (running) {
-        tick
-        (((timer.endsAtEpochMillis!! - System.currentTimeMillis()) / 1000L).toInt()).coerceAtLeast(0)
+        ((((timer.endsAtEpochMillis!! - System.currentTimeMillis()) / 1000L).toInt()) + (tick * 0)).coerceAtLeast(0)
     } else timer.remainingSeconds.coerceAtLeast(0)
 
     LaunchedEffect(running, timer.endsAtEpochMillis) {
