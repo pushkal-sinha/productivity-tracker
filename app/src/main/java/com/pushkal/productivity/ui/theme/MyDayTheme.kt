@@ -29,13 +29,11 @@ data class ThemePreset(
 )
 
 val MyDayThemes = listOf(
-    ThemePreset("Electric Blue", "#65C7F7", "#2684E8", "#F6F8FC", "#B9EEFF"),
-    ThemePreset("Lime Pop", "#C5F45B", "#78A923", "#F8F9F4", "#E2FF9B"),
-    ThemePreset("Coral Crush", "#FF927D", "#E75E53", "#FFF7F5", "#FFD3A8"),
-    ThemePreset("Violet Pulse", "#BAA1FF", "#8555E8", "#F8F5FF", "#E5D9FF"),
-    ThemePreset("Bubblegum", "#FF9CCD", "#E45D9C", "#FFF5FA", "#FFD1E8"),
-    ThemePreset("Sunshine", "#FFD15C", "#E7A528", "#FFFAF0", "#FFE9A3"),
-    ThemePreset("Mint Wave", "#6DE5C3", "#22A987", "#F3FBF8", "#B3FBE4")
+    // Expense-tracker palette: saturated category accents, restrained neutral surfaces.
+    ThemePreset("Forest", "#174B3A", "#246B52", "#F5F7F6", "#8FBF45"),
+    ThemePreset("Blue", "#1C7ED6", "#1864AB", "#F4F7FA", "#1C7ED6"),
+    ThemePreset("Purple", "#8E44D6", "#7040A8", "#F7F5FA", "#8E44D6"),
+    ThemePreset("Teal", "#0C9B9B", "#087F8C", "#F3F8F8", "#0C9B9B")
 )
 
 @Immutable
@@ -90,13 +88,13 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
         val darkPrimary = primary
         MyDayColors(
             forest = darkPrimary,
-            second = lerp(secondary, Color.White, 0.12f),
+            second = secondary,
             paper = Color.Black,
             card = Color(0xFF171717),
             ink = Color(0xFFF5F5F5),
             mute = Color(0xFFB3B3B3),
             lime = accent,
-            onAccent = Color(0xFF151A20),
+            onAccent = Color.White,
             isDark = true
         )
     } else {
@@ -109,7 +107,7 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
             ink = Color(0xFF202A27),
             mute = Color(0xFF66736E),
             lime = accent,
-            onAccent = Color(0xFF151A20),
+            onAccent = Color.White,
             isDark = false
         )
     }
