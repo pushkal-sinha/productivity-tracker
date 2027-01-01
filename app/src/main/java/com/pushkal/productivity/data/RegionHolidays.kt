@@ -94,6 +94,19 @@ object RegionHolidays {
         return base
     }
 
+    fun applyRegionsHolidays(
+        existing: List<HolidayItem>,
+        regionCodes: List<String>,
+        years: List<Int> = listOf(LocalDate.now().year, LocalDate.now().year + 1)
+    ): List<HolidayItem> {
+        val codes = regionCodes.map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
+        val preserved = existing.filterNot { it.source == "REGION_CACHE" }
+        val fetched = codes.flatMap { code -> years.flatMap { year -> holidaysForRegion(code, year) } }
+        return (preserved + fetched)
+            .distinctBy { "${it.dateIso}|${it.name.lowercase()}|${it.regionCode}" }
+            .sortedBy { it.dateIso }
+    }
+
     fun applyRegionHolidays(
         existing: List<HolidayItem>,
         regionCode: String,
