@@ -646,7 +646,7 @@ private fun MyDayAppRoot(
                         )
 
                         AppRoute.PLAN -> PlanScreen(
-                            tasks = tasks,
+                            tasks = storeState.tasks,
                             goals = storeState.goals,
                             onUpdateGoal = { goal -> onUpdateStore(storeState.copy(goals = storeState.goals.map { if (it.id == goal.id) goal else it })) },
                             onDeleteGoal = { id -> onUpdateStore(storeState.copy(goals = storeState.goals.filterNot { it.id == id })) },
@@ -992,14 +992,24 @@ private fun MyDayAppRoot(
             title = { Text("Edit recurring task", fontWeight = FontWeight.ExtraBold) },
             text = { Text("Apply changes to this occurrence only or this and future occurrences?") },
             confirmButton = {
-                TextButton(onClick = {
-                    MyDayStoreEngine.upsertTask(storeState, scopedTask, EditScope.THIS_AND_FUTURE).onSuccess { next ->
-                        onUpdateStore(next)
-                        pendingScopeTask = null
-                        showTaskEditor = false
-                        editingTask = null
-                    }
-                }) { Text("This and future") }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = {
+                        MyDayStoreEngine.upsertTask(storeState, scopedTask, EditScope.ENTIRE_SERIES).onSuccess { next ->
+                            onUpdateStore(next)
+                            pendingScopeTask = null
+                            showTaskEditor = false
+                            editingTask = null
+                        }
+                    }) { Text("Entire series") }
+                    TextButton(onClick = {
+                        MyDayStoreEngine.upsertTask(storeState, scopedTask, EditScope.THIS_AND_FUTURE).onSuccess { next ->
+                            onUpdateStore(next)
+                            pendingScopeTask = null
+                            showTaskEditor = false
+                            editingTask = null
+                        }
+                    }) { Text("This and future") }
+                }
             },
             dismissButton = {
                 TextButton(onClick = {
@@ -1020,10 +1030,16 @@ private fun MyDayAppRoot(
             title = { Text("Delete recurring task", fontWeight = FontWeight.ExtraBold) },
             text = { Text("Delete only this date's occurrence, or remove the entire recurring series?") },
             confirmButton = {
-                TextButton(onClick = {
-                    onUpdateStore(MyDayStoreEngine.deleteTask(storeState, scopedTask.id, selectedDate, EditScope.THIS_AND_FUTURE))
-                    pendingDeleteScopeTask = null
-                }) { Text("Entire series") }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = {
+                        onUpdateStore(MyDayStoreEngine.deleteTask(storeState, scopedTask.id, selectedDate, EditScope.THIS_AND_FUTURE))
+                        pendingDeleteScopeTask = null
+                    }) { Text("This and future") }
+                    TextButton(onClick = {
+                        onUpdateStore(MyDayStoreEngine.deleteTask(storeState, scopedTask.id, selectedDate, EditScope.ENTIRE_SERIES))
+                        pendingDeleteScopeTask = null
+                    }) { Text("Entire series") }
+                }
             },
             dismissButton = {
                 TextButton(onClick = {
