@@ -5,6 +5,16 @@ import android.net.Uri
 import com.google.gson.Gson
 import com.pushkal.productivity.ui.model.MyDayStoreState
 import com.pushkal.productivity.ui.model.StoreStatus
+import com.pushkal.productivity.ui.model.TaskItem
+import com.pushkal.productivity.ui.model.EventItem
+import com.pushkal.productivity.ui.model.GoalItem
+import com.pushkal.productivity.ui.model.DowntimeItem
+import com.pushkal.productivity.ui.model.WatchlistItem
+import com.pushkal.productivity.ui.model.BookItem
+import com.pushkal.productivity.ui.model.HolidayItem
+import com.pushkal.productivity.ui.model.FocusSession
+import com.pushkal.productivity.ui.model.RecurrenceRule
+import com.pushkal.productivity.ui.model.RecurrenceType
 import java.io.ByteArrayInputStream
 import java.io.OutputStream
 import java.util.zip.ZipEntry
@@ -56,6 +66,172 @@ object WorkbookSyncManager {
             syncQueue = emptyList(),
             preferences = restoredPreferences.copy(customCategories = restoredPreferences.customCategories.orEmpty())
         )
+    }
+
+    fun importWorkbookFromUri(context: Context, uri: Uri, current: MyDayStoreState): Result<WorkbookImportReport> = runCatching {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: error("Unable to open selected workbook.")
+        if (bytes.size < 2 || bytes[0] != 'P'.code.toByte() || bytes[1] != 'K'.code.toByte()) {
+            val text = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
+            return@runCatching mergeFromRawText(current, text).getOrThrow()
+        }
+        val entries = mutableMapOf<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                if (!entry.isDirectory) entries[entry.name] = zip.readBytes()
+                zip.closeEntry()
+                entry = zip.nextEntry
+            }
+        }
+        val shared = entries["xl/sharedStrings.xml"]?.let { parseSharedStrings(it) }.orEmpty()
+        val sheetOrder = parseSheetOrder(entries["xl/workbook.xml"] ?: error("Workbook metadata is missing."))
+        val rowsByName = sheetOrder.mapIndexedNotNull { index, name ->
+            val xml = entries["xl/worksheets/sheet${index + 1}.xml"] ?: return@mapIndexedNotNull null
+            name to parseWorksheet(xml, shared)
+        }.toMap()
+        val appData = rowsByName["AppData"].orEmpty().mapNotNull { it.firstOrNull() }.joinToString("")
+        val base = if (appData.startsWith(MARKER)) decodeSnapshot(appData).getOrThrow() else current
+        val imported = applyEditableSheets(base, rowsByName)
+        WorkbookImportReport(
+            importedTasksCount = imported.tasks.size,
+            mergedState = imported.copy(lastWorkbookSyncIso = MyDayStoreEngine.nowIso(), syncQueue = emptyList()),
+            warnings = listOf("Imported editable worksheet rows. AppData preserves advanced settings and recurrence metadata.")
+        )
+    }
+
+    private fun parseSheetOrder(bytes: ByteArray): List<String> {
+        val parser = XmlPullParserFactory.newInstance().newPullParser()
+        parser.setInput(bytes.inputStream(), "UTF-8")
+        val names = mutableListOf<String>()
+        var event = parser.eventType
+        while (event != XmlPullParser.END_DOCUMENT) {
+            if (event == XmlPullParser.START_TAG && parser.name == "sheet") {
+                parser.getAttributeValue(null, "name")?.let(names::add)
+            }
+            event = parser.next()
+        }
+        return names
+    }
+
+    private fun cell(rows: List<List<String>>, row: Int, column: Int): String =
+        rows.getOrNull(row)?.getOrNull(column).orEmpty()
+
+    private fun truth(value: String, fallback: Boolean = false): Boolean =
+        when (value.trim().lowercase()) {
+            "true", "yes", "1", "done", "completed" -> true
+            "false", "no", "0", "" -> fallback
+            else -> fallback
+        }
+
+    private fun applyEditableSheets(base: MyDayStoreState, sheets: Map<String, List<List<String>>>): MyDayStoreState {
+        val now = MyDayStoreEngine.nowIso()
+        fun rows(name: String) = sheets[name].orEmpty().drop(1).filter { it.any(String::isNotBlank) }
+
+        val oldTasks = base.tasks.associateBy { it.id }
+        val tasks = if (sheets.containsKey("Tasks")) rows("Tasks").mapNotNull { r ->
+            val id = cell(listOf(r), 0, 0).ifBlank { MyDayStoreEngine.newId("task") }
+            val old = oldTasks[id]
+            val title = cell(listOf(r), 0, 1).trim()
+            if (title.isBlank()) return@mapNotNull null
+            val recurrenceName = cell(listOf(r), 0, 12).uppercase()
+            val recurrence = runCatching { RecurrenceType.valueOf(recurrenceName) }.getOrDefault(old?.recurrence?.type ?: RecurrenceType.NONE)
+            (old ?: TaskItem(id, title, cell(listOf(r),0,2), start = cell(listOf(r),0,4), end = cell(listOf(r),0,5), durationLabel = "30 min", category = cell(listOf(r),0,6)))
+                .copy(
+                    title = title, dateIso = cell(listOf(r),0,2), endDateIso = cell(listOf(r),0,3),
+                    start = cell(listOf(r),0,4), end = cell(listOf(r),0,5), category = cell(listOf(r),0,6),
+                    highPriority = cell(listOf(r),0,7).equals("high", true),
+                    isDone = truth(cell(listOf(r),0,8)), notes = cell(listOf(r),0,9),
+                    subtasks = cell(listOf(r),0,10).split("|").map(String::trim).filter(String::isNotBlank),
+                    completedSubtaskIndexes = cell(listOf(r),0,11).split("|").mapNotNull(String::toIntOrNull).toSet(),
+                    recurrence = old?.recurrence?.copy(type = recurrence) ?: RecurrenceRule(type = recurrence),
+                    reminderEnabled = truth(cell(listOf(r),0,13)),
+                    updatedAtIso = now, version = (old?.version ?: 0) + 1
+                )
+        } else base.tasks
+
+        val oldEvents = base.events.associateBy { it.id }
+        val events = if (sheets.containsKey("Events")) rows("Events").mapNotNull { r ->
+            val id = r.getOrNull(0).orEmpty().ifBlank { MyDayStoreEngine.newId("event") }
+            val name = r.getOrNull(2).orEmpty().trim()
+            if (name.isBlank()) return@mapNotNull null
+            val old = oldEvents[id]
+            (old ?: EventItem(id, r.getOrNull(1).orEmpty(), name, r.getOrNull(3).orEmpty()))
+                .copy(kind = r.getOrNull(1).orEmpty(), name = name, dateIso = r.getOrNull(3).orEmpty(),
+                    annual = truth(r.getOrNull(4).orEmpty(), true), reminderEnabled = truth(r.getOrNull(5).orEmpty(), true),
+                    reminderTime24 = r.getOrNull(6).orEmpty().ifBlank { "09:00" }, updatedAtIso = now, version = (old?.version ?: 0) + 1)
+        } else base.events
+
+        val oldGoals = base.goals.associateBy { it.id }
+        val goals = if (sheets.containsKey("Goals")) rows("Goals").mapNotNull { r ->
+            val id = r.getOrNull(0).orEmpty().ifBlank { MyDayStoreEngine.newId("goal") }
+            val title = r.getOrNull(1).orEmpty().trim()
+            if (title.isBlank()) return@mapNotNull null
+            val old = oldGoals[id]
+            (old ?: GoalItem(id, title, r.getOrNull(2).orEmpty(), r.getOrNull(3).orEmpty()))
+                .copy(title = title, bucket = r.getOrNull(2).orEmpty(), scope = r.getOrNull(3).orEmpty(),
+                    progressPercent = r.getOrNull(4)?.toIntOrNull()?.coerceIn(0,100) ?: old?.progressPercent ?: 0,
+                    linkedTaskIds = r.getOrNull(5).orEmpty().split("|").map(String::trim).filter(String::isNotBlank).toSet(),
+                    updatedAtIso = now, version = (old?.version ?: 0) + 1)
+        } else base.goals
+
+        val oldDowntime = base.downtime.associateBy { it.id }
+        val downtime = if (sheets.containsKey("Downtime")) rows("Downtime").mapNotNull { r ->
+            val id = r.getOrNull(0).orEmpty().ifBlank { MyDayStoreEngine.newId("downtime") }
+            val name = r.getOrNull(2).orEmpty().trim()
+            if (name.isBlank()) return@mapNotNull null
+            val old = oldDowntime[id]
+            (old ?: DowntimeItem(id, r.getOrNull(1).orEmpty(), name, r.getOrNull(3).orEmpty()))
+                .copy(kind = r.getOrNull(1).orEmpty(), name = name, dateIso = r.getOrNull(3).orEmpty(),
+                    fullDay = truth(r.getOrNull(4).orEmpty()), startTime = r.getOrNull(5).orEmpty().ifBlank { "20:00" },
+                    durationLabel = r.getOrNull(6).orEmpty().ifBlank { "1 h" }, notes = r.getOrNull(7).orEmpty(),
+                    isDone = truth(r.getOrNull(8).orEmpty()), updatedAtIso = now, version = (old?.version ?: 0) + 1)
+        } else base.downtime
+
+        val oldMovies = base.movies.associateBy { it.id }
+        val movies = if (sheets.containsKey("Movies")) rows("Movies").mapNotNull { r ->
+            val id = r.getOrNull(0).orEmpty().ifBlank { MyDayStoreEngine.newId("movie") }
+            val title = r.getOrNull(1).orEmpty().trim()
+            if (title.isBlank()) return@mapNotNull null
+            val old = oldMovies[id]
+            (old ?: WatchlistItem(id, title, r.getOrNull(2).orEmpty(), r.getOrNull(3).orEmpty(), r.getOrNull(4).orEmpty(), r.getOrNull(7).orEmpty(), r.getOrNull(5).orEmpty()))
+                .copy(title = title, mediaType = r.getOrNull(2).orEmpty(), genre = r.getOrNull(3).orEmpty(), year = r.getOrNull(4).orEmpty(),
+                    status = r.getOrNull(5).orEmpty(), favourite = truth(r.getOrNull(6).orEmpty()), notes = r.getOrNull(7).orEmpty(),
+                    updatedAtIso = now, version = (old?.version ?: 0) + 1)
+        } else base.movies
+
+        val oldBooks = base.books.associateBy { it.id }
+        val books = if (sheets.containsKey("Books")) rows("Books").mapNotNull { r ->
+            val id = r.getOrNull(0).orEmpty().ifBlank { MyDayStoreEngine.newId("book") }
+            val title = r.getOrNull(1).orEmpty().trim()
+            if (title.isBlank()) return@mapNotNull null
+            val old = oldBooks[id]
+            (old ?: BookItem(id, title, r.getOrNull(2).orEmpty(), r.getOrNull(3).orEmpty(), r.getOrNull(5).orEmpty()))
+                .copy(title = title, author = r.getOrNull(2).orEmpty(), genre = r.getOrNull(3).orEmpty(),
+                    year = r.getOrNull(4).orEmpty(), status = r.getOrNull(5).orEmpty(),
+                    favourite = truth(r.getOrNull(6).orEmpty()), notes = r.getOrNull(7).orEmpty(),
+                    updatedAtIso = now, version = (old?.version ?: 0) + 1)
+        } else base.books
+
+        val holidays = if (sheets.containsKey("Holidays")) rows("Holidays").mapNotNull { r ->
+            val date = r.getOrNull(0).orEmpty()
+            val name = r.getOrNull(1).orEmpty().trim()
+            if (date.isBlank() || name.isBlank()) null else HolidayItem(date, name, r.getOrNull(2).orEmpty(),
+                r.getOrNull(3).orEmpty().ifBlank { base.preferences.regionCode }, r.getOrNull(4).orEmpty().ifBlank { "PERSONAL" })
+        } else base.holidays
+
+        val oldFocus = base.focusSessions.associateBy { it.id }
+        val focus = if (sheets.containsKey("Focus Sessions")) rows("Focus Sessions").mapNotNull { r ->
+            val id = r.getOrNull(0).orEmpty().ifBlank { MyDayStoreEngine.newId("focus") }
+            val started = r.getOrNull(1).orEmpty()
+            val duration = r.getOrNull(2)?.toIntOrNull() ?: return@mapNotNull null
+            val completed = r.getOrNull(3).orEmpty()
+            if (started.isBlank() || completed.isBlank()) return@mapNotNull null
+            FocusSession(id, started, duration, completed, r.getOrNull(4).orEmpty().ifBlank { "COMPLETED" })
+        } else base.focusSessions
+
+        return base.copy(tasks = tasks, events = events, goals = goals, downtime = downtime, movies = movies,
+            books = books, holidays = holidays, focusSessions = focus, status = StoreStatus.READY, errorMessage = null)
     }
 
     fun readWorkbookFromUri(context: Context, uri: Uri): Result<String> = runCatching {
