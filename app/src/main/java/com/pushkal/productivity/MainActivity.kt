@@ -584,7 +584,12 @@ private fun MyDayAppRoot(
                             }
                         )
 
-                        AppRoute.POMODORO -> PomodoroScreen()
+                        AppRoute.POMODORO -> PomodoroScreen(
+                            sessions = storeState.focusSessions,
+                            onSessionComplete = { session ->
+                                onUpdateStore(storeState.copy(focusSessions = storeState.focusSessions + session))
+                            }
+                        )
 
                         AppRoute.PLAN -> PlanScreen(
                             tasks = tasks,
