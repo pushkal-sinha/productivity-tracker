@@ -415,10 +415,11 @@ fun PlanScreen(
         "Monthly" -> periodStart.plusMonths(1).minusDays(1)
         else -> periodStart.plusYears(1).minusDays(1)
     }
-    val periodTasks = tasks.filter { task ->
-        runCatching { java.time.LocalDate.parse(task.dateIso) }.getOrNull()?.let {
-            !it.isBefore(periodStart) && !it.isAfter(periodEnd)
-        } == true
+    val periodTasks = (0L..java.time.temporal.ChronoUnit.DAYS.between(periodStart, periodEnd)).flatMap { offset ->
+        com.pushkal.productivity.data.MyDayStoreEngine.tasksForDate(
+            com.pushkal.productivity.ui.model.MyDayStoreState(tasks = tasks, occurrenceOverrides = occurrenceOverrides),
+            periodStart.plusDays(offset).toString()
+        )
     }
     val periodGoals = goals.filter {
         when (period) {
