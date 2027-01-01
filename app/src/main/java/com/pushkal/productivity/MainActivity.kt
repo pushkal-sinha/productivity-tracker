@@ -515,7 +515,12 @@ private fun MyDayAppRoot(
                             onUpdateStore(
                                 MyDayStoreEngine.evaluateAutomations(storeState, trigger = "MANUAL_SYNC")
                             )
-                            statusMessage = "Synced & evaluated automation rules."
+                            if (!prefs.workbookUri.isNullOrBlank()) {
+                                MyDayPersistence.syncWorkbookNow(context, prefs.workbookUri)
+                                statusMessage = "Excel workbook sync queued."
+                            } else {
+                                statusMessage = "Automation rules evaluated. Select an Excel workbook in Settings to sync."
+                            }
                         }
                     )
                 }
