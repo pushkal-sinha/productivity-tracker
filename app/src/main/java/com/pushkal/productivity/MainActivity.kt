@@ -648,6 +648,7 @@ private fun MyDayAppRoot(
                         AppRoute.PLAN -> PlanScreen(
                             tasks = storeState.tasks,
                             goals = storeState.goals,
+                            occurrenceOverrides = storeState.occurrenceOverrides,
                             onUpdateGoal = { goal -> onUpdateStore(storeState.copy(goals = storeState.goals.map { if (it.id == goal.id) goal else it })) },
                             onDeleteGoal = { id -> onUpdateStore(storeState.copy(goals = storeState.goals.filterNot { it.id == id })) },
                             onAddGoal = { title, bkt, scope ->
