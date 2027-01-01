@@ -303,11 +303,14 @@ fun PomodoroScreen(
 fun PlanScreen(
     tasks: List<TaskItem>,
     goals: List<GoalItem>,
+    occurrenceOverrides: Map<String, com.pushkal.productivity.ui.model.OccurrenceOverride> = emptyMap(),
     onAddGoal: (String, String, String) -> Unit,
     onUpdateGoal: (GoalItem) -> Unit = {},
     onDeleteGoal: (String) -> Unit = {}
 ) {
     val c = LocalMyDayColors.current
+    fun isGoalTaskComplete(task: TaskItem): Boolean =
+        task.isDone || occurrenceOverrides.values.any { it.seriesId == task.id && it.completed }
     var goalTitle by remember { mutableStateOf("") }
     var goalBucket by remember { mutableStateOf("Personal") }
     var goalScope by remember { mutableStateOf("Annual") }
@@ -388,10 +391,10 @@ fun PlanScreen(
                         Text("${g.bucket} · ${g.scope}", color = c.mute, fontSize = 12.sp)
                         val linkedTasks = tasks.filter { it.id in g.linkedTaskIds }
                         val displayedProgress = if (linkedTasks.isNotEmpty()) {
-                            (linkedTasks.count { it.isDone } * 100 / linkedTasks.size)
+                            (linkedTasks.count(::isGoalTaskComplete) * 100 / linkedTasks.size)
                         } else g.progressPercent.coerceIn(0, 100)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(if (linkedTasks.isNotEmpty()) "Linked tasks · ${linkedTasks.count { it.isDone }}/${linkedTasks.size}" else "Manual progress", color = c.mute, fontSize = 11.sp)
+                            Text(if (linkedTasks.isNotEmpty()) "Linked tasks · ${linkedTasks.count(::isGoalTaskComplete)}/${linkedTasks.size}" else "Manual progress", color = c.mute, fontSize = 11.sp)
                             Text("$displayedProgress%", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         }
                         LinearProgressIndicator(
@@ -470,14 +473,14 @@ fun PlanScreen(
                         Slider(value = progress.toFloat(), onValueChange = { progress = it.toInt() }, valueRange = 0f..100f)
                     } else {
                         val selectedTasks = tasks.filter { it.id in linkedTaskIds }
-                        val automaticProgress = if (selectedTasks.isEmpty()) 0 else selectedTasks.count { it.isDone } * 100 / selectedTasks.size
+                        val automaticProgress = if (selectedTasks.isEmpty()) 0 else selectedTasks.count(::isGoalTaskComplete) * 100 / selectedTasks.size
                         Text("Automatic progress · $automaticProgress%", color = c.second, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             },
             confirmButton = { androidx.compose.material3.TextButton(enabled = title.isNotBlank(), onClick = {
                 val linked = tasks.filter { it.id in linkedTaskIds }
-                val resolvedProgress = if (linked.isEmpty()) progress else linked.count { it.isDone } * 100 / linked.size
+                val resolvedProgress = if (linked.isEmpty()) progress else linked.count(::isGoalTaskComplete) * 100 / linked.size
                 onUpdateGoal(goal.copy(title = title.trim(), bucket = bucket.trim(), scope = scope.trim(), progressPercent = resolvedProgress, linkedTaskIds = linkedTaskIds,
                     updatedAtIso = java.time.Instant.now().toString(), version = goal.version + 1))
                 editingGoal = null
