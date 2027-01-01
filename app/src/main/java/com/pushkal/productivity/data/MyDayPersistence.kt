@@ -32,6 +32,12 @@ object MyDayPersistence {
     private val KEY_EVENTS = stringPreferencesKey("events_v1")
     private val KEY_HOLIDAYS = stringPreferencesKey("holidays_v1")
 
+    suspend fun hasSavedData(context: Context): Boolean {
+        val values = context.myDayDataStore.data.first()
+        return values.containsKey(KEY_SNAPSHOT) || values.containsKey(KEY_TASKS) ||
+            values.containsKey(KEY_EVENTS) || values.containsKey(KEY_HOLIDAYS) || values.containsKey(KEY_PREFS)
+    }
+
     suspend fun loadState(context: Context): Result<MyDayStoreState> = runCatching {
         val prefsMap = context.myDayDataStore.data.first()
         val snapshot = prefsMap[KEY_SNAPSHOT]
