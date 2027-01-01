@@ -348,11 +348,15 @@ fun PlanScreen(
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(g.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("${g.bucket} · ${g.scope}", color = c.mute, fontSize = 12.sp)
+                        val linkedTasks = tasks.filter { it.id in g.linkedTaskIds }
+                        val displayedProgress = if (linkedTasks.isNotEmpty()) {
+                            (linkedTasks.count { it.isDone } * 100 / linkedTasks.size)
+                        } else g.progressPercent.coerceIn(0, 100)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Progress", color = c.mute, fontSize = 11.sp)
-                            Text("${g.progressPercent.coerceIn(0, 100)}%", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text(if (linkedTasks.isNotEmpty()) "Linked tasks · ${linkedTasks.count { it.isDone }}/${linkedTasks.size}" else "Manual progress", color = c.mute, fontSize = 11.sp)
+                            Text("$displayedProgress%", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         }
-                        LinearProgressIndicator(progress = { g.progressPercent.coerceIn(0, 100) / 100f }, modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(progress = { displayedProgress / 100f }, modifier = Modifier.fillMaxWidth())
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             Text("Edit", color = c.ink, modifier = Modifier.clickable { editingGoal = g }.padding(8.dp))
                             Text("Delete", color = c.ink, modifier = Modifier.clickable { deletingGoal = g }.padding(8.dp))
@@ -367,6 +371,7 @@ fun PlanScreen(
         var bucket by remember(goal.id) { mutableStateOf(goal.bucket) }
         var scope by remember(goal.id) { mutableStateOf(goal.scope) }
         var progress by remember(goal.id) { mutableIntStateOf(goal.progressPercent.coerceIn(0, 100)) }
+        var linkedTaskIds by remember(goal.id) { mutableStateOf(goal.linkedTaskIds) }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { editingGoal = null },
             title = { Text("Edit goal") },
@@ -375,12 +380,42 @@ fun PlanScreen(
                     OutlinedTextField(title, { title = it }, label = { Text("Title") })
                     OutlinedTextField(bucket, { bucket = it }, label = { Text("Bucket") })
                     OutlinedTextField(scope, { scope = it }, label = { Text("Scope") })
-                    Text("Progress · $progress%", color = c.mute, fontSize = 12.sp)
-                    Slider(value = progress.toFloat(), onValueChange = { progress = it.toInt() }, valueRange = 0f..100f)
+                    Text("Link tasks to calculate progress automatically", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    if (tasks.isEmpty()) {
+                        Text("Create tasks first, then link them to this goal.", color = c.mute, fontSize = 11.sp)
+                    } else {
+                        Column(modifier = Modifier.heightIn(max = 210.dp)) {
+                            tasks.take(20).forEach { task ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = task.id in linkedTaskIds,
+                                        onCheckedChange = { checked ->
+                                            linkedTaskIds = if (checked) linkedTaskIds + task.id else linkedTaskIds - task.id
+                                        }
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(task.title, color = c.ink, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(if (task.isDone) "Completed" else task.dateIso, color = c.mute, fontSize = 10.sp)
+                                    }
+                                }
+                            }
+                            if (tasks.size > 20) Text("Showing first 20 tasks. Narrow your task list to link others.", color = c.mute, fontSize = 10.sp)
+                        }
+                    }
+                    if (linkedTaskIds.isEmpty()) {
+                        Text("Manual progress · $progress%", color = c.mute, fontSize = 12.sp)
+                        Slider(value = progress.toFloat(), onValueChange = { progress = it.toInt() }, valueRange = 0f..100f)
+                    } else {
+                        val selectedTasks = tasks.filter { it.id in linkedTaskIds }
+                        val automaticProgress = if (selectedTasks.isEmpty()) 0 else selectedTasks.count { it.isDone } * 100 / selectedTasks.size
+                        Text("Automatic progress · $automaticProgress%", color = c.second, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             },
             confirmButton = { androidx.compose.material3.TextButton(enabled = title.isNotBlank(), onClick = {
-                onUpdateGoal(goal.copy(title = title.trim(), bucket = bucket.trim(), scope = scope.trim(), progressPercent = progress,
+                val linked = tasks.filter { it.id in linkedTaskIds }
+                val resolvedProgress = if (linked.isEmpty()) progress else linked.count { it.isDone } * 100 / linked.size
+                onUpdateGoal(goal.copy(title = title.trim(), bucket = bucket.trim(), scope = scope.trim(), progressPercent = resolvedProgress, linkedTaskIds = linkedTaskIds,
                     updatedAtIso = java.time.Instant.now().toString(), version = goal.version + 1))
                 editingGoal = null
             }) { Text("Save") } },
