@@ -18,6 +18,22 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Check embedded JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("app/src/main/assets/My Day.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\\b[^>]*>([\\s\\S]*?)</script>", html, flags=re.I)
+          for index, source in enumerate(scripts):
+              Path(f"/tmp/inline-{index}.js").write_text(source, encoding="utf-8")
+          print(f"Extracted {len(scripts)} inline scripts")
+          PY
+          for script in /tmp/inline-*.js; do
+            echo "Checking $script"
+            node --check "$script"
+          done
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
