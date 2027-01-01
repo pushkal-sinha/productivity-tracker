@@ -22,7 +22,7 @@ class WorkbookSnapshotTest {
             occurrenceOverrides = mapOf("task-1__2027-01-09" to OccurrenceOverride("task-1", "2027-01-09", deleted = true)),
             holidays = listOf(HolidayItem("2027-01-26", "Republic Day", "National")),
             events = listOf(EventItem("event-1", "Birthday", "Alex", "1990-02-01")),
-            goals = listOf(GoalItem("goal-1", "Learn Compose", "Personal", "Quarterly")),
+            goals = listOf(GoalItem("goal-1", "Learn Compose", "Personal", "Quarterly", progressPercent = 45)),
             downtime = listOf(DowntimeItem("down-1", "Reading", "Read", "2027-01-02")),
             movies = listOf(WatchlistItem("movie-1", "Arrival", "Movie", "Sci-Fi", "2016", "", "Watched")),
             books = listOf(BookItem("book-1", "Dune", "Frank Herbert", "Sci-Fi", "Completed")),
