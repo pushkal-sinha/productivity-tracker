@@ -100,8 +100,8 @@ data class TaskItem(
     val autoComplete: Boolean = false,
     val automationRule: AutomationRule? = null,
     val completedAtIso: String? = null,
-    val createdAtIso: String = "2027-01-01T00:00:00Z",
-    val updatedAtIso: String = "2027-01-01T00:00:00Z",
+    val createdAtIso: String = java.time.Instant.now().toString(),
+    val updatedAtIso: String = java.time.Instant.now().toString(),
     val version: Int = 1
 )
 
@@ -121,8 +121,8 @@ data class EventItem(
     val reminderEnabled: Boolean = true,
     val reminderTime24: String = "09:00",
     val annual: Boolean = true,
-    val createdAtIso: String = "2027-01-01T00:00:00Z",
-    val updatedAtIso: String = "2027-01-01T00:00:00Z",
+    val createdAtIso: String = java.time.Instant.now().toString(),
+    val updatedAtIso: String = java.time.Instant.now().toString(),
     val version: Int = 1
 )
 
@@ -132,8 +132,8 @@ data class GoalItem(
     val bucket: String,
     val scope: String,
     val progressPercent: Int = 0,
-    val createdAtIso: String = "2027-01-01T00:00:00Z",
-    val updatedAtIso: String = "2027-01-01T00:00:00Z",
+    val createdAtIso: String = java.time.Instant.now().toString(),
+    val updatedAtIso: String = java.time.Instant.now().toString(),
     val version: Int = 1
 )
 
@@ -150,8 +150,8 @@ data class DowntimeItem(
     val linkedItemSnapshotTitle: String? = null,
     val isDone: Boolean = false,
     val doneAtIso: String? = null,
-    val createdAtIso: String = "2027-01-01T00:00:00Z",
-    val updatedAtIso: String = "2027-01-01T00:00:00Z",
+    val createdAtIso: String = java.time.Instant.now().toString(),
+    val updatedAtIso: String = java.time.Instant.now().toString(),
     val version: Int = 1
 )
 
@@ -165,8 +165,8 @@ data class WatchlistItem(
     val status: String, // To Watch, Watching, Watched
     val favourite: Boolean = false,
     val finishedAtIso: String? = null,
-    val createdAtIso: String = "2027-01-01T00:00:00Z",
-    val updatedAtIso: String = "2027-01-01T00:00:00Z",
+    val createdAtIso: String = java.time.Instant.now().toString(),
+    val updatedAtIso: String = java.time.Instant.now().toString(),
     val version: Int = 1
 )
 
@@ -180,8 +180,8 @@ data class BookItem(
     val year: String = "",
     val notes: String = "",
     val finishedAtIso: String? = null,
-    val createdAtIso: String = "2027-01-01T00:00:00Z",
-    val updatedAtIso: String = "2027-01-01T00:00:00Z",
+    val createdAtIso: String = java.time.Instant.now().toString(),
+    val updatedAtIso: String = java.time.Instant.now().toString(),
     val version: Int = 1
 )
 
