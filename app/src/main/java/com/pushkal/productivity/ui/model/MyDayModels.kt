@@ -131,6 +131,7 @@ data class GoalItem(
     val title: String,
     val bucket: String,
     val scope: String,
+    val progressPercent: Int = 0,
     val createdAtIso: String = "2027-01-01T00:00:00Z",
     val updatedAtIso: String = "2027-01-01T00:00:00Z",
     val version: Int = 1
