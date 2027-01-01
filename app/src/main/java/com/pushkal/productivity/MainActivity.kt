@@ -526,9 +526,9 @@ private fun MyDayAppRoot(
                             )
                             if (!prefs.workbookUri.isNullOrBlank()) {
                                 MyDayPersistence.syncWorkbookNow(context, prefs.workbookUri)
-                                statusMessage = "Excel workbook sync queued."
+                                statusMessage = "Excel sync started."
                             } else {
-                                statusMessage = "Automation rules evaluated. Select an Excel workbook in Settings to sync."
+                                chooseSyncWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                             }
                         }
                     )
@@ -595,9 +595,9 @@ private fun MyDayAppRoot(
                                 onUpdateStore(MyDayStoreEngine.evaluateAutomations(storeState, trigger = "HOME_SYNC"))
                                 if (!prefs.workbookUri.isNullOrBlank()) {
                                     MyDayPersistence.syncWorkbookNow(context, prefs.workbookUri)
-                                    statusMessage = "Excel workbook sync queued."
+                                    statusMessage = "Excel sync started."
                                 } else {
-                                    statusMessage = "Schedule refreshed. Select a local Excel workbook in Settings to sync."
+                                    chooseSyncWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                                 }
                             },
                             onSelectDay = { iso -> selectedDate = iso; anchorDate = LocalDate.parse(iso) },
@@ -812,7 +812,7 @@ private fun MyDayAppRoot(
                                     statusMessage = err.message ?: "Workbook validation failed."
                                 }
                             },
-                            onPickImportWorkbook = { importWorkbookLauncher.launch(arrayOf("*/*")) },
+                            onPickImportWorkbook = { importWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv", "text/comma-separated-values")) },
                             onPickExportWorkbook = { exportWorkbookLauncher.launch(WorkbookSyncManager.DEFAULT_WORKBOOK_NAME) },
                             onChooseSyncWorkbook = { chooseSyncWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) },
                             onToggleWorkbookAutoSync = { enabled ->
@@ -828,7 +828,7 @@ private fun MyDayAppRoot(
 
                 if (statusMessage != null) {
                     Surface(
-                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp, start = 16.dp, end = 16.dp),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 104.dp, start = 16.dp, end = 16.dp),
                         shape = RoundedCornerShape(14.dp),
                         color = c.forest
                     ) {
