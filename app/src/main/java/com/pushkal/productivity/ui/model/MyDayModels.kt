@@ -215,6 +215,8 @@ data class AppPreferences(
     val appLockEnabled: Boolean = false,
     val biometricAuthEnabled: Boolean = true,
     val workbookName: String = "Productivity Tracker.xlsx",
+    val workbookUri: String? = null,
+    val workbookAutoSyncEnabled: Boolean = false,
     val customCategories: List<String> = emptyList()
 )
 
