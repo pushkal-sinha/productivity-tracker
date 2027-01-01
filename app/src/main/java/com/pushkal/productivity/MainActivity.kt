@@ -636,12 +636,10 @@ private fun MyDayAppRoot(
                             events = events,
                             onAddEvent = { kind, name, date ->
                                 val now = MyDayStoreEngine.nowIso()
-                                onUpdateStore(
-                                    storeState.copy(
-                                        events = storeState.events + EventItem(MyDayStoreEngine.newId("ev"), kind, name, date, createdAtIso = now, updatedAtIso = now)
-                                    )
-                                )
-                            }
+                                onUpdateStore(storeState.copy(events = storeState.events + EventItem(MyDayStoreEngine.newId("ev"), kind, name, date, createdAtIso = now, updatedAtIso = now)))
+                            },
+                            onUpdateEvent = { updated -> onUpdateStore(storeState.copy(events = storeState.events.map { if (it.id == updated.id) updated else it })) },
+                            onDeleteEvent = { id -> onUpdateStore(storeState.copy(events = storeState.events.filterNot { it.id == id })) }
                         )
 
                         AppRoute.NOTIFICATIONS -> NotificationsScreen(
