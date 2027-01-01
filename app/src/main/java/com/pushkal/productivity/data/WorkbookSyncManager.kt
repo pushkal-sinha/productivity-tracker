@@ -40,7 +40,13 @@ object WorkbookSyncManager {
         require(restored.tasks.map { it.id }.distinct().size == restored.tasks.size) { "Duplicate task IDs found in workbook." }
         require(restored.events.map { it.id }.distinct().size == restored.events.size) { "Duplicate event IDs found in workbook." }
         require(restored.goals.map { it.id }.distinct().size == restored.goals.size) { "Duplicate goal IDs found in workbook." }
-        restored.copy(status = StoreStatus.READY, errorMessage = null, lastWorkbookSyncIso = MyDayStoreEngine.nowIso())
+        restored.copy(
+            status = StoreStatus.READY,
+            errorMessage = null,
+            lastWorkbookSyncIso = MyDayStoreEngine.nowIso(),
+            focusSessions = restored.focusSessions.orEmpty(),
+            preferences = restored.preferences.copy(customCategories = restored.preferences.customCategories.orEmpty())
+        )
     }
 
     fun readWorkbookFromUri(context: Context, uri: Uri): Result<String> = runCatching {
@@ -176,7 +182,7 @@ object WorkbookSyncManager {
             Sheet("Occurrence Overrides", listOf(listOf("Key","Series ID","Date","Completed","Deleted","Title","Start","End")) + state.occurrenceOverrides.map { (key,o) -> listOf(key,o.seriesId,o.dateIso,o.completed.toString(),o.deleted.toString(),o.titleOverride.orEmpty(),o.startOverride.orEmpty(),o.endOverride.orEmpty()) }),
             Sheet("Automation Logs", listOf(listOf("ID","Rule ID","Occurrence","Trigger","Status","Created","Decided")) + state.automationLogs.map { a -> listOf(a.id,a.ruleId,a.occurrenceKey,a.trigger,a.status,a.createdAtIso,a.decidedAtIso.orEmpty()) }),
             Sheet("Sync Queue", listOf(listOf("ID","Entity type","Entity ID","Operation","Version","Queued","Conflict","Summary")) + state.syncQueue.map { q -> listOf(q.id,q.entityType,q.entityId,q.operation,q.version.toString(),q.queuedAtIso,q.hasConflict.toString(),q.conflictSummary.orEmpty()) }),
-            Sheet("Focus Sessions", listOf(listOf("ID","Started","Duration seconds","Completed","Status")) + state.focusSessions.map { f -> listOf(f.id,f.startedAtIso,f.durationSeconds.toString(),f.completedAtIso,f.status) })
+            Sheet("Focus Sessions", listOf(listOf("ID","Started","Duration seconds","Completed","Status")) + state.focusSessions.orEmpty().map { f -> listOf(f.id,f.startedAtIso,f.durationSeconds.toString(),f.completedAtIso,f.status) })
         )
     }
 
