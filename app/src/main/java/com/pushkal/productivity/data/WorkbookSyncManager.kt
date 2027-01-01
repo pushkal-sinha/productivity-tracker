@@ -293,6 +293,31 @@ object WorkbookSyncManager {
                 r.getOrNull(3).orEmpty().ifBlank { base.preferences.regionCode }, r.getOrNull(4).orEmpty().ifBlank { "PERSONAL" })
         } else base.holidays
 
+        val overrides = if (sheets.containsKey("Occurrence Overrides")) rows("Occurrence Overrides").mapNotNull { r ->
+            val seriesId = r.getOrNull(1).orEmpty().trim()
+            val date = r.getOrNull(2).orEmpty().trim()
+            if (seriesId.isBlank() || runCatching { java.time.LocalDate.parse(date) }.isFailure) return@mapNotNull null
+            val key = r.getOrNull(0).orEmpty().ifBlank { MyDayStoreEngine.occurrenceKey(seriesId, date) }
+            val highPriority = r.getOrNull(9).orEmpty().takeIf { it.isNotBlank() }?.let { truth(it) }
+            val reminderEnabled = r.getOrNull(14).orEmpty().takeIf { it.isNotBlank() }?.let { truth(it) }
+            key to com.pushkal.productivity.ui.model.OccurrenceOverride(
+                seriesId = seriesId,
+                dateIso = date,
+                completed = truth(r.getOrNull(3).orEmpty()),
+                deleted = truth(r.getOrNull(4).orEmpty()),
+                titleOverride = r.getOrNull(5).orEmpty().ifBlank { null },
+                startOverride = r.getOrNull(6).orEmpty().ifBlank { null },
+                endOverride = r.getOrNull(7).orEmpty().ifBlank { null },
+                categoryOverride = r.getOrNull(8).orEmpty().ifBlank { null },
+                highPriorityOverride = highPriority,
+                notesOverride = r.getOrNull(10).orEmpty().ifBlank { null },
+                subtasksOverride = r.getOrNull(11).orEmpty().takeIf { it.isNotBlank() }?.split("|")?.map(String::trim)?.filter(String::isNotBlank),
+                completedSubtaskIndexesOverride = r.getOrNull(12).orEmpty().takeIf { it.isNotBlank() }?.split("|")?.mapNotNull(String::toIntOrNull)?.toSet(),
+                reminderLabelOverride = r.getOrNull(13).orEmpty().ifBlank { null },
+                reminderEnabledOverride = reminderEnabled
+            )
+        }.toMap() else base.occurrenceOverrides
+
         val focus = if (sheets.containsKey("Focus Sessions")) rows("Focus Sessions").mapNotNull { r ->
             val id = r.getOrNull(0).orEmpty().ifBlank { MyDayStoreEngine.newId("focus") }
             val started = r.getOrNull(1).orEmpty()
@@ -330,7 +355,8 @@ object WorkbookSyncManager {
         }
 
         return base.copy(tasks = tasks, events = events, goals = sanitizedGoals, downtime = downtime, movies = movies,
-            books = books, holidays = holidays, focusSessions = focus, status = StoreStatus.READY, errorMessage = null)
+            books = books, holidays = holidays, occurrenceOverrides = overrides, focusSessions = focus,
+            status = StoreStatus.READY, errorMessage = null)
     }
 
     fun readWorkbookFromUri(context: Context, uri: Uri): Result<String> = runCatching {
@@ -434,7 +460,7 @@ object WorkbookSyncManager {
             Sheet("Movies", listOf(listOf("ID","Title","Type","Genre","Year","Status","Favourite","Notes")) + state.movies.map { m -> listOf(m.id,m.title,m.mediaType,m.genre,m.year,m.status,m.favourite.toString(),m.notes) }),
             Sheet("Books", listOf(listOf("ID","Title","Author","Genre","Year","Status","Favourite","Notes")) + state.books.map { b -> listOf(b.id,b.title,b.author,b.genre,b.year,b.status,b.favourite.toString(),b.notes) }),
             Sheet("Holidays", listOf(listOf("Date","Name","Type","Region","Source")) + state.holidays.map { h -> listOf(h.dateIso,h.name,h.kind,h.regionCode,h.source) }),
-            Sheet("Occurrence Overrides", listOf(listOf("Key","Series ID","Date","Completed","Deleted","Title","Start","End")) + state.occurrenceOverrides.map { (key,o) -> listOf(key,o.seriesId,o.dateIso,o.completed.toString(),o.deleted.toString(),o.titleOverride.orEmpty(),o.startOverride.orEmpty(),o.endOverride.orEmpty()) }),
+            Sheet("Occurrence Overrides", listOf(listOf("Key","Series ID","Date","Completed","Deleted","Title","Start","End","Category","High priority","Notes","Subtasks","Completed subtask indexes","Reminder label","Reminder enabled")) + state.occurrenceOverrides.map { (key,o) -> listOf(key,o.seriesId,o.dateIso,o.completed.toString(),o.deleted.toString(),o.titleOverride.orEmpty(),o.startOverride.orEmpty(),o.endOverride.orEmpty(),o.categoryOverride.orEmpty(),o.highPriorityOverride?.toString().orEmpty(),o.notesOverride.orEmpty(),o.subtasksOverride?.joinToString("|").orEmpty(),o.completedSubtaskIndexesOverride?.sorted()?.joinToString("|").orEmpty(),o.reminderLabelOverride.orEmpty(),o.reminderEnabledOverride?.toString().orEmpty()) }),
             Sheet("Automation Logs", listOf(listOf("ID","Rule ID","Occurrence","Trigger","Status","Created","Decided")) + state.automationLogs.map { a -> listOf(a.id,a.ruleId,a.occurrenceKey,a.trigger,a.status,a.createdAtIso,a.decidedAtIso.orEmpty()) }),
             Sheet("Sync Queue", listOf(listOf("ID","Entity type","Entity ID","Operation","Version","Queued","Conflict","Summary")) + state.syncQueue.map { q -> listOf(q.id,q.entityType,q.entityId,q.operation,q.version.toString(),q.queuedAtIso,q.hasConflict.toString(),q.conflictSummary.orEmpty()) }),
             Sheet("Focus Sessions", listOf(listOf("ID","Started","Duration seconds","Completed","Status")) + state.focusSessions.orEmpty().map { f -> listOf(f.id,f.startedAtIso,f.durationSeconds.toString(),f.completedAtIso,f.status) })
