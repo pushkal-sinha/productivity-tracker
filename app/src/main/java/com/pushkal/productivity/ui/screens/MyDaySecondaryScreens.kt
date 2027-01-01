@@ -36,6 +36,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -321,6 +322,11 @@ fun PlanScreen(
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(g.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("${g.bucket} · ${g.scope}", color = c.mute, fontSize = 12.sp)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Progress", color = c.mute, fontSize = 11.sp)
+                            Text("${g.progressPercent.coerceIn(0, 100)}%", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        }
+                        LinearProgressIndicator(progress = { g.progressPercent.coerceIn(0, 100) / 100f }, modifier = Modifier.fillMaxWidth())
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             Text("Edit", color = c.ink, modifier = Modifier.clickable { editingGoal = g }.padding(8.dp))
                             Text("Delete", color = c.ink, modifier = Modifier.clickable { deletingGoal = g }.padding(8.dp))
@@ -334,6 +340,7 @@ fun PlanScreen(
         var title by remember(goal.id) { mutableStateOf(goal.title) }
         var bucket by remember(goal.id) { mutableStateOf(goal.bucket) }
         var scope by remember(goal.id) { mutableStateOf(goal.scope) }
+        var progress by remember(goal.id) { mutableIntStateOf(goal.progressPercent.coerceIn(0, 100)) }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { editingGoal = null },
             title = { Text("Edit goal") },
@@ -342,10 +349,12 @@ fun PlanScreen(
                     OutlinedTextField(title, { title = it }, label = { Text("Title") })
                     OutlinedTextField(bucket, { bucket = it }, label = { Text("Bucket") })
                     OutlinedTextField(scope, { scope = it }, label = { Text("Scope") })
+                    Text("Progress · $progress%", color = c.mute, fontSize = 12.sp)
+                    Slider(value = progress.toFloat(), onValueChange = { progress = it.toInt() }, valueRange = 0f..100f)
                 }
             },
             confirmButton = { androidx.compose.material3.TextButton(enabled = title.isNotBlank(), onClick = {
-                onUpdateGoal(goal.copy(title = title.trim(), bucket = bucket.trim(), scope = scope.trim(),
+                onUpdateGoal(goal.copy(title = title.trim(), bucket = bucket.trim(), scope = scope.trim(), progressPercent = progress,
                     updatedAtIso = java.time.Instant.now().toString(), version = goal.version + 1))
                 editingGoal = null
             }) { Text("Save") } },
