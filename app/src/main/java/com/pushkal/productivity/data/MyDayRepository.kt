@@ -815,7 +815,6 @@ object MyDayStoreEngine {
         val today = LocalDate.now()
         val horizon = today.plusDays(30)
         val taskReminders = state.tasks
-            .filter { it.reminderEnabled && it.reminderLabel != "Off" }
             .flatMap { task ->
                 val taskStart = runCatching { LocalDate.parse(task.dateIso) }.getOrNull()
                     ?: return@flatMap emptyList()
@@ -829,11 +828,16 @@ object MyDayStoreEngine {
                     .mapNotNull { date ->
                         val key = occurrenceKey(task.id, date.toString())
                         val override = state.occurrenceOverrides[key]
-                        if (override?.completed == true || (override == null && task.isDone)) return@mapNotNull null
-                        val leadMinutes = Regex("""(\d+)\s*min""").find(task.reminderLabel)
+                        if (override?.deleted == true || override?.completed == true || (override == null && task.isDone)) return@mapNotNull null
+                        val enabled = override?.reminderEnabledOverride ?: task.reminderEnabled
+                        val label = override?.reminderLabelOverride ?: task.reminderLabel
+                        if (!enabled || label == "Off") return@mapNotNull null
+                        val leadMinutes = Regex("""(\d+)\s*min""").find(label)
                             ?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
-                        val trigger = LocalDateTime.parse(date.toString() + "T" + task.start + ":00")
-                            .minusMinutes(leadMinutes)
+                        val start = override?.startOverride ?: task.start
+                        val trigger = runCatching {
+                            LocalDateTime.of(date, java.time.LocalTime.parse(start)).minusMinutes(leadMinutes)
+                        }.getOrNull() ?: return@mapNotNull null
                         ReminderScheduleEntry(
                             id = "rem_task_" + task.id + "_" + date,
                             ownerType = "TASK",
