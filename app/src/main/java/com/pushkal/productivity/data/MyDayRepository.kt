@@ -130,6 +130,9 @@ object MyDayStoreEngine {
         if (previous.preferences != next.preferences) {
             enqueue("PREFERENCES", "app", "UPSERT", 1)
         }
+        if (previous.activeFocusTimer != next.activeFocusTimer) {
+            enqueue("ACTIVE_TIMER", "focus_timer", if (next.activeFocusTimer == null) "DELETE" else "UPSERT", 1)
+        }
 
         return next.copy(syncQueue = queue.distinctBy { it.id })
     }
