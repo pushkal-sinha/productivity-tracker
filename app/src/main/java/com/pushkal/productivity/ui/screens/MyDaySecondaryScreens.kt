@@ -671,6 +671,7 @@ fun SettingsScreen(
                     HorizontalDivider(color = c.paper)
                     Text("Workbook: ${preferences.workbookName}", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text("Queued sync changes: $pendingSyncCount", color = c.mute, fontSize = 12.sp)
+                    Text("Full backup includes all app data. Keep the AppData sheet unchanged when editing the workbook; the other tabs are readable summaries.", color = c.mute, fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable(onClick = onPickImportWorkbook).padding(horizontal = 14.dp, vertical = 10.dp)) {
                             Text("Import .xlsx/.csv", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
