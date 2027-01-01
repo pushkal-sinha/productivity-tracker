@@ -384,12 +384,14 @@ fun DowntimeScreen(
     onCycleMovieStatus: (String) -> Unit = {},
     onCycleBookStatus: (String) -> Unit = {},
     onDeleteMovie: (String) -> Unit = {},
-    onDeleteBook: (String) -> Unit = {}
+    onDeleteBook: (String) -> Unit = {},
+    onDeleteDowntime: (String) -> Unit = {}
 ) {
     val c = LocalMyDayColors.current
     var tab by remember { mutableStateOf(LeisureTab.DOWNTIME) }
     var search by remember { mutableStateOf("") }
     var favouritesOnly by remember { mutableStateOf(false) }
+    var deleteDowntime by remember { mutableStateOf<DowntimeItem?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(c.paper),
@@ -448,6 +450,7 @@ fun DowntimeScreen(
                                     Text("${d.dateIso} · ${if (d.fullDay) "All day" else d.startTime}", color = c.mute, fontSize = 12.sp)
                                 }
                                 Checkbox(checked = d.isDone, onCheckedChange = { onToggleDowntimeDone(d.id) })
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete downtime", tint = c.mute, modifier = Modifier.clickable { deleteDowntime = d }.padding(start = 8.dp))
                             }
                         }
                     }
@@ -516,6 +519,15 @@ fun DowntimeScreen(
                 }
             }
         }
+    }
+    deleteDowntime?.let { item ->
+        AlertDialog(
+            onDismissRequest = { deleteDowntime = null },
+            title = { Text("Delete downtime plan?") },
+            text = { Text(item.name.ifBlank { item.kind }) },
+            confirmButton = { TextButton(onClick = { onDeleteDowntime(item.id); deleteDowntime = null }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { deleteDowntime = null }) { Text("Cancel") } }
+        )
     }
 }
 
