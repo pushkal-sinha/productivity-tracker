@@ -799,7 +799,7 @@ private fun MyDayAppRoot(
                             },
                             onPickImportWorkbook = { importWorkbookLauncher.launch(arrayOf("*/*")) },
                             onPickExportWorkbook = { exportWorkbookLauncher.launch(WorkbookSyncManager.DEFAULT_WORKBOOK_NAME) },
-                            onChooseSyncWorkbook = { chooseSyncWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel")) },
+                            onChooseSyncWorkbook = { chooseSyncWorkbookLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) },
                             onToggleWorkbookAutoSync = { enabled ->
                                 onUpdateStore(storeState.copy(preferences = prefs.copy(workbookAutoSyncEnabled = enabled)))
                             },
