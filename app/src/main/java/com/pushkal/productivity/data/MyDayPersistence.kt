@@ -8,8 +8,6 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.Constraints
-import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -181,12 +179,8 @@ object MyDayPersistence {
             manager.cancelUniqueWork("my_day_workbook_auto_sync")
             return
         }
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
         val request = PeriodicWorkRequestBuilder<WorkbookAutoSyncWorker>(15, TimeUnit.MINUTES)
             .setInputData(androidx.work.workDataOf("workbook_uri" to uriString))
-            .setConstraints(constraints)
             .build()
         manager.enqueueUniquePeriodicWork(
             "my_day_workbook_auto_sync",
@@ -197,12 +191,8 @@ object MyDayPersistence {
 
     fun syncWorkbookNow(context: Context, uriString: String?) {
         if (uriString.isNullOrBlank()) return
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
         val request = OneTimeWorkRequestBuilder<WorkbookAutoSyncWorker>()
             .setInputData(androidx.work.workDataOf("workbook_uri" to uriString))
-            .setConstraints(constraints)
             .build()
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
             "my_day_workbook_sync_now",
