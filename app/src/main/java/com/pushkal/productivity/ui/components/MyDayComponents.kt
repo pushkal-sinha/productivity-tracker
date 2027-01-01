@@ -232,8 +232,8 @@ fun FloatingForestDock(
             .shadow(18.dp, RoundedCornerShape(26.dp))
             .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(26.dp)),
         shape = RoundedCornerShape(26.dp),
-        color = if (colors.isDark) Color(0xFF202124) else Color(0xFFF4F4F5),
-        contentColor = if (colors.isDark) Color.White else Color(0xFF202124)
+        color = if (colors.isDark) Color.Black else Color(0xFFF4F4F5),
+        contentColor = if (colors.isDark) Color.White else Color.Black
     ) {
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
@@ -281,7 +281,7 @@ private fun DockItem(
     onClick: () -> Unit
 ) {
     val dark = LocalMyDayColors.current.isDark
-    val ink = if (dark) Color.White else Color(0xFF202124)
+    val ink = if (dark) Color.White else Color.Black
     Column(
         modifier = Modifier
             .width(64.dp)
