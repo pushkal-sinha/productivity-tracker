@@ -132,6 +132,7 @@ data class GoalItem(
     val bucket: String,
     val scope: String,
     val progressPercent: Int = 0,
+    val linkedTaskIds: Set<String> = emptySet(),
     val createdAtIso: String = java.time.Instant.now().toString(),
     val updatedAtIso: String = java.time.Instant.now().toString(),
     val version: Int = 1
