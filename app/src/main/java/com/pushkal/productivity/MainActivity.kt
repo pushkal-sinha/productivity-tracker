@@ -316,7 +316,15 @@ class MainActivity : FragmentActivity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    maybePromptWorkbookSetup()
+                    Log.i("ProductivityWebView", "Page loaded: " + url)
+                }
+                override fun onReceivedError(view: WebView?, request: android.webkit.WebResourceRequest?, error: android.webkit.WebResourceError?) {
+                    super.onReceivedError(view, request, error)
+                    if (request?.isForMainFrame == true) {
+                        val detail = "Unable to load app page: " + (error?.description ?: "unknown WebView error")
+                        Log.e("ProductivityWebView", detail)
+                        Toast.makeText(this@MainActivity, detail, Toast.LENGTH_LONG).show()
+                    }
                 }
             }
             webChromeClient = object : WebChromeClient() {
