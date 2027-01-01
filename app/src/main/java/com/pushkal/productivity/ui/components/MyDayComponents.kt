@@ -295,12 +295,12 @@ private fun DockItem(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (selected) ink else ink.copy(alpha = 0.65f),
+            tint = ink,
             modifier = Modifier.size(21.dp)
         )
         Text(
             text = label,
-            color = if (selected) ink else ink.copy(alpha = 0.65f),
+            color = ink,
             fontSize = 10.sp,
             maxLines = 1
         )
