@@ -658,7 +658,7 @@ private fun MyDayAppRoot(
                         )
 
                         AppRoute.INSIGHTS -> InsightsScreen(
-                            tasks = tasks,
+                            tasks = storeState.tasks,
                             automationLogs = storeState.automationLogs,
                             onDecideLog = { logId, approve ->
                                 onUpdateStore(MyDayStoreEngine.decideAutomationLog(storeState, logId, approve))
