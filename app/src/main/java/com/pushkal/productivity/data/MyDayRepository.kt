@@ -154,23 +154,21 @@ object MyDayStoreEngine {
                 daysDiff >= 0 && daysDiff % interval == 0L
             }
             RecurrenceType.WEEKLY -> {
+                val startWeek = start.with(java.time.DayOfWeek.MONDAY)
+                val targetWeek = target.with(java.time.DayOfWeek.MONDAY)
+                val weeksDiff = ChronoUnit.WEEKS.between(startWeek, targetWeek)
                 val weekdayLabel = target.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
                 val allowed = if (rec.weekdays.isEmpty()) {
                     setOf(start.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH))
-                } else {
-                    rec.weekdays
-                }
-                weekdayLabel in allowed
+                } else rec.weekdays
+                weeksDiff >= 0 && weeksDiff % rec.interval.coerceAtLeast(1) == 0L && weekdayLabel in allowed
             }
             RecurrenceType.MONTHLY -> {
+                val monthsDiff = ChronoUnit.MONTHS.between(YearMonth.from(start), YearMonth.from(target))
                 val requestedDay = start.dayOfMonth
                 val ym = YearMonth.from(target)
-                val effectiveDay = if (rec.clampMonthlyToLastDay) {
-                    requestedDay.coerceAtMost(ym.lengthOfMonth())
-                } else {
-                    requestedDay
-                }
-                target.dayOfMonth == effectiveDay
+                val effectiveDay = if (rec.clampMonthlyToLastDay) requestedDay.coerceAtMost(ym.lengthOfMonth()) else requestedDay
+                monthsDiff >= 0 && monthsDiff % rec.interval.coerceAtLeast(1) == 0L && target.dayOfMonth == effectiveDay
             }
         }
     }
