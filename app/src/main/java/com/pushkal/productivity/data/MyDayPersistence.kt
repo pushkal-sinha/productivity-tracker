@@ -1,6 +1,7 @@
 package com.pushkal.productivity.data
 
 import android.content.Context
+import com.google.gson.Gson
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -24,6 +25,8 @@ import java.util.concurrent.TimeUnit
 private val Context.myDayDataStore by preferencesDataStore(name = "my_day_store_prefs")
 
 object MyDayPersistence {
+    private val KEY_SNAPSHOT = stringPreferencesKey("snapshot_v2")
+    private val gson = Gson()
     private val KEY_PREFS = stringPreferencesKey("prefs_v1")
     private val KEY_TASKS = stringPreferencesKey("tasks_v1")
     private val KEY_EVENTS = stringPreferencesKey("events_v1")
@@ -31,6 +34,8 @@ object MyDayPersistence {
 
     suspend fun loadState(context: Context): Result<MyDayStoreState> = runCatching {
         val prefsMap = context.myDayDataStore.data.first()
+        val snapshot = prefsMap[KEY_SNAPSHOT]
+        if (!snapshot.isNullOrBlank()) return@runCatching gson.fromJson(snapshot, MyDayStoreState::class.java).copy(status = StoreStatus.READY, errorMessage = null)
         val rawPrefs = prefsMap[KEY_PREFS]
         val appPrefs = if (rawPrefs.isNullOrBlank()) {
             AppPreferences()
@@ -140,6 +145,7 @@ object MyDayPersistence {
         }
 
         context.myDayDataStore.edit { store ->
+            store[KEY_SNAPSHOT] = gson.toJson(state)
             store[KEY_PREFS] = prefsEncoded
             store[KEY_TASKS] = tasksEncoded
             store[KEY_EVENTS] = eventsEncoded
@@ -157,6 +163,8 @@ object MyDayPersistence {
                 val target = runCatching { LocalDateTime.parse(entry.triggerIso) }.getOrNull() ?: return@forEach
                 val delayMs = Duration.between(now, target).toMillis().coerceAtLeast(0L)
                 val req = OneTimeWorkRequestBuilder<ReminderWorker>()
+                    .setInputData(androidx.work.workDataOf("title" to entry.id.substringBefore("__")))
+                    .addTag("my_day_reminder")
                     .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
                     .build()
                 wm.enqueueUniqueWork(entry.id, ExistingWorkPolicy.REPLACE, req)
@@ -169,5 +177,20 @@ class ReminderWorker(
     appContext: Context,
     params: WorkerParameters
 ) : Worker(appContext, params) {
-    override fun doWork(): Result = Result.success()
+    override fun doWork(): Result {
+        val title = inputData.getString("title") ?: return Result.success()
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(appContext, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return Result.success()
+        val manager = appContext.getSystemService(android.app.NotificationManager::class.java)
+        val channel = "my_day_reminders"
+        manager.createNotificationChannel(android.app.NotificationChannel(channel, "Reminders", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        val intent = android.content.Intent(appContext, com.pushkal.productivity.MainActivity::class.java)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val pending = android.app.PendingIntent.getActivity(appContext, id.hashCode(), intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        val notification = androidx.core.app.NotificationCompat.Builder(appContext, channel)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(title)
+            .setContentText("Scheduled reminder").setContentIntent(pending).setAutoCancel(true).build()
+        manager.notify(id.hashCode(), notification)
+        return Result.success()
+    }
 }
