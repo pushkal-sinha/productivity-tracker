@@ -741,7 +741,12 @@ object MyDayStoreEngine {
         val eventReminders = state.events
             .filter { it.reminderEnabled }
             .mapNotNull { event ->
-                val next = nextAnnualOccurrence(event.dateIso) ?: return@mapNotNull null
+                val next = if (event.annual) {
+                    nextAnnualOccurrence(event.dateIso)
+                } else {
+                    runCatching { LocalDate.parse(event.dateIso) }.getOrNull()
+                        ?.takeIf { !it.isBefore(today) }
+                } ?: return@mapNotNull null
                 ReminderScheduleEntry(
                     id = "rem_ev_" + event.id,
                     ownerType = "EVENT",
