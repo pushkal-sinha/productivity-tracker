@@ -757,6 +757,7 @@ private fun MyDayAppRoot(
                                 onUpdateStore(storeState.copy(events = storeState.events + EventItem(
                                     MyDayStoreEngine.newId("ev"), kind, name, date,
                                     annual = annual,
+                                    reminderTime24 = prefs.defaultEventReminderTime,
                                     createdAtIso = now,
                                     updatedAtIso = now
                                 )))
@@ -818,6 +819,7 @@ private fun MyDayAppRoot(
                             onSelectTheme = { idx -> onUpdateStore(storeState.copy(preferences = prefs.copy(themeIndex = idx))) },
                             onChangeColourMode = { mode -> onUpdateStore(storeState.copy(preferences = prefs.copy(colourMode = mode))) },
                             onChangeUserName = { name -> onUpdateStore(storeState.copy(preferences = prefs.copy(userName = name))) },
+                            onDefaultEventReminderTime = { time -> onUpdateStore(storeState.copy(preferences = prefs.copy(defaultEventReminderTime = time))) },
                             onSelectHolidayRegions = { regions ->
                                 val selected = regions.ifEmpty { listOf("IN") }
                                 val updatedHolidays = RegionHolidays.applyRegionsHolidays(
