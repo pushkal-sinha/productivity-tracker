@@ -2,10 +2,11 @@ package com.pushkal.productivity.data
 
 import android.content.Context
 import android.net.Uri
+import com.google.gson.Gson
 import com.pushkal.productivity.ui.model.MyDayStoreState
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.io.OutputStreamWriter
+import com.pushkal.productivity.ui.model.StoreStatus
+import java.io.ByteArrayInputStream
+import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -18,133 +19,111 @@ data class WorkbookImportReport(
     val warnings: List<String> = emptyList()
 )
 
+/**
+ * A versioned AppData worksheet stores the complete state losslessly. Other
+ * worksheets expose readable tables for review. Keep AppData as the first sheet
+ * when editing the workbook; it is the authoritative backup/sync payload.
+ */
 object WorkbookSyncManager {
     const val DEFAULT_WORKBOOK_NAME = "Productivity Tracker.xlsx"
+    private const val MARKER = "MYDAY_SYNC_V1:"
+    private const val CHUNK_SIZE = 30000
+    private val gson = Gson()
+
+    fun encodeSnapshot(state: MyDayStoreState): String =
+        MARKER + gson.toJson(state.copy(status = StoreStatus.READY, errorMessage = null))
+
+    fun decodeSnapshot(raw: String): Result<MyDayStoreState> = runCatching {
+        require(raw.startsWith(MARKER)) { "This workbook does not contain a Productivity Tracker snapshot." }
+        val restored = gson.fromJson(raw.removePrefix(MARKER), MyDayStoreState::class.java)
+            ?: error("Workbook snapshot is empty.")
+        require(restored.tasks.map { it.id }.distinct().size == restored.tasks.size) { "Duplicate task IDs found in workbook." }
+        require(restored.events.map { it.id }.distinct().size == restored.events.size) { "Duplicate event IDs found in workbook." }
+        require(restored.goals.map { it.id }.distinct().size == restored.goals.size) { "Duplicate goal IDs found in workbook." }
+        restored.copy(status = StoreStatus.READY, errorMessage = null, lastWorkbookSyncIso = MyDayStoreEngine.nowIso())
+    }
 
     fun readWorkbookFromUri(context: Context, uri: Uri): Result<String> = runCatching {
-        val name = uri.lastPathSegment?.lowercase().orEmpty()
-        val stream = context.contentResolver.openInputStream(uri)
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: error("Unable to open selected workbook.")
-        stream.use { input ->
-            if (name.endsWith(".xlsx") || isZipStream(input)) {
-                context.contentResolver.openInputStream(uri)!!.use { zipStream ->
-                    parseXlsxToCsv(zipStream)
-                }
-            } else {
-                BufferedReader(InputStreamReader(input)).readText()
-            }
+        if (bytes.size >= 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) {
+            parseXlsx(bytes)
+        } else {
+            bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
         }
     }
 
-    private fun isZipStream(stream: java.io.InputStream): Boolean {
-        val header = ByteArray(2)
-        val read = stream.read(header)
-        return read == 2 && header[0] == 'P'.code.toByte() && header[1] == 'K'.code.toByte()
-    }
-
-    private fun parseXlsxToCsv(inputStream: java.io.InputStream): String {
-        val sharedStrings = mutableListOf<String>()
-        val sheetRows = mutableListOf<List<String>>()
-        val zipEntries = mutableMapOf<String, ByteArray>()
-
-        ZipInputStream(inputStream).use { zis ->
-            var entry: ZipEntry? = zis.nextEntry
+    private fun parseXlsx(bytes: ByteArray): String {
+        val entries = mutableMapOf<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            var entry = zip.nextEntry
             while (entry != null) {
-                if (!entry.isDirectory) {
-                    zipEntries[entry.name] = zis.readBytes()
-                }
-                zis.closeEntry()
-                entry = zis.nextEntry
+                if (!entry.isDirectory) entries[entry.name] = zip.readBytes()
+                zip.closeEntry()
+                entry = zip.nextEntry
             }
         }
-
-        zipEntries["xl/sharedStrings.xml"]?.let { bytes ->
-            sharedStrings.addAll(parseSharedStrings(bytes))
-        }
-
-        val sheetEntryKey = zipEntries.keys.firstOrNull {
-            it.startsWith("xl/worksheets/sheet") && it.endsWith(".xml")
-        } ?: error("Workbook missing worksheet XML.")
-
-        sheetRows.addAll(parseWorksheetRows(zipEntries.getValue(sheetEntryKey), sharedStrings))
-        if (sheetRows.isEmpty()) error("Workbook worksheet is empty.")
-
-        return sheetRows.joinToString("\n") { row ->
-            row.joinToString(",") { cell -> cell.replace(",", " ") }
-        }
+        val shared = entries["xl/sharedStrings.xml"]?.let { parseSharedStrings(it) }.orEmpty()
+        val worksheet = entries["xl/worksheets/sheet1.xml"] ?: error("Workbook is missing its first worksheet.")
+        val rows = parseWorksheet(worksheet, shared)
+        val firstColumn = rows.mapNotNull { it.firstOrNull() }
+        val snapshot = firstColumn.joinToString("")
+        if (snapshot.startsWith(MARKER)) return snapshot
+        if (rows.isEmpty()) error("Workbook worksheet is empty.")
+        return rows.joinToString("\n") { row -> row.joinToString(",") { csvQuote(it) } }
     }
 
     private fun parseSharedStrings(bytes: ByteArray): List<String> {
-        val factory = XmlPullParserFactory.newInstance()
-        val parser = factory.newPullParser()
+        val parser = XmlPullParserFactory.newInstance().newPullParser()
         parser.setInput(bytes.inputStream(), "UTF-8")
-        val strings = mutableListOf<String>()
-        val current = StringBuilder()
-        var inSi = false
+        val values = mutableListOf<String>()
+        val text = StringBuilder()
+        var inItem = false
         var inText = false
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
             when (event) {
-                XmlPullParser.START_TAG -> {
-                    if (parser.name == "si") {
-                        inSi = true
-                        current.clear()
-                    } else if (inSi && parser.name == "t") {
-                        inText = true
-                    }
+                XmlPullParser.START_TAG -> when (parser.name) {
+                    "si" -> { inItem = true; text.clear() }
+                    "t" -> if (inItem) inText = true
                 }
-                XmlPullParser.TEXT -> if (inText) current.append(parser.text)
-                XmlPullParser.END_TAG -> {
-                    if (parser.name == "t") inText = false
-                    if (parser.name == "si") {
-                        strings.add(current.toString())
-                        inSi = false
-                    }
+                XmlPullParser.TEXT -> if (inText) text.append(parser.text)
+                XmlPullParser.END_TAG -> when (parser.name) {
+                    "t" -> inText = false
+                    "si" -> { values.add(text.toString()); inItem = false }
                 }
             }
             event = parser.next()
         }
-        return strings
+        return values
     }
 
-    private fun parseWorksheetRows(bytes: ByteArray, sharedStrings: List<String>): List<List<String>> {
-        val factory = XmlPullParserFactory.newInstance()
-        val parser = factory.newPullParser()
+    private fun parseWorksheet(bytes: ByteArray, shared: List<String>): List<List<String>> {
+        val parser = XmlPullParserFactory.newInstance().newPullParser()
         parser.setInput(bytes.inputStream(), "UTF-8")
         val rows = mutableListOf<List<String>>()
-        var currentRow = mutableListOf<String>()
-        var cellType: String? = null
+        var row = mutableListOf<String>()
+        var cellType = ""
+        var inCell = false
         var inValue = false
-        val valueBuf = StringBuilder()
+        val value = StringBuilder()
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
             when (event) {
-                XmlPullParser.START_TAG -> {
-                    when (parser.name) {
-                        "row" -> currentRow = mutableListOf()
-                        "c" -> {
-                            cellType = parser.getAttributeValue(null, "t")
-                            valueBuf.clear()
-                        }
-                        "v", "t" -> if (cellType != null) inValue = true
-                    }
+                XmlPullParser.START_TAG -> when (parser.name) {
+                    "row" -> row = mutableListOf()
+                    "c" -> { inCell = true; cellType = parser.getAttributeValue(null, "t").orEmpty(); value.clear() }
+                    "v", "t" -> if (inCell) inValue = true
                 }
-                XmlPullParser.TEXT -> if (inValue) valueBuf.append(parser.text)
-                XmlPullParser.END_TAG -> {
-                    when (parser.name) {
-                        "v", "t" -> inValue = false
-                        "c" -> {
-                            val raw = valueBuf.toString()
-                            val resolved = if (cellType == "s") {
-                                sharedStrings.getOrNull(raw.toIntOrNull() ?: -1).orEmpty()
-                            } else {
-                                raw
-                            }
-                            currentRow.add(resolved)
-                            cellType = null
-                        }
-                        "row" -> if (currentRow.any { it.isNotBlank() }) rows.add(currentRow)
+                XmlPullParser.TEXT -> if (inValue) value.append(parser.text)
+                XmlPullParser.END_TAG -> when (parser.name) {
+                    "v", "t" -> inValue = false
+                    "c" -> {
+                        val raw = value.toString()
+                        row.add(if (cellType == "s") shared.getOrNull(raw.toIntOrNull() ?: -1).orEmpty() else raw)
+                        inCell = false
                     }
+                    "row" -> if (row.isNotEmpty()) rows.add(row.toList())
                 }
             }
             event = parser.next()
@@ -153,121 +132,128 @@ object WorkbookSyncManager {
     }
 
     fun mergeFromRawText(state: MyDayStoreState, rawText: String): Result<WorkbookImportReport> {
-        val parsedTasks = MyDayStoreEngine.parseWorkbookRows(rawText).getOrElse {
-            return Result.failure(it)
+        if (rawText.startsWith(MARKER)) {
+            return decodeSnapshot(rawText).map { imported ->
+                WorkbookImportReport(
+                    importedTasksCount = imported.tasks.size,
+                    mergedState = imported,
+                    warnings = listOf("Full snapshot restored. Workbook snapshot is authoritative, including deleted records.")
+                )
+            }
         }
+        val parsed = MyDayStoreEngine.parseWorkbookRows(rawText).getOrElse { return Result.failure(it) }
         val merged = MyDayStoreEngine.mergeWorkbookSnapshot(
             state = state,
-            importedTasks = parsedTasks,
+            importedTasks = parsed,
             importedHolidays = state.holidays,
             importedEvents = state.events
         ).getOrElse { return Result.failure(it) }
-
-        val warnings = mutableListOf<String>()
-        val localIds = state.tasks.map { it.id }.toSet()
-        val overwritten = parsedTasks.count { it.id in localIds }
-        if (overwritten > 0) {
-            warnings += "$overwritten existing task(s) updated from workbook (workbook wins)."
-        }
-        return Result.success(
-            WorkbookImportReport(
-                importedTasksCount = parsedTasks.size,
-                mergedState = merged,
-                warnings = warnings
-            )
-        )
+        val overwritten = parsed.count { incoming -> state.tasks.any { it.id == incoming.id } }
+        val warnings = if (overwritten > 0) listOf("$overwritten existing task(s) updated from legacy CSV.") else emptyList()
+        return Result.success(WorkbookImportReport(parsed.size, merged, warnings))
     }
 
     fun writeWorkbookToUri(context: Context, uri: Uri, state: MyDayStoreState): Result<Unit> = runCatching {
-        val name = uri.lastPathSegment?.lowercase().orEmpty()
-        val stream = context.contentResolver.openOutputStream(uri)
-            ?: error("Unable to write to selected workbook.")
-        stream.use { out ->
-            if (name.endsWith(".csv") || name.endsWith(".tsv")) {
-                OutputStreamWriter(out).use { writer ->
-                    writer.write(MyDayStoreEngine.exportWorkbookCsv(state))
-                }
-            } else {
-                writeMinimalXlsx(out, state)
+        val output = context.contentResolver.openOutputStream(uri) ?: error("Unable to write to selected workbook.")
+        output.use { writeXlsx(it, state) }
+    }
+
+    private data class Sheet(val name: String, val rows: List<List<String>>)
+
+    private fun workbookSheets(state: MyDayStoreState): List<Sheet> {
+        val snapshotRows = encodeSnapshot(state).chunked(CHUNK_SIZE).map { listOf(it) }
+        return listOf(
+            Sheet("AppData", snapshotRows),
+            Sheet("Tasks", listOf(listOf("ID","Title","Date","End date","Start","End","Category","Priority","Completed","Notes","Subtasks","Recurrence","Reminder")) + state.tasks.map { t ->
+                listOf(t.id,t.title,t.dateIso,t.endDateIso,t.start,t.end,t.category,if (t.highPriority) "High" else "Normal",t.isDone.toString(),t.notes,t.subtasks.joinToString(" | "),t.recurrence.type.name,t.reminderEnabled.toString())
+            }),
+            Sheet("Events", listOf(listOf("ID","Type","Name","Date","Annual","Reminder","Reminder time")) + state.events.map { e -> listOf(e.id,e.kind,e.name,e.dateIso,e.annual.toString(),e.reminderEnabled.toString(),e.reminderTime24) }),
+            Sheet("Goals", listOf(listOf("ID","Title","Bucket","Scope")) + state.goals.map { g -> listOf(g.id,g.title,g.bucket,g.scope) }),
+            Sheet("Downtime", listOf(listOf("ID","Type","Name","Date","Full day","Start","Duration","Notes","Completed")) + state.downtime.map { d -> listOf(d.id,d.kind,d.name,d.dateIso,d.fullDay.toString(),d.startTime,d.durationLabel,d.notes,d.isDone.toString()) }),
+            Sheet("Movies", listOf(listOf("ID","Title","Type","Genre","Year","Status","Favourite","Notes")) + state.movies.map { m -> listOf(m.id,m.title,m.mediaType,m.genre,m.year,m.status,m.favourite.toString(),m.notes) }),
+            Sheet("Books", listOf(listOf("ID","Title","Author","Genre","Year","Status","Favourite","Notes")) + state.books.map { b -> listOf(b.id,b.title,b.author,b.genre,b.year,b.status,b.favourite.toString(),b.notes) }),
+            Sheet("Holidays", listOf(listOf("Date","Name","Type","Region","Source")) + state.holidays.map { h -> listOf(h.dateIso,h.name,h.kind,h.regionCode,h.source) }),
+            Sheet("Occurrence Overrides", listOf(listOf("Key","Series ID","Date","Completed","Deleted","Title","Start","End")) + state.occurrenceOverrides.map { (key,o) -> listOf(key,o.seriesId,o.dateIso,o.completed.toString(),o.deleted.toString(),o.titleOverride.orEmpty(),o.startOverride.orEmpty(),o.endOverride.orEmpty()) }),
+            Sheet("Automation Logs", listOf(listOf("ID","Rule ID","Occurrence","Trigger","Status","Created","Decided")) + state.automationLogs.map { a -> listOf(a.id,a.ruleId,a.occurrenceKey,a.trigger,a.status,a.createdAtIso,a.decidedAtIso.orEmpty()) }),
+            Sheet("Sync Queue", listOf(listOf("ID","Entity type","Entity ID","Operation","Version","Queued","Conflict","Summary")) + state.syncQueue.map { q -> listOf(q.id,q.entityType,q.entityId,q.operation,q.version.toString(),q.queuedAtIso,q.hasConflict.toString(),q.conflictSummary.orEmpty()) })
+        )
+    }
+
+    private fun xml(value: String): String = buildString {
+        value.forEach { ch ->
+            when (ch) {
+                '&' -> append("&amp;")
+                '<' -> append("&lt;")
+                '>' -> append("&gt;")
+                '"' -> append("&quot;")
+                else -> if (ch.code >= 32 || ch == '\n' || ch == '\r' || ch == '\t') append(ch)
             }
         }
     }
 
-    private fun writeMinimalXlsx(out: java.io.OutputStream, state: MyDayStoreState) {
-        val headers = listOf("ID", "Date", "Task", "Start", "End", "Category", "Priority", "Notes", "Completed")
-        val rows = listOf(headers) + state.tasks.map { t ->
-            listOf(
-                t.id,
-                t.dateIso,
-                t.title,
-                t.start,
-                t.end,
-                t.category,
-                if (t.highPriority) "High" else "Normal",
-                t.notes,
-                t.isDone.toString()
-            )
+    private fun columnName(index: Int): String {
+        var number = index + 1
+        var result = ""
+        while (number > 0) {
+            val remainder = (number - 1) % 26
+            result = ('A'.code + remainder).toChar().toString() + result
+            number = (number - 1) / 26
         }
+        return result
+    }
 
-        fun escapeXml(s: String): String = s
-            .replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\"", "&quot;")
-
-        val sheetRowsXml = buildString {
-            rows.forEachIndexed { rIdx, cols ->
-                val rowNum = rIdx + 1
-                append("<row r=\"$rowNum\">")
-                cols.forEachIndexed { cIdx, value ->
-                    val colLetter = ('A'.code + cIdx).toChar()
-                    append("<c r=\"$colLetter$rowNum\" t=\"inlineStr\"><is><t>")
-                    append(escapeXml(value))
-                    append("</t></is></c>")
-                }
-                append("</row>")
+    private fun worksheetXml(sheet: Sheet): String = buildString {
+        append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>""")
+        sheet.rows.forEachIndexed { rowIndex, cells ->
+            val rowNumber = rowIndex + 1
+            append("<row r=\"").append(rowNumber).append("\">")
+            cells.forEachIndexed { colIndex, cell ->
+                append("<c r=\"").append(columnName(colIndex)).append(rowNumber).append("\" t=\"inlineStr\"><is><t xml:space=\"preserve\">")
+                append(xml(cell))
+                append("</t></is></c>")
             }
+            append("</row>")
         }
+        append("</sheetData></worksheet>")
+    }
 
-        val sheetXml = """<?xml version="1.0" encoding="UTF-8"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <sheetData>$sheetRowsXml</sheetData>
-</worksheet>"""
-
-        val contentTypesXml = """<?xml version="1.0" encoding="UTF-8"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="xml" ContentType="application/xml"/>
-  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-</Types>"""
-
-        val rootRelsXml = """<?xml version="1.0" encoding="UTF-8"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
-</Relationships>"""
-
-        val workbookXml = """<?xml version="1.0" encoding="UTF-8"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-  <sheets><sheet name="Tasks" sheetId="1" r:id="rId1"/></sheets>
-</workbook>"""
-
-        val workbookRelsXml = """<?xml version="1.0" encoding="UTF-8"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-</Relationships>"""
-
-        ZipOutputStream(out).use { zos ->
-            fun addEntry(path: String, content: String) {
-                zos.putNextEntry(ZipEntry(path))
-                zos.write(content.toByteArray(Charsets.UTF_8))
-                zos.closeEntry()
+    private fun writeXlsx(output: OutputStream, state: MyDayStoreState) {
+        val sheets = workbookSheets(state)
+        val contentTypes = buildString {
+            append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>""")
+            sheets.indices.forEach { i ->
+                append("<Override PartName=\"/xl/worksheets/sheet").append(i + 1).append(".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>")
             }
-            addEntry("[Content_Types].xml", contentTypesXml)
-            addEntry("_rels/.rels", rootRelsXml)
-            addEntry("xl/workbook.xml", workbookXml)
-            addEntry("xl/_rels/workbook.xml.rels", workbookRelsXml)
-            addEntry("xl/worksheets/sheet1.xml", sheetXml)
+            append("</Types>")
+        }
+        val workbook = buildString {
+            append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>""")
+            sheets.forEachIndexed { i, sheet ->
+                append("<sheet name=\"").append(xml(sheet.name)).append("\" sheetId=\"").append(i + 1).append("\" r:id=\"rId").append(i + 1).append("\"/>")
+            }
+            append("</sheets></workbook>")
+        }
+        val relationships = buildString {
+            append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">""")
+            sheets.indices.forEach { i ->
+                append("<Relationship Id=\"rId").append(i + 1).append("\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet").append(i + 1).append(".xml\"/>")
+            }
+            append("</Relationships>")
+        }
+        val rootRelationships = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"""
+        ZipOutputStream(output).use { zip ->
+            fun add(path: String, value: String) {
+                zip.putNextEntry(ZipEntry(path))
+                zip.write(value.toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
+            add("[Content_Types].xml", contentTypes)
+            add("_rels/.rels", rootRelationships)
+            add("xl/workbook.xml", workbook)
+            add("xl/_rels/workbook.xml.rels", relationships)
+            sheets.forEachIndexed { i, sheet -> add("xl/worksheets/sheet" + (i + 1) + ".xml", worksheetXml(sheet)) }
         }
     }
+
+    private fun csvQuote(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
 }
