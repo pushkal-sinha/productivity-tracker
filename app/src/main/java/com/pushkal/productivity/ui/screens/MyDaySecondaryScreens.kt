@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -384,8 +387,8 @@ fun PlanScreen(
                     if (tasks.isEmpty()) {
                         Text("Create tasks first, then link them to this goal.", color = c.mute, fontSize = 11.sp)
                     } else {
-                        Column(modifier = Modifier.heightIn(max = 210.dp)) {
-                            tasks.take(20).forEach { task ->
+                        Column(modifier = Modifier.heightIn(max = 210.dp).verticalScroll(rememberScrollState())) {
+                            tasks.forEach { task ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Checkbox(
                                         checked = task.id in linkedTaskIds,
@@ -399,7 +402,6 @@ fun PlanScreen(
                                     }
                                 }
                             }
-                            if (tasks.size > 20) Text("Showing first 20 tasks. Narrow your task list to link others.", color = c.mute, fontSize = 10.sp)
                         }
                     }
                     if (linkedTaskIds.isEmpty()) {
