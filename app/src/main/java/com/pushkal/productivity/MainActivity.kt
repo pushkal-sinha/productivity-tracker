@@ -334,7 +334,15 @@ class MainActivity : FragmentActivity() {
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
-                    Log.e("ProductivityWebView", message.message() + " -- line " + message.lineNumber() + " (" + message.sourceId() + ")")
+                    val detail = message.message() + " -- line " + message.lineNumber() + " (" + message.sourceId() + ")"
+                    if (message.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                        Log.e("ProductivityWebView", detail)
+                        runOnUiThread {
+                            Toast.makeText(this@MainActivity, "App script error: " + message.message().take(150), Toast.LENGTH_LONG).show()
+                        }
+                    } else {
+                        Log.d("ProductivityWebView", detail)
+                    }
                     return true
                 }
             }
