@@ -915,7 +915,7 @@ fun StartDatePickerDialog(
     onSelectDate: (String) -> Unit
 ) {
     val c = LocalMyDayColors.current
-    val initial = runCatching { java.time.LocalDate.parse(initialDateIso) }.getOrElse { java.time.LocalDate.of(2027, 1, 1) }
+    val initial = runCatching { java.time.LocalDate.parse(initialDateIso) }.getOrElse { java.time.LocalDate.now() }
     var yearMonth by remember { mutableStateOf(java.time.YearMonth.from(initial)) }
     var selected by remember { mutableStateOf(initial) }
     val today = java.time.LocalDate.now()
