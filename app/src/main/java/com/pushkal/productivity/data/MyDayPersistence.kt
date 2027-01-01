@@ -41,7 +41,15 @@ object MyDayPersistence {
     suspend fun loadState(context: Context): Result<MyDayStoreState> = runCatching {
         val prefsMap = context.myDayDataStore.data.first()
         val snapshot = prefsMap[KEY_SNAPSHOT]
-        if (!snapshot.isNullOrBlank()) return@runCatching gson.fromJson(snapshot, MyDayStoreState::class.java).copy(status = StoreStatus.READY, errorMessage = null)
+        if (!snapshot.isNullOrBlank()) {
+            val restored = gson.fromJson(snapshot, MyDayStoreState::class.java)
+            return@runCatching restored.copy(
+                status = StoreStatus.READY,
+                errorMessage = null,
+                focusSessions = restored.focusSessions.orEmpty(),
+                preferences = restored.preferences.copy(customCategories = restored.preferences.customCategories.orEmpty())
+            )
+        }
         val rawPrefs = prefsMap[KEY_PREFS]
         val appPrefs = if (rawPrefs.isNullOrBlank()) {
             AppPreferences()
