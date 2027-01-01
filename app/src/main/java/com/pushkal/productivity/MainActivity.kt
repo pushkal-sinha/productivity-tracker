@@ -600,7 +600,7 @@ private fun MyDayAppRoot(
                                 val now = MyDayStoreEngine.nowIso()
                                 onUpdateStore(
                                     storeState.copy(
-                                        goals = storeState.goals + GoalItem(MyDayStoreEngine.newId("goal"), title, bkt, scope, now, now, 1)
+                                        goals = storeState.goals + GoalItem(id = MyDayStoreEngine.newId("goal"), title = title, bucket = bkt, scope = scope, createdAtIso = now, updatedAtIso = now, version = 1)
                                     )
                                 )
                             }
