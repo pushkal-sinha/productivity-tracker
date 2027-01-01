@@ -132,7 +132,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             val prefs = storeState.preferences
-            MyDayTheme(preset = MyDayThemes[prefs.themeIndex], mode = prefs.colourMode) {
+            MyDayTheme(preset = MyDayThemes.getOrElse(prefs.themeIndex) { MyDayThemes.first() }, mode = prefs.colourMode) {
                 MyDayAppRoot(
                     storeState = storeState,
                     onUpdateStore = { next ->
