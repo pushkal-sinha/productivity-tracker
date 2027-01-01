@@ -87,14 +87,14 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
 
     return if (isDark) {
         // Use a consistent neutral charcoal canvas; theme colors are accents, not the whole background.
-        val darkPrimary = lerp(Color(0xFF202A2C), primary, 0.28f)
+        val darkPrimary = lerp(Color(0xFF2A3B3E), primary, 0.42f)
         MyDayColors(
             forest = darkPrimary,
-            second = lerp(Color(0xFF344346), secondary, 0.24f),
-            paper = Color(0xFF171D20),
-            card = Color(0xFF242D31),
-            ink = Color(0xFFF2F5F3),
-            mute = Color(0xFFB0BCB8),
+            second = lerp(Color(0xFF40585B), secondary, 0.35f),
+            paper = Color(0xFF151C20),
+            card = Color(0xFF222C31),
+            ink = Color(0xFFF3F6F5),
+            mute = Color(0xFFACBAB6),
             lime = lerp(accent, Color.White, 0.16f),
             onAccent = Color(0xFF17201B),
             isDark = true
