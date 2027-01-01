@@ -452,7 +452,7 @@ fun MyDayHomeScreen(
                                                 .clickable(onClick = onSeeAllDowntime)
                                                 .padding(horizontal = 9.dp, vertical = 5.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
                                             Icon(
                                                 imageVector = if (entry.isBook) Icons.Rounded.MenuBook else Icons.Rounded.Movie,
@@ -486,7 +486,7 @@ fun MyDayHomeScreen(
                                                 .background(badgeAccent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
                                                 .border(1.dp, badgeAccent.copy(alpha = 0.72f), CircleShape)
                                                 .clickable(onClick = onSeeAllDowntime)
-                                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                                                .padding(horizontal = 9.dp, vertical = 5.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(7.dp)
                                         ) {
@@ -494,13 +494,13 @@ fun MyDayHomeScreen(
                                                 imageVector = if (entry.isBook) Icons.Rounded.MenuBook else Icons.Rounded.Movie,
                                                 contentDescription = null,
                                                 tint = badgeAccent,
-                                                modifier = Modifier.size(16.dp)
+                                                modifier = Modifier.size(14.dp)
                                             )
                                             Text(
                                                 text = "${entry.title} · ${entry.subtitle.substringAfter(", ", entry.subtitle)}",
                                                 color = badgeAccent,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp,
+                                                fontSize = 10.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
