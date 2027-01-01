@@ -45,6 +45,7 @@ object WorkbookSyncManager {
             errorMessage = null,
             lastWorkbookSyncIso = MyDayStoreEngine.nowIso(),
             focusSessions = restored.focusSessions.orEmpty(),
+            syncQueue = emptyList(),
             preferences = restored.preferences.copy(customCategories = restored.preferences.customCategories.orEmpty())
         )
     }
@@ -161,7 +162,7 @@ object WorkbookSyncManager {
 
     fun writeWorkbookToUri(context: Context, uri: Uri, state: MyDayStoreState): Result<Unit> = runCatching {
         val output = context.contentResolver.openOutputStream(uri) ?: error("Unable to write to selected workbook.")
-        output.use { writeXlsx(it, state) }
+        output.use { writeXlsx(it, state.copy(syncQueue = emptyList(), lastWorkbookSyncIso = MyDayStoreEngine.nowIso())) }
     }
 
     private data class Sheet(val name: String, val rows: List<List<String>>)
