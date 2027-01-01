@@ -53,6 +53,53 @@ class MyDayStoreEngineTest {
     }
 
     @Test
+    fun editingThisAndFutureSplitsRecurringSeriesAndKeepsPastHistory() {
+        val task = TaskItem(
+            id = "series-split",
+            title = "Daily review",
+            dateIso = "2027-01-01",
+            start = "09:00",
+            end = "09:30",
+            durationLabel = "30 min",
+            category = "Work",
+            recurrence = RecurrenceRule(type = RecurrenceType.DAILY)
+        )
+        val completedPast = com.pushkal.productivity.ui.model.OccurrenceOverride(
+            seriesId = task.id,
+            dateIso = "2027-01-02",
+            completed = true
+        )
+        val goal = com.pushkal.productivity.ui.model.GoalItem(
+            id = "goal-series",
+            title = "Daily habit",
+            bucket = "Personal",
+            scope = "Month",
+            linkedTaskIds = setOf(task.id)
+        )
+        val state = MyDayStoreEngine.initialEmptyState().copy(
+            tasks = listOf(task),
+            occurrenceOverrides = mapOf(MyDayStoreEngine.occurrenceKey(task.id, completedPast.dateIso) to completedPast),
+            goals = listOf(goal)
+        )
+        val edited = MyDayStoreEngine.upsertTask(
+            state,
+            task.copy(title = "Updated review", dateIso = "2027-01-03"),
+            EditScope.THIS_AND_FUTURE
+        ).getOrThrow()
+
+        assertEquals(2, edited.tasks.size)
+        val pastSeries = edited.tasks.single { it.id == task.id }
+        val futureSeries = edited.tasks.single { it.id != task.id }
+        assertEquals("2027-01-02", pastSeries.recurrence.endDateIso)
+        assertEquals("2027-01-03", futureSeries.dateIso)
+        assertEquals("Daily review", MyDayStoreEngine.tasksForDate(edited, "2027-01-02").single().title)
+        assertEquals("Updated review", MyDayStoreEngine.tasksForDate(edited, "2027-01-03").single().title)
+        assertTrue(MyDayStoreEngine.tasksForDate(edited, "2027-01-04").isNotEmpty())
+        assertTrue(edited.occurrenceOverrides.containsKey(MyDayStoreEngine.occurrenceKey(task.id, "2027-01-02")))
+        assertEquals(2, edited.goals.single().linkedTaskIds.size)
+    }
+
+    @Test
     fun deletingRecurringTaskFromThisDatePreservesPastAndStopsFutureOccurrences() {
         val task = TaskItem(
             id = "series-delete",
