@@ -34,8 +34,8 @@ object MyDayPersistence {
 
     suspend fun hasSavedData(context: Context): Boolean {
         val values = context.myDayDataStore.data.first()
-        return values.containsKey(KEY_SNAPSHOT) || values.containsKey(KEY_TASKS) ||
-            values.containsKey(KEY_EVENTS) || values.containsKey(KEY_HOLIDAYS) || values.containsKey(KEY_PREFS)
+        return values[KEY_SNAPSHOT] != null || values[KEY_TASKS] != null ||
+            values[KEY_EVENTS] != null || values[KEY_HOLIDAYS] != null || values[KEY_PREFS] != null
     }
 
     suspend fun loadState(context: Context): Result<MyDayStoreState> = runCatching {
