@@ -95,6 +95,42 @@ class MyDayStoreEngineTest {
     }
 
     @Test
+    fun syncQueueTracksMutationsAcrossAllWorkbookEntities() {
+        val base = MyDayStoreEngine.initialEmptyState()
+        val changed = base.copy(
+            events = listOf(com.pushkal.productivity.ui.model.EventItem("e1", "Birthday", "A", "2027-02-01")),
+            goals = listOf(com.pushkal.productivity.ui.model.GoalItem("g1", "Read", "Personal", "Year")),
+            downtime = listOf(com.pushkal.productivity.ui.model.DowntimeItem("d1", "Reading", "Book", "2027-02-02")),
+            movies = listOf(WatchlistItem("m1", "Arrival", "Movie", "Sci-Fi", "2016", "", "To Watch")),
+            books = listOf(BookItem("b1", "Dune", "Frank Herbert", "Sci-Fi", "To Read")),
+            holidays = listOf(com.pushkal.productivity.ui.model.HolidayItem("2027-01-26", "Republic Day", "National"))
+        )
+        val tracked = MyDayStoreEngine.trackSyncChanges(base, changed)
+        assertEquals(
+            setOf("EVENT", "GOAL", "DOWNTIME", "MOVIE", "BOOK", "HOLIDAY"),
+            tracked.syncQueue.map { it.entityType }.toSet()
+        )
+        assertTrue(tracked.syncQueue.all { it.operation == "UPSERT" })
+
+        val deleted = MyDayStoreEngine.trackSyncChanges(tracked, tracked.copy(events = emptyList()))
+        val eventOperation = deleted.syncQueue.last { it.entityType == "EVENT" && it.entityId == "e1" }
+        assertEquals("DELETE", eventOperation.operation)
+    }
+
+    @Test
+    fun syncQueueReplacesStaleOperationForSameRecord() {
+        val base = MyDayStoreEngine.initialEmptyState()
+        val withEvent = base.copy(events = listOf(
+            com.pushkal.productivity.ui.model.EventItem("e1", "Birthday", "A", "2027-02-01")
+        ))
+        val first = MyDayStoreEngine.trackSyncChanges(base, withEvent)
+        val deleted = MyDayStoreEngine.trackSyncChanges(first, withEvent.copy(events = emptyList()))
+        val operations = deleted.syncQueue.filter { it.entityType == "EVENT" && it.entityId == "e1" }
+        assertEquals(1, operations.size)
+        assertEquals("DELETE", operations.single().operation)
+    }
+
+    @Test
     fun feb29AnnualOccurrenceFallsBackToFeb28InNonLeapYear() {
         val next = MyDayStoreEngine.nextAnnualOccurrence("2024-02-29", LocalDate.of(2027, 1, 1))
         assertNotNull(next)
