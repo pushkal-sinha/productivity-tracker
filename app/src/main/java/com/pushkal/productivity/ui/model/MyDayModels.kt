@@ -193,6 +193,14 @@ data class FocusSession(
     val status: String = "COMPLETED"
 )
 
+data class ActiveFocusTimer(
+    val durationSeconds: Int = 25 * 60,
+    val remainingSeconds: Int = 25 * 60,
+    val startedAtIso: String? = null,
+    val endsAtEpochMillis: Long? = null,
+    val isRunning: Boolean = false
+)
+
 data class SyncQueueItem(
     val id: String,
     val entityType: String,
@@ -235,6 +243,7 @@ data class MyDayStoreState(
     val automationLogs: List<AutomationLogEntry> = emptyList(),
     val syncQueue: List<SyncQueueItem> = emptyList(),
     val focusSessions: List<FocusSession> = emptyList(),
+    val activeFocusTimer: ActiveFocusTimer? = null,
     val lastWorkbookSyncIso: String? = null
 )
 
