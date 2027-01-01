@@ -229,7 +229,7 @@ private fun MyDayAppRoot(
     var autoAskedNotificationPermission by remember { mutableStateOf(false) }
 
     // Back handler priority: popovers -> dialogs -> route
-    BackHandler(enabled = showAddMenu || showMoreMenu || showTaskEditor || showHolidaysDialog || showDowntimeDialog || showMovieDialog || deleteTaskCandidate != null || pendingDeleteScopeTask != null || currentRoute != AppRoute.HOME) {
+    BackHandler(enabled = showAddMenu || showMoreMenu || showTaskEditor || showHolidaysDialog || showDowntimeDialog || showMovieDialog || editingMovie != null || editingBook != null || deleteTaskCandidate != null || pendingDeleteScopeTask != null || currentRoute != AppRoute.HOME) {
         when {
             showAddMenu -> showAddMenu = false
             showMoreMenu -> showMoreMenu = false
@@ -238,6 +238,8 @@ private fun MyDayAppRoot(
             showDowntimeDialog -> { showDowntimeDialog = false; editingDowntime = null; editingDowntime = null }
             showMovieDialog -> showMovieDialog = false
             showBookDialog -> showBookDialog = false
+            editingMovie != null -> editingMovie = null
+            editingBook != null -> editingBook = null
             deleteTaskCandidate != null -> deleteTaskCandidate = null
             pendingDeleteScopeTask != null -> pendingDeleteScopeTask = null
             currentRoute != AppRoute.HOME -> currentRoute = AppRoute.HOME
