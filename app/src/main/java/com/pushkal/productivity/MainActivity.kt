@@ -115,21 +115,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val scope = rememberCoroutineScope()
             var storeState by remember {
                 mutableStateOf(
-                    MyDayStoreEngine.initialEmptyState().copy(
-                        status = StoreStatus.LOADING,
-                        holidays = listOf(
-                            HolidayItem("2027-01-01", "New Year's Day", "Gazetted", regionCode = "IN", source = "PUBLIC"),
-                            HolidayItem("2027-01-26", "Republic Day", "National", regionCode = "IN", source = "PUBLIC")
-                        ),
-                        events = listOf(EventItem("ev1", "Birthday", "Aarav", "2027-01-02")),
-                        tasks = listOf(
-                            TaskItem("1", "Morning stand-up", "2027-01-02", "", "09:00", "09:15", "15 min", "Team", false, false, true, false),
-                            TaskItem("2", "Design review: onboarding", "2027-01-02", "", "10:00", "11:30", "1 h 30 min", "Product", true, false, true, false),
-                            TaskItem("3", "Fix checkout API timeout", "2027-01-02", "", "13:00", "14:30", "1 h 30 min", "Work", false, false, false, false),
-                            TaskItem("4", "Gym session", "2027-01-02", "", "18:30", "19:30", "1 h", "Health", false, false, false, false),
-                            TaskItem("5", "Read 20 pages", "2027-01-02", "", "21:30", "22:00", "30 min", "Personal", false, false, false, true)
-                        )
-                    )
+                    MyDayStoreEngine.initialEmptyState().copy(status = StoreStatus.LOADING)
                 )
             }
             LaunchedEffect(Unit) {
@@ -188,7 +174,7 @@ private fun MyDayAppRoot(
     val todayIso = today.toString()
 
     var currentRoute by remember { mutableStateOf(AppRoute.HOME) }
-    var anchorDate by remember { mutableStateOf(LocalDate.of(2027, 1, 2)) }
+    var anchorDate by remember { mutableStateOf(LocalDate.now()) }
     var selectedDate by remember { mutableStateOf(anchorDate.toString()) }
     var unlocked by remember(prefs.appLockEnabled) { mutableStateOf(!prefs.appLockEnabled) }
     val context = androidx.compose.ui.platform.LocalContext.current
