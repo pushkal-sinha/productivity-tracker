@@ -472,6 +472,25 @@ fun PlanScreen(
             }
         }
         item {
+            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Scheduled this period", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                if (periodTasks.isEmpty()) {
+                    Text("No scheduled tasks in this period.", color = c.mute, fontSize = 12.sp)
+                } else {
+                    periodTasks.groupBy { it.dateIso }.toSortedMap().forEach { (date, entries) ->
+                        Text(date, color = c.forest, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        entries.sortedBy { it.start }.forEach { task ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.width(4.dp).height(30.dp).background(if (task.isDone) Color(0xFF16A34A) else Color(0xFF6366F1), CircleShape))
+                                Text("  ${task.title}", color = c.ink, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                                Text(if (task.isDone) "Done" else task.start, color = c.mute, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
             Surface(shape = RoundedCornerShape(22.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Add goal", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
