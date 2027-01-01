@@ -133,4 +133,18 @@ class MyDayStoreEngineTest {
         assertEquals(task.category, parsed.single().category)
         assertEquals(task.notes, parsed.single().notes)
     }
+
+    @Test
+    fun taskReminderUsesConfiguredLeadTime() {
+        val task = TaskItem(
+            id = "reminder-1", title = "Reminder", dateIso = "2027-01-02",
+            start = "09:00", end = "10:00", durationLabel = "1 h", category = "Work",
+            reminderEnabled = true, reminderLabel = "10 min before"
+        )
+        val schedules = MyDayStoreEngine.buildReminderSchedules(
+            MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(task)),
+            "Asia/Kolkata"
+        )
+        assertEquals("2027-01-02T08:50", schedules.single().triggerIso)
+    }
 }
