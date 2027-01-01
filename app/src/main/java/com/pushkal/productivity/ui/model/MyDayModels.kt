@@ -75,6 +75,13 @@ data class OccurrenceOverride(
     val titleOverride: String? = null,
     val startOverride: String? = null,
     val endOverride: String? = null,
+    val categoryOverride: String? = null,
+    val highPriorityOverride: Boolean? = null,
+    val notesOverride: String? = null,
+    val subtasksOverride: List<String>? = null,
+    val completedSubtaskIndexesOverride: Set<Int>? = null,
+    val reminderLabelOverride: String? = null,
+    val reminderEnabledOverride: Boolean? = null,
     val deleted: Boolean = false
 )
 
