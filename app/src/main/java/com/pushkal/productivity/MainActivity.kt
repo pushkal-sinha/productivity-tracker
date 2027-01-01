@@ -143,18 +143,20 @@ class MainActivity : FragmentActivity() {
         pendingSnapshot = snapshot
         AlertDialog.Builder(this)
             .setTitle("Connect an Excel workbook")
-            .setMessage("Create a new Productivity Tracker workbook or import an existing .xlsx file. You can sync it from Settings later.")
-            .setItems(arrayOf("Create a new workbook", "Import an existing workbook")) { _, choice ->
-                if (choice == 0) {
-                    pendingSheetMode = "create"
-                    createSpreadsheet()
-                } else {
-                    pendingSheetMode = "import"
-                    pickSpreadsheet()
-                }
+            .setMessage("Create a new Productivity Tracker workbook or import an existing .xlsx file. You can also skip this and use the app normally. Workbook setup is available later in Settings.")
+            .setPositiveButton("Create new workbook") { _, _ ->
+                pendingSheetMode = "create"
+                createSpreadsheet()
+            }
+            .setNeutralButton("Import existing workbook") { _, _ ->
+                pendingSheetMode = "import"
+                pickSpreadsheet()
             }
             .setNegativeButton("Not now") { _, _ ->
                 workbookPrefs.edit().putBoolean("setup_prompt_completed", true).apply()
+            }
+            .setOnCancelListener {
+                // Back button or outside tap simply closes the prompt; the app remains usable.
             }
             .show()
     }
