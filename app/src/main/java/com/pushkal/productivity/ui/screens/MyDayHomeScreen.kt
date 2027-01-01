@@ -671,14 +671,14 @@ fun MyDayHomeScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(gapHeight)
-                                .padding(horizontal = 16.dp)
+                                .padding(horizontal = 14.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable { onAddInGap(prevTask.end) },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Spacer(Modifier.width(42.dp))
+                            Spacer(Modifier.width(44.dp))
                             val dashColor = categoryColor(prevTask.category)
-                            Canvas(modifier = Modifier.width(48.dp).fillMaxHeight()) {
+                            Canvas(modifier = Modifier.width(34.dp).fillMaxHeight()) {
                                 drawLine(
                                     color = dashColor.copy(alpha = 0.65f),
                                     start = Offset(size.width / 2f, 2.dp.toPx()),
@@ -698,8 +698,8 @@ fun MyDayHomeScreen(
                             Canvas(modifier = Modifier.weight(1f).height(1.dp)) {
                                 drawLine(
                                     color = c.mute.copy(alpha = 0.35f),
-                                    start = Offset.Zero,
-                                    end = Offset(size.width, 0f),
+                                    start = Offset(0f, size.height / 2f),
+                                    end = Offset(size.width, size.height / 2f),
                                     strokeWidth = 1.dp.toPx(),
                                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
                                 )
