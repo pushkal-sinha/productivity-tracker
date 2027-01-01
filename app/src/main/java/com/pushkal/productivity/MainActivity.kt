@@ -127,8 +127,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 MyDayPersistence.loadState(context).onSuccess { loaded ->
                     // An intentionally empty saved snapshot is still authoritative.
                     // Do not resurrect demo records after the user deletes everything.
-                    storeState = if (hasSavedData) loaded.copy(status = StoreStatus.READY)
+                    val readyState = if (hasSavedData) loaded.copy(status = StoreStatus.READY)
                     else storeState.copy(status = StoreStatus.READY)
+                    storeState = readyState
+                    MyDayPersistence.syncReminders(context, readyState)
+                    MyDayPersistence.scheduleWorkbookAutoSync(
+                        context,
+                        readyState.preferences.workbookAutoSyncEnabled,
+                        readyState.preferences.workbookUri
+                    )
                 }.onFailure { err ->
                     storeState = storeState.copy(status = StoreStatus.ERROR, errorMessage = err.message)
                 }
