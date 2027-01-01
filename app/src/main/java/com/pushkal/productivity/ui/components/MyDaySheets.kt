@@ -314,7 +314,17 @@ fun TaskEditorDialog(
                                 Text("Subtasks", color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 OutlinedTextField(
                                     value = subtasksText,
-                                    onValueChange = { subtasksText = it },
+                                    onValueChange = { updatedText ->
+                                        val oldLines = subtasksText.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                                        val newLines = updatedText.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                                        val completedLabels = completedSubtaskIndexes.mapNotNull { oldLines.getOrNull(it) }
+                                        val usedIndexes = mutableSetOf<Int>()
+                                        completedSubtaskIndexes = completedLabels.mapNotNull { label ->
+                                            newLines.indices.firstOrNull { index -> index !in usedIndexes && newLines[index] == label }
+                                                ?.also { usedIndexes.add(it) }
+                                        }.toSet()
+                                        subtasksText = updatedText
+                                    },
                                     placeholder = { Text("One subtask per line") },
                                     minLines = 2,
                                     maxLines = 4,
