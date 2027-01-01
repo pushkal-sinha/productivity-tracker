@@ -158,12 +158,19 @@ object MyDayPersistence {
             val appCtx = context.applicationContext
             val wm = WorkManager.getInstance(appCtx)
             val entries = MyDayStoreEngine.buildReminderSchedules(state, ZoneId.systemDefault().id)
+            wm.cancelAllWorkByTag("my_day_reminder")
             val now = LocalDateTime.now()
             entries.forEach { entry ->
                 val target = runCatching { LocalDateTime.parse(entry.triggerIso) }.getOrNull() ?: return@forEach
-                val delayMs = Duration.between(now, target).toMillis().coerceAtLeast(0L)
+                if (!target.isAfter(now)) return@forEach
+                val delayMs = Duration.between(now, target).toMillis()
+                val title = when (entry.ownerType) {
+                    "TASK" -> state.tasks.find { it.id == entry.ownerId }?.title
+                    "EVENT" -> state.events.find { it.id == entry.ownerId }?.name
+                    else -> null
+                } ?: "Reminder"
                 val req = OneTimeWorkRequestBuilder<ReminderWorker>()
-                    .setInputData(androidx.work.workDataOf("title" to entry.id.substringBefore("__")))
+                    .setInputData(androidx.work.workDataOf("title" to title))
                     .addTag("my_day_reminder")
                     .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
                     .build()
