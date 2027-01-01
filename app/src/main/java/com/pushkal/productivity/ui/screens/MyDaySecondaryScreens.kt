@@ -663,7 +663,7 @@ fun SettingsScreen(
     onAddCustomHoliday: (String, String) -> Unit,
     onToggleAppLock: (Boolean) -> Unit = {},
     onImportWorkbookDemo: () -> Unit = {},
-    onPickImportWorkbook: () -> Unit = {},
+    onPickImportExcel file: () -> Unit = {},
     onPickExportWorkbook: () -> Unit = {},
     onChooseSyncWorkbook: () -> Unit = {},
     onToggleWorkbookAutoSync: (Boolean) -> Unit = {},
@@ -722,14 +722,14 @@ fun SettingsScreen(
                     Text("Workbook: ${preferences.workbookName}", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text("Queued sync changes: $pendingSyncCount", color = c.mute, fontSize = 12.sp)
                     Text(
-                        if (preferences.workbookUri.isNullOrBlank()) "No cloud workbook connected."
-                        else if (preferences.workbookAutoSyncEnabled) "Connected. Automatic backup runs at least every 15 minutes when online."
-                        else "Connected. Automatic backup is paused.",
+                        if (preferences.workbookUri.isNullOrBlank()) "No Excel workbook selected."
+                        else if (preferences.workbookAutoSyncEnabled) "Excel file selected. Changes are written automatically; periodic backup is also enabled."
+                        else "Excel file selected. Automatic writing is paused.",
                         color = c.mute,
                         fontSize = 11.sp
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("Automatic workbook sync", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Automatically save changes to Excel", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Switch(
                             checked = preferences.workbookAutoSyncEnabled,
                             enabled = !preferences.workbookUri.isNullOrBlank(),
@@ -738,13 +738,13 @@ fun SettingsScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable(onClick = onChooseSyncWorkbook).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                            Text("Connect Drive workbook", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("Choose Excel file", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                         Box(modifier = Modifier.clip(CircleShape).background(c.paper).clickable(onClick = onSyncWorkbookNow).padding(horizontal = 14.dp, vertical = 10.dp)) {
                             Text("Sync now", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
-                    Text("Automatic sync backs up the app's complete snapshot to the selected workbook. Keep the AppData sheet unchanged; the other tabs are readable summaries.", color = c.mute, fontSize = 11.sp)
+                    Text("The selected .xlsx file is stored locally through Android's file access. Changes in the app update the workbook. Keep the AppData sheet unchanged; other tabs are readable summaries.", color = c.mute, fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable(onClick = onPickImportWorkbook).padding(horizontal = 14.dp, vertical = 10.dp)) {
                             Text("Import .xlsx/.csv", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
