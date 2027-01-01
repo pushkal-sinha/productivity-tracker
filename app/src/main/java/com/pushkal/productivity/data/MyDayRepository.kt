@@ -17,6 +17,7 @@ import com.pushkal.productivity.ui.model.TaskItem
 import com.pushkal.productivity.ui.model.WatchlistItem
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -629,7 +630,9 @@ object MyDayStoreEngine {
                     id = "rem_task_${t.id}",
                     ownerType = "TASK",
                     ownerId = t.id,
-                    triggerIso = "${t.dateIso}T${t.start}:00",
+                    triggerIso = LocalDateTime.parse(t.dateIso + "T" + t.start + ":00")
+                        .minusMinutes(Regex("""(\\d+)\\s*min""").find(t.reminderLabel)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L)
+                        .toString(),
                     zoneId = zoneId
                 )
             }
