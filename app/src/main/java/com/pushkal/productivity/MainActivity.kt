@@ -448,6 +448,8 @@ private fun MyDayAppRoot(
                 android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             val permissionResult = runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, flags)
+            }.recoverCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             if (permissionResult.isSuccess) {
                 statusMessage = "Reading Excel workbook…"
@@ -461,7 +463,7 @@ private fun MyDayAppRoot(
                         onUpdateStore(report.mergedState.copy(preferences = report.mergedState.preferences.copy(
                             workbookUri = uri.toString(),
                             workbookName = displayName,
-                            workbookAutoSyncEnabled = true
+                            workbookAutoSyncEnabled = context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }
                         )))
                         statusMessage = "Excel connected and imported ${report.importedTasksCount} task(s)."
                         if (showSetupDialog) setupStep = 1
@@ -553,6 +555,13 @@ private fun MyDayAppRoot(
                     }
                 }
             }
+        }
+    }
+
+    LaunchedEffect(statusMessage) {
+        if (statusMessage != null) {
+            kotlinx.coroutines.delay(3000)
+            statusMessage = null
         }
     }
 
@@ -873,7 +882,7 @@ private fun MyDayAppRoot(
 
                 if (statusMessage != null) {
                     Surface(
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 104.dp, start = 16.dp, end = 16.dp),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp, start = 16.dp, end = 16.dp),
                         shape = RoundedCornerShape(14.dp),
                         color = c.forest
                     ) {
