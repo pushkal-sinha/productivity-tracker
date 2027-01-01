@@ -917,7 +917,7 @@ fun SettingsScreen(
                             Text("Sync now", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
-                    Text("This uses an .xlsx workbook selected from device storage; there is no Google Drive integration. App changes are saved to the workbook automatically. After editing the workbook in Excel, import it before making more app changes so the next auto-save does not replace those Excel edits.", color = c.mute, fontSize = 11.sp)
+                    Text("This uses an .xlsx workbook selected from device storage; there is no Google Drive integration. App changes are saved to the workbook automatically. After editing the workbook in Excel, import it before making more app changes so the next auto-save does not replace those Excel edits. Keep edited dates in YYYY-MM-DD format.", color = c.mute, fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable(onClick = onPickImportWorkbook).padding(horizontal = 14.dp, vertical = 10.dp)) {
                             Text("Import .xlsx/.csv", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
