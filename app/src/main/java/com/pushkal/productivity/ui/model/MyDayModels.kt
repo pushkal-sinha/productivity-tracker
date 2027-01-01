@@ -92,6 +92,7 @@ data class TaskItem(
     val occursOnHoliday: Boolean = false,
     val notes: String = "",
     val subtasks: List<String> = emptyList(),
+    val completedSubtaskIndexes: Set<Int> = emptySet(),
     val repeatRule: String = "Never",
     val repeatDays: Set<String> = emptySet(),
     val recurrence: RecurrenceRule = RecurrenceRule(),
