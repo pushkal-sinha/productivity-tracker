@@ -40,13 +40,21 @@ object WorkbookSyncManager {
         require(restored.tasks.map { it.id }.distinct().size == restored.tasks.size) { "Duplicate task IDs found in workbook." }
         require(restored.events.map { it.id }.distinct().size == restored.events.size) { "Duplicate event IDs found in workbook." }
         require(restored.goals.map { it.id }.distinct().size == restored.goals.size) { "Duplicate goal IDs found in workbook." }
+        val restoredPreferences = restored.preferences ?: com.pushkal.productivity.ui.model.AppPreferences()
         restored.copy(
             status = StoreStatus.READY,
             errorMessage = null,
             lastWorkbookSyncIso = MyDayStoreEngine.nowIso(),
+            tasks = restored.tasks.orEmpty().map { task ->
+                task.copy(
+                    subtasks = task.subtasks.orEmpty(),
+                    completedSubtaskIndexes = task.completedSubtaskIndexes.orEmpty()
+                )
+            },
+            goals = restored.goals.orEmpty().map { goal -> goal.copy(linkedTaskIds = goal.linkedTaskIds.orEmpty()) },
             focusSessions = restored.focusSessions.orEmpty(),
             syncQueue = emptyList(),
-            preferences = restored.preferences.copy(customCategories = restored.preferences.customCategories.orEmpty())
+            preferences = restoredPreferences.copy(customCategories = restoredPreferences.customCategories.orEmpty())
         )
     }
 
