@@ -29,19 +29,13 @@ data class ThemePreset(
 )
 
 val MyDayThemes = listOf(
-    ThemePreset("Red & Black", "#2A0A0F", "#A3132A", "#FBF7F7", "#FF5A68"),
-    ThemePreset("Forest & Lime", "#0F2A22", "#2F6B4F", "#FBFAF5", "#C9F158"),
-    ThemePreset("Classic Light", "#1F3A5F", "#3B6EA5", "#FFFFFF", "#9CC9FF", "light"),
-    ThemePreset("Classic Dark", "#1C1F26", "#4A5160", "#F4F4F5", "#E4E7EE", "dark"),
-    ThemePreset("Midnight", "#2B2166", "#7048C8", "#F5F4FB", "#FFB86B"),
-    ThemePreset("Minimal", "#22252B", "#565D68", "#F7F7F8", "#B9C4FF"),
-    ThemePreset("Ocean", "#06405C", "#0E8C96", "#F0F8FA", "#7FF0D4"),
-    ThemePreset("Warm", "#5C3A14", "#B7791F", "#FDF8EF", "#FFD166"),
-    ThemePreset("Nature", "#1F4A32", "#5D8A3C", "#F5F8F0", "#E3EE7A"),
-    ThemePreset("Black & White", "#111111", "#444444", "#FFFFFF", "#111111"),
-    ThemePreset("Lavender", "#3D315B", "#8067B5", "#F8F5FF", "#C4B2FF"),
-    ThemePreset("Sunset", "#592B32", "#B85C45", "#FFF7F0", "#FFB36B"),
-    ThemePreset("Slate", "#263746", "#607D8B", "#F3F6F8", "#9BC4D3")
+    ThemePreset("Sage", "#23483B", "#5D9277", "#F5F8F4", "#B7D98B"),
+    ThemePreset("Ocean", "#17445B", "#3989A4", "#F2F8FA", "#82D6D0"),
+    ThemePreset("Lavender", "#44386A", "#8878B8", "#F7F5FC", "#C5B8F1"),
+    ThemePreset("Terracotta", "#713F35", "#B96E55", "#FBF5F1", "#E9B18D"),
+    ThemePreset("Blush", "#704456", "#B9788C", "#FBF5F7", "#E9B9C8"),
+    ThemePreset("Slate", "#35465B", "#71869E", "#F4F7FA", "#A9C6E5"),
+    ThemePreset("Monochrome", "#30343B", "#68717D", "#F6F7F8", "#C4CBD4")
 )
 
 @Immutable
@@ -80,11 +74,6 @@ private fun relativeLuminance(color: Color): Float {
     return 0.2126f * channel(color.red) + 0.7152f * channel(color.green) + 0.0722f * channel(color.blue)
 }
 
-private fun ensureDarkAccentContrast(accent: Color, fallback: Color): Color {
-    val base = if (relativeLuminance(accent) < 0.22f) lerp(accent, Color(0xFFD8E6DF), 0.65f) else accent
-    return if (relativeLuminance(base) < 0.18f) fallback else base
-}
-
 private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean): MyDayColors {
     val effectiveMode = preset.forcedMode ?: mode
     val isDark = when (effectiveMode) {
@@ -94,43 +83,33 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
     }
     val primary = parseHexColor(preset.primaryHex)
     val secondary = parseHexColor(preset.secondaryHex)
-    val bg = parseHexColor(preset.backgroundHex)
     val accent = parseHexColor(preset.accentHex)
 
     return if (isDark) {
-        // Editorial dark palette: obsidian-tinted canvas, elevated slate cards, crisp luminous accents
-        val darkPaper = lerp(Color(0xFF0A0D0C), primary, 0.12f)
-        val darkCard = lerp(Color(0xFF131916), secondary, 0.11f)
-        val darkForest = lerp(Color(0xFF142922), primary, 0.62f)
-        val darkSecond = lerp(Color(0xFF1E352D), secondary, 0.52f)
-        val darkLime = ensureDarkAccentContrast(accent, Color(0xFFC4F068))
-        val onAccent = if (relativeLuminance(darkLime) > 0.38f) Color(0xFF0D1A12) else Color(0xFFF5F9F7)
-
+        // Use a consistent neutral charcoal canvas; theme colors are accents, not the whole background.
+        val darkPrimary = lerp(Color(0xFF202A2C), primary, 0.28f)
         MyDayColors(
-            forest = darkForest,
-            second = darkSecond,
-            paper = darkPaper,
-            card = darkCard,
-            ink = Color(0xFFF4F7F5),
-            mute = Color(0xFF95A89F),
-            lime = darkLime,
-            onAccent = onAccent,
+            forest = darkPrimary,
+            second = lerp(Color(0xFF344346), secondary, 0.24f),
+            paper = Color(0xFF171D20),
+            card = Color(0xFF242D31),
+            ink = Color(0xFFF2F5F3),
+            mute = Color(0xFFB0BCB8),
+            lime = lerp(accent, Color.White, 0.16f),
+            onAccent = Color(0xFF17201B),
             isDark = true
         )
     } else {
-        // Editorial light palette: soft linen paper with quiet tinted cards and high-contrast ink
-        val lightCard = lerp(bg, primary, 0.045f)
-        val onAccent = if (relativeLuminance(accent) > 0.42f) Color(0xFF102016) else Color.White
-
+        val bg = parseHexColor(preset.backgroundHex)
         MyDayColors(
             forest = primary,
             second = secondary,
             paper = bg,
-            card = lightCard,
-            ink = Color(0xFF121E19),
-            mute = Color(0xFF5C6D65),
+            card = Color.White,
+            ink = Color(0xFF202A27),
+            mute = Color(0xFF66736E),
             lime = accent,
-            onAccent = onAccent,
+            onAccent = Color(0xFF1B2922),
             isDark = false
         )
     }
