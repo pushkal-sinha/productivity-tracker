@@ -126,6 +126,61 @@ fun InsightsScreen(
                 }
             }
         }
+        item {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = c.card,
+                modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("At a glance", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            Triple(total.toString(), "Total", c.second),
+                            Triple(completed.toString(), "Completed", c.forest),
+                            Triple((total - completed).coerceAtLeast(0).toString(), "Pending", Color(0xFFD18A36))
+                        ).forEach { (value, label, accent) ->
+                            Column(
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp)).background(c.paper).padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(value, color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
+                                Text(label, color = c.mute, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (selectedCategory == "All" && categories.size > 1) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = c.card,
+                    modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Progress by category", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        categories.drop(1).take(6).forEach { category ->
+                            val categoryTasks = tasks.filter { it.category == category }
+                            val categoryDone = categoryTasks.count { it.isDone }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                    Text(category, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("$categoryDone/${categoryTasks.size}", color = c.mute, fontSize = 11.sp)
+                                }
+                                LinearProgressIndicator(
+                                    progress = { if (categoryTasks.isEmpty()) 0f else categoryDone.toFloat() / categoryTasks.size },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                                    color = c.second,
+                                    trackColor = c.paper
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         val pendingLogs = automationLogs.filter { it.status == "PENDING_APPROVAL" }
         if (pendingLogs.isNotEmpty()) {
             item {
