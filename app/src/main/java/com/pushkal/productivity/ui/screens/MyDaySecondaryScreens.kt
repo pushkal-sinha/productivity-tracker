@@ -809,13 +809,13 @@ fun SettingsScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable(onClick = onChooseSyncWorkbook).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                            Text("Choose Excel file", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("Select local Excel file", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                         Box(modifier = Modifier.clip(CircleShape).background(c.paper).clickable(onClick = onSyncWorkbookNow).padding(horizontal = 14.dp, vertical = 10.dp)) {
                             Text("Sync now", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
-                    Text("The selected .xlsx file is stored locally through Android's file access. Changes in the app update the workbook. Keep the AppData sheet unchanged; other tabs are readable summaries.", color = c.mute, fontSize = 11.sp)
+                    Text("This uses an Excel .xlsx file selected from device storage. No Google Drive account or cloud-sync integration is used. App changes update the selected workbook; edit the visible data tabs in Excel and import them to apply those edits.", color = c.mute, fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable(onClick = onPickImportWorkbook).padding(horizontal = 14.dp, vertical = 10.dp)) {
                             Text("Import .xlsx/.csv", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
