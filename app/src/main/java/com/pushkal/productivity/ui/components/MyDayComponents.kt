@@ -232,8 +232,8 @@ fun FloatingForestDock(
             .shadow(18.dp, RoundedCornerShape(26.dp))
             .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(26.dp)),
         shape = RoundedCornerShape(26.dp),
-        color = colors.forest,
-        contentColor = Color.White
+        color = if (colors.isDark) Color(0xFF202124) else Color(0xFFF4F4F5),
+        contentColor = if (colors.isDark) Color.White else Color(0xFF202124)
     ) {
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
@@ -247,14 +247,14 @@ fun FloatingForestDock(
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(colors.lime)
+                    .background(if (colors.isDark) Color(0xFFE4E4E7) else Color(0xFF27272A))
                     .clickable(onClick = onToggleAdd),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
                     contentDescription = "Add",
-                    tint = colors.onAccent,
+                    tint = if (colors.isDark) Color.Black else Color.White,
                     modifier = Modifier.rotate(fabRotation)
                 )
             }
@@ -280,12 +280,14 @@ private fun DockItem(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val dark = LocalMyDayColors.current.isDark
+    val ink = if (dark) Color.White else Color(0xFF202124)
     Column(
         modifier = Modifier
             .width(64.dp)
             .height(48.dp)
             .clip(RoundedCornerShape(15.dp))
-            .background(if (selected) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+            .background(if (selected) ink.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -293,12 +295,12 @@ private fun DockItem(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (selected) Color.White else Color.White.copy(alpha = 0.65f),
+            tint = if (selected) ink else ink.copy(alpha = 0.65f),
             modifier = Modifier.size(21.dp)
         )
         Text(
             text = label,
-            color = if (selected) Color.White else Color.White.copy(alpha = 0.65f),
+            color = if (selected) ink else ink.copy(alpha = 0.65f),
             fontSize = 10.sp,
             maxLines = 1
         )
