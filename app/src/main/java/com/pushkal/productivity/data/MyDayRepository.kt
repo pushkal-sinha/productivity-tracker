@@ -631,7 +631,7 @@ object MyDayStoreEngine {
                     ownerType = "TASK",
                     ownerId = t.id,
                     triggerIso = LocalDateTime.parse(t.dateIso + "T" + t.start + ":00")
-                        .minusMinutes(Regex("""(\\d+)\\s*min""").find(t.reminderLabel)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L)
+                        .minusMinutes(Regex("""(\d+)\s*min""").find(t.reminderLabel)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L)
                         .toString(),
                     zoneId = zoneId
                 )
