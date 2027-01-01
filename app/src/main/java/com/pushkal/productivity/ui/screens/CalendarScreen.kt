@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -80,7 +82,8 @@ fun CalendarScreen(
 ) {
     val c = LocalMyDayColors.current
     var mode by remember { mutableStateOf("Month") }
-    var currentMonth by remember { mutableStateOf(YearMonth.of(2027, 1)) }
+    var currentMonth by remember { mutableStateOf(YearMonth.from(LocalDate.now())) }
+    val displayMonth = if (mode == "Month") currentMonth else YearMonth.from(selectedDate)
     var dragTotal by remember { mutableFloatStateOf(0f) }
 
     val selectedDate = remember(selectedDateIso) { LocalDate.parse(selectedDateIso) }
@@ -114,59 +117,39 @@ fun CalendarScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(c.card).padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    listOf("Week", "Month").forEach { m ->
-                        val active = mode == m
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(if (active) c.lime else Color.Transparent)
-                                .clickable { mode = m }
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
-                        ) {
-                            Text(m, color = if (active) c.onAccent else c.mute, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
-                        }
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(displayMonth.format(DateTimeFormatter.ofPattern("MMMM", Locale.getDefault())), color = c.ink, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("${displayMonth.year}  ·  Your schedule at a glance", color = c.mute, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(c.card).clickable {
+                            if (mode == "Month") currentMonth = currentMonth.minusMonths(1) else onSelectDate(selectedDate.minusWeeks(1).toString())
+                        }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.ChevronLeft, null, tint = c.ink) }
+                        Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(c.card).clickable {
+                            if (mode == "Month") currentMonth = currentMonth.plusMonths(1) else onSelectDate(selectedDate.plusWeeks(1).toString())
+                        }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.ChevronRight, null, tint = c.ink) }
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(1.5.dp, c.forest, RoundedCornerShape(12.dp))
-                        .clickable {
-                            val today = LocalDate.now()
-                            currentMonth = YearMonth.from(today)
-                            onSelectDate(today.toString())
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(c.card).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        listOf("Week", "Month").forEach { m ->
+                            val active = mode == m
+                            Box(modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(if (active) c.forest else Color.Transparent).clickable { mode = m }.padding(horizontal = 14.dp, vertical = 9.dp)) {
+                                Text(m, color = if (active) Color.White else c.mute, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
                         }
-                        .padding(horizontal = 10.dp, vertical = 7.dp)
-                ) {
-                    Text("Today", color = c.forest, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                    }
+                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.forest.copy(alpha = 0.10f)).clickable {
+                        val today = LocalDate.now()
+                        currentMonth = YearMonth.from(today)
+                        onSelectDate(today.toString())
+                    }.padding(horizontal = 14.dp, vertical = 10.dp)) { Text("Today", color = c.forest, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.card).clickable(onClick = onOpenMarkHolidays).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text("Holidays", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                 }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(c.card)
-                        .clickable(onClick = onOpenMarkHolidays)
-                        .padding(horizontal = 10.dp, vertical = 8.dp)
-                ) {
-                    Text("Holidays", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-                Spacer(Modifier.weight(1f))
-                Box(
-                    modifier = Modifier.size(30.dp).clip(CircleShape).background(c.card).clickable { currentMonth = currentMonth.minusMonths(1) },
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Rounded.ChevronLeft, null, tint = c.ink, modifier = Modifier.size(18.dp)) }
-                Box(
-                    modifier = Modifier.size(30.dp).clip(CircleShape).background(c.card).clickable { currentMonth = currentMonth.plusMonths(1) },
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Rounded.ChevronRight, null, tint = c.ink, modifier = Modifier.size(18.dp)) }
             }
         }
 
@@ -214,7 +197,7 @@ fun CalendarScreen(
                             tasks = tasks,
                             holidays = holidayDates,
                             eventDatesMmDd = eventDatesMmDd,
-                            onSelectDate = onSelectDate
+                            onSelectDate = { iso -> currentMonth = YearMonth.from(LocalDate.parse(iso)); onSelectDate(iso) }
                         )
                     }
                 } else {
@@ -327,7 +310,7 @@ private fun MonthGridView(
             }
         }
         repeat(6) { week ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 repeat(7) { dayIdx ->
                     val d = gridStart.plusDays((week * 7 + dayIdx).toLong())
                     val inMonth = YearMonth.from(d) == month
