@@ -184,36 +184,57 @@ fun InsightsScreen(
 }
 
 @Composable
-fun PomodoroScreen() {
+fun PomodoroScreen(
+    sessions: List<com.pushkal.productivity.ui.model.FocusSession> = emptyList(),
+    onSessionComplete: (com.pushkal.productivity.ui.model.FocusSession) -> Unit = {}
+) {
     val c = LocalMyDayColors.current
+    var durationMinutes by remember { mutableIntStateOf(25) }
     var secondsLeft by remember { mutableIntStateOf(25 * 60) }
     var running by remember { mutableStateOf(false) }
+    var startedAtIso by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(running) {
         while (running && secondsLeft > 0) {
             delay(1000L)
-            secondsLeft -= 1
+            if (secondsLeft <= 1) {
+                secondsLeft = 0
+                running = false
+                val start = startedAtIso ?: com.pushkal.productivity.data.MyDayStoreEngine.nowIso()
+                onSessionComplete(
+                    com.pushkal.productivity.ui.model.FocusSession(
+                        id = com.pushkal.productivity.data.MyDayStoreEngine.newId("focus"),
+                        startedAtIso = start,
+                        durationSeconds = durationMinutes * 60,
+                        completedAtIso = com.pushkal.productivity.data.MyDayStoreEngine.nowIso()
+                    )
+                )
+                startedAtIso = null
+            } else secondsLeft -= 1
         }
-        if (secondsLeft == 0) running = false
     }
 
     val mins = secondsLeft / 60
     val secs = secondsLeft % 60
-    val pct = ((25 * 60 - secondsLeft).toFloat() / (25 * 60)) * 100f
-
+    val pct = ((durationMinutes * 60 - secondsLeft).toFloat() / (durationMinutes * 60)) * 100f
     Column(
         modifier = Modifier.fillMaxSize().background(c.paper).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Spacer(Modifier.height(24.dp))
-        Surface(
-            shape = CircleShape,
-            color = c.card,
-            modifier = Modifier
-                .size(220.dp)
-                .border(1.dp, c.ink.copy(alpha = 0.07f), CircleShape)
-        ) {
+        Spacer(Modifier.height(12.dp))
+        Text("Focus timer", color = c.ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(15, 25, 45, 60).forEach { minutes ->
+                val active = durationMinutes == minutes
+                Box(modifier = Modifier.clip(CircleShape).background(if (active) c.forest else c.card)
+                    .clickable(enabled = !running) { durationMinutes = minutes; secondsLeft = minutes * 60 }
+                    .padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Text("$minutes min", color = if (active) Color.White else c.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+        }
+        Surface(shape = CircleShape, color = c.card, modifier = Modifier.size(220.dp).border(1.dp, c.ink.copy(alpha = 0.07f), CircleShape)) {
             Box(contentAlignment = Alignment.Center) {
                 ConicProgressRing(percent = pct, color = c.lime, size = 184.dp, strokeWidth = 10.dp) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -224,20 +245,31 @@ fun PomodoroScreen() {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(
-                modifier = Modifier.clip(CircleShape).background(c.forest).clickable { running = !running }.padding(horizontal = 24.dp, vertical = 12.dp)
-            ) {
+            Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable {
+                if (!running && startedAtIso == null) startedAtIso = com.pushkal.productivity.data.MyDayStoreEngine.nowIso()
+                running = !running
+            }.padding(horizontal = 24.dp, vertical = 12.dp)) {
                 Text(if (running) "Pause" else "Start focus", color = Color.White, fontWeight = FontWeight.ExtraBold)
             }
-            Box(
-                modifier = Modifier.clip(CircleShape).background(c.card).clickable { running = false; secondsLeft = 25 * 60 }.padding(horizontal = 20.dp, vertical = 12.dp)
-            ) {
+            Box(modifier = Modifier.clip(CircleShape).background(c.card).clickable {
+                running = false
+                secondsLeft = durationMinutes * 60
+                startedAtIso = null
+            }.padding(horizontal = 20.dp, vertical = 12.dp)) {
                 Text("Reset", color = c.ink, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text("Completed sessions · \${sessions.size}", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+        sessions.takeLast(4).reversed().forEach { session ->
+            Surface(shape = RoundedCornerShape(14.dp), color = c.card, modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("\${session.durationSeconds / 60} minute focus", color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Text(session.completedAtIso.take(16).replace("T", " "), color = c.mute, fontSize = 11.sp)
+                }
             }
         }
     }
 }
-
 @Composable
 fun PlanScreen(
     tasks: List<TaskItem>,
