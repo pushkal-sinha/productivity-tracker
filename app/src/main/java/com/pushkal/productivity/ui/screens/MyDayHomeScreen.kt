@@ -321,41 +321,27 @@ fun MyDayHomeScreen(
                         },
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Full-width equal-width holiday/event badges (<=3) or horizontal LazyRow (>3)
+                    // Holiday and event chips use the same compact outlined badge treatment as downtime.
                     if (labelEntries.isNotEmpty()) {
-                        if (labelEntries.size <= 3) {
+                        val entries = labelEntries
+                        if (entries.size <= 3) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                labelEntries.forEach { entry ->
+                                entries.forEach { entry ->
+                                    val badgeAccent = entry.accent
                                     Row(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(CircleShape)
-                                            .background(entry.accent.copy(alpha = 0.18f))
-                                            .border(1.dp, entry.accent.copy(alpha = 0.65f), CircleShape)
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.weight(1f).clip(CircleShape)
+                                            .background(badgeAccent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
+                                            .border(1.dp, badgeAccent.copy(alpha = 0.72f), CircleShape)
+                                            .padding(horizontal = 10.dp, vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(7.dp)
-                                                .clip(CircleShape)
-                                                .background(entry.accent)
-                                        )
-                                        Text(
-                                            text = entry.text,
-                                            color = entry.accent,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Box(Modifier.size(7.dp).clip(CircleShape).background(badgeAccent))
+                                        Text(entry.text, color = badgeAccent, fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -365,32 +351,19 @@ fun MyDayHomeScreen(
                                 contentPadding = PaddingValues(horizontal = 14.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                items(labelEntries.size) { idx ->
-                                    val entry = labelEntries[idx]
+                                items(entries.size) { index ->
+                                    val entry = entries[index]
                                     Row(
-                                        modifier = Modifier
-                                            .width(178.dp)
-                                            .clip(CircleShape)
-                                            .background(entry.accent.copy(alpha = 0.18f))
-                                            .border(1.dp, entry.accent.copy(alpha = 0.65f), CircleShape)
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.width(184.dp).clip(CircleShape)
+                                            .background(entry.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
+                                            .border(1.dp, entry.accent.copy(alpha = 0.72f), CircleShape)
+                                            .padding(horizontal = 10.dp, vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(7.dp)
-                                                .clip(CircleShape)
-                                                .background(entry.accent)
-                                        )
-                                        Text(
-                                            text = entry.text,
-                                            color = entry.accent,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Box(Modifier.size(7.dp).clip(CircleShape).background(entry.accent))
+                                        Text(entry.text, color = entry.accent, fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -401,10 +374,13 @@ fun MyDayHomeScreen(
                     if (focusTask != null) {
                         Column(
                             modifier = Modifier.fillMaxWidth()
-                                .padding(horizontal = 0.dp, vertical = 8.dp)
+                                .padding(horizontal = 14.dp, vertical = 5.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(c.forest.copy(alpha = 0.10f))
+                                .border(1.dp, c.onAccent.copy(alpha = 0.18f), RoundedCornerShape(20.dp))
                                 .clickable { onOpenTask(focusTask) }
-                                .padding(horizontal = 20.dp, vertical = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(horizontal = 16.dp, vertical = 13.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically) {
@@ -1083,8 +1059,9 @@ private fun AnimatedFocusTaskArt(title: String, category: String, modifier: Modi
     val steam by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearOutSlowInEasing), RepeatMode.Restart), label = "steam")
 
     val skin = Color(0xFFFFD5AD)
-    val slate = Color.White.copy(alpha = 0.25f)
-    val screen = c.second
+    val slate = if (c.isDark) Color.White.copy(alpha = 0.78f) else Color(0xFF344054).copy(alpha = 0.72f)
+    val personOutline = if (c.isDark) Color(0xFF101820) else Color(0xFF263238)
+    val screen = if (c.isDark) Color(0xFF17212B) else Color(0xFFE8EEF4)
     val accent = c.lime
 
     Canvas(modifier = modifier) {
@@ -1097,7 +1074,12 @@ private fun AnimatedFocusTaskArt(title: String, category: String, modifier: Modi
                     moveTo(27f * sx, (29f + bobY) * sy); lineTo(43f * sx, (29f + bobY) * sy)
                     lineTo(49f * sx, 47f * sy); lineTo(22f * sx, 47f * sy); close()
                 }
-                drawPath(torso, accent.copy(alpha = 0.85f))
+                drawPath(torso, personOutline)
+                val torsoInner = Path().apply {
+                    moveTo(28.5f * sx, (30.5f + bobY) * sy); lineTo(41.5f * sx, (30.5f + bobY) * sy)
+                    lineTo(46f * sx, 45f * sy); lineTo(25f * sx, 45f * sy); close()
+                }
+                drawPath(torsoInner, accent)
                 val laptop = Path().apply {
                     moveTo(18f * sx, 46f * sy); lineTo(103f * sx, 46f * sy)
                     lineTo(95f * sx, 69f * sy); lineTo(26f * sx, 69f * sy); close()
