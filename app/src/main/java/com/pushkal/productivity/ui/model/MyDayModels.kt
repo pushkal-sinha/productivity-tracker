@@ -227,6 +227,8 @@ data class AppPreferences(
     val colourMode: String = "light",
     val userName: String = "Pushkal",
     val regionCode: String = "IN",
+    val regionCodes: List<String> = listOf("IN"),
+    val onboardingComplete: Boolean = false,
     val use24HourClock: Boolean = true,
     val notificationsExplanationShown: Boolean = false,
     val notificationsPermissionGranted: Boolean = false,
