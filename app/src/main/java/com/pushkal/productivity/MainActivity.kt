@@ -66,6 +66,33 @@ class MainActivity : FragmentActivity() {
         }
 
         @JavascriptInterface
+        fun createWorkbook(snapshot: String) {
+            runOnUiThread {
+                pendingSnapshot = snapshot
+                pendingSheetMode = "create"
+                createSpreadsheet()
+            }
+        }
+
+        @JavascriptInterface
+        fun connectWorkbook() {
+            runOnUiThread {
+                pendingSheetMode = "import"
+                pickSpreadsheet()
+            }
+        }
+
+        @JavascriptInterface
+        fun syncWorkbook(snapshot: String) {
+            runOnUiThread {
+                pendingSnapshot = snapshot
+                val linked = workbookPrefs.getString("workbook_uri", null)
+                if (linked.isNullOrBlank()) showWorkbookSetupDialog(snapshot)
+                else syncLinkedWorkbook(Uri.parse(linked), snapshot)
+            }
+        }
+
+        @JavascriptInterface
         fun importFromSheet() {
             runOnUiThread {
                 val linked = workbookPrefs.getString("workbook_uri", null)
