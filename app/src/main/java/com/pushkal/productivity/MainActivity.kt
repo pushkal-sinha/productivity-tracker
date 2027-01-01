@@ -134,9 +134,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 MyDayAppRoot(
                     storeState = storeState,
                     onUpdateStore = { next ->
-                        storeState = next
-                        MyDayPersistence.syncReminders(context, next)
-                        scope.launch { MyDayPersistence.saveState(context, next) }
+                        val tracked = MyDayStoreEngine.trackSyncChanges(storeState, next)
+                        storeState = tracked
+                        MyDayPersistence.syncReminders(context, tracked)
+                        scope.launch { MyDayPersistence.saveState(context, tracked) }
                     },
                     onUpdateStatusBar = { darkIcons ->
                         enableEdgeToEdge(
