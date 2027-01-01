@@ -22,7 +22,8 @@ enum class LeisureTab(val label: String) {
 
 enum class EditScope {
     THIS_OCCURRENCE,
-    THIS_AND_FUTURE
+    THIS_AND_FUTURE,
+    ENTIRE_SERIES
 }
 
 enum class RecurrenceType {
