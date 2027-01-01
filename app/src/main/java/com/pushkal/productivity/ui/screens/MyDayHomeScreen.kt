@@ -111,7 +111,9 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private data class HeaderBadge(val text: String, val accent: Color, val icon: androidx.compose.ui.graphics.vector.ImageVector)\n\nprivate enum class TaskArtBucket { WORK, GYM, STUDY, RUN, COOK, GENERAL }
+private data class HeaderBadge(val text: String, val accent: Color, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+
+private enum class TaskArtBucket { WORK, GYM, STUDY, RUN, COOK, GENERAL }
 
 private fun resolveTaskArtBucket(title: String, category: String): TaskArtBucket {
     val v = "$title $category".lowercase()
