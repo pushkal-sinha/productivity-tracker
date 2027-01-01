@@ -570,6 +570,10 @@ fun PlanDowntimeDialog(
     var linkedItemId by remember(editingItem) { mutableStateOf(editingItem?.linkedItemId) }
     var linkedItemSnapshotTitle by remember(editingItem) { mutableStateOf(editingItem?.linkedItemSnapshotTitle) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    var pickingDate by remember { mutableStateOf(false) }
+    var pickingTime by remember { mutableStateOf(false) }
+    if (pickingDate) StartDatePickerDialog(initialDateIso = dateIso, onDismiss = { pickingDate = false }, onSelectDate = { dateIso = it; pickingDate = false; errorText = null })
+    if (pickingTime) StartTimePickerDialog(title = "Downtime start", initialTime24 = startTime, onDismiss = { pickingTime = false }, onSelectTime24 = { startTime = it; pickingTime = false })
 
     val isMovieKind = kind == "Movie or show"
     val isBookKind = kind == "Reading"
@@ -762,14 +766,9 @@ fun PlanDowntimeDialog(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = dateIso,
-                    onValueChange = { dateIso = it; errorText = null },
-                    label = { Text("Date (YYYY-MM-DD) *") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Text("Date · $dateIso", color = c.ink, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.card)
+                        .clickable { pickingDate = true }.padding(16.dp))
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = c.card,
@@ -786,14 +785,9 @@ fun PlanDowntimeDialog(
                 }
                 if (!fullDay) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = startTime,
-                            onValueChange = { startTime = it },
-                            label = { Text("Start") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
-                        )
+                        Text("Start · $startTime", color = c.ink, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.card)
+                                .clickable { pickingTime = true }.padding(14.dp))
                         OutlinedTextField(
                             value = durationLabel,
                             onValueChange = { durationLabel = it },
