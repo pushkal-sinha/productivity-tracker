@@ -27,7 +27,8 @@ class WorkbookSnapshotTest {
             movies = listOf(WatchlistItem("movie-1", "Arrival", "Movie", "Sci-Fi", "2016", "", "Watched")),
             books = listOf(BookItem("book-1", "Dune", "Frank Herbert", "Sci-Fi", "Completed")),
             automationLogs = listOf(AutomationLogEntry("log-1", "rule-1", "task-1__2027-01-02", "complete", "EXECUTED", "2027-01-01T00:00:00Z")),
-            syncQueue = listOf(SyncQueueItem("sync-1", "TASK", "task-1", "DELETE", 3, "2027-01-01T00:00:00Z"))
+            syncQueue = listOf(SyncQueueItem("sync-1", "TASK", "task-1", "DELETE", 3, "2027-01-01T00:00:00Z")),
+            focusSessions = listOf(FocusSession("focus-1", "2027-01-01T10:00:00Z", 1500, "2027-01-01T10:25:00Z"))
         )
 
         val restored = WorkbookSyncManager.decodeSnapshot(WorkbookSyncManager.encodeSnapshot(state)).getOrThrow()
@@ -43,6 +44,7 @@ class WorkbookSnapshotTest {
         assertEquals(state.books, restored.books)
         assertEquals(state.automationLogs, restored.automationLogs)
         assertEquals(state.syncQueue, restored.syncQueue)
+        assertEquals(state.focusSessions, restored.focusSessions)
         assertTrue(restored.lastWorkbookSyncIso != null)
     }
 
