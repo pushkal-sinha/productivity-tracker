@@ -864,6 +864,7 @@ fun AddMovieDialog(onDismiss: () -> Unit, onSave: (WatchlistItem) -> Unit) {
     var genre by remember { mutableStateOf("") }
     var year by remember { mutableStateOf("") }
     var fav by remember { mutableStateOf(false) }
+    var mediaType by remember { mutableStateOf("Movie") }
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = c.paper) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -873,12 +874,21 @@ fun AddMovieDialog(onDismiss: () -> Unit, onSave: (WatchlistItem) -> Unit) {
                     OutlinedTextField(value = genre, onValueChange = { genre = it }, label = { Text("Genre") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                     OutlinedTextField(value = year, onValueChange = { year = it }, label = { Text("Year") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Movie", "TV show").forEach { type ->
+                        val active = mediaType == type
+                        Box(modifier = Modifier.clip(CircleShape).background(if (active) c.forest else c.card)
+                            .clickable { mediaType = type }.padding(horizontal = 12.dp, vertical = 7.dp)) {
+                            Text(type, color = if (active) Color.White else c.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = fav, onCheckedChange = { fav = it })
                     Text("Favourite", color = c.ink)
                 }
                 Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (title.isNotBlank()) c.forest else c.forest.copy(alpha = 0.45f)).clickable(enabled = title.isNotBlank()) {
-                    onSave(WatchlistItem(System.currentTimeMillis().toString(), title.trim(), "Movie", genre, year, "", "To Watch", fav))
+                    onSave(WatchlistItem(System.currentTimeMillis().toString(), title.trim(), mediaType, genre, year, "", "To Watch", fav))
                 }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                     Text("Save", color = Color.White, fontWeight = FontWeight.ExtraBold)
                 }
