@@ -337,12 +337,12 @@ fun MyDayHomeScreen(
                                         modifier = Modifier.weight(1f).clip(CircleShape)
                                             .background(badge.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
                                             .border(1.dp, badge.accent.copy(alpha = 0.72f), CircleShape)
-                                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                                            .padding(horizontal = 9.dp, vertical = 5.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(7.dp)
                                     ) {
-                                        Icon(badge.icon, contentDescription = null, tint = badge.accent, modifier = Modifier.size(16.dp))
-                                        Text(badge.text, color = badge.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                        Icon(badge.icon, contentDescription = null, tint = badge.accent, modifier = Modifier.size(14.dp))
+                                        Text(badge.text, color = badge.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
@@ -353,7 +353,7 @@ fun MyDayHomeScreen(
                                 items(badges.size) { index ->
                                     val badge = badges[index]
                                     Row(
-                                        modifier = Modifier.width(184.dp).clip(CircleShape)
+                                        modifier = Modifier.width(156.dp).clip(CircleShape)
                                             .background(badge.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
                                             .border(1.dp, badge.accent.copy(alpha = 0.72f), CircleShape)
                                             .padding(horizontal = 10.dp, vertical = 9.dp),
