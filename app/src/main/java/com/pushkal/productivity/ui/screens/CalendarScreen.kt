@@ -148,11 +148,11 @@ fun CalendarScreen(
                             }
                         }
                     }
-                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.forest.copy(alpha = 0.10f)).clickable {
+                    androidx.compose.material3.TextButton(onClick = {
                         val today = LocalDate.now()
                         currentMonth = YearMonth.from(today)
                         onSelectDate(today.toString())
-                    }.padding(horizontal = 14.dp, vertical = 10.dp)) { Text("Today", color = c.forest, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                    }) { Text("Today", color = c.forest, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                     Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.card).clickable(onClick = onOpenMarkHolidays).padding(horizontal = 14.dp, vertical = 10.dp)) {
                         Text("Holidays", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
