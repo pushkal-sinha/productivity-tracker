@@ -86,15 +86,15 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
     val accent = parseHexColor(preset.accentHex)
 
     return if (isDark) {
-        // Use a consistent neutral charcoal canvas; theme colors are accents, not the whole background.
-        val darkPrimary = lerp(Color(0xFF202A35), primary, 0.72f)
+        // OLED black canvas, with the selected palette retained for accents.
+        val darkPrimary = lerp(primary, Color.White, 0.28f)
         MyDayColors(
             forest = darkPrimary,
-            second = lerp(Color(0xFF263746), secondary, 0.68f),
-            paper = lerp(Color(0xFF111827), primary, 0.10f),
-            card = lerp(Color(0xFF1F2937), secondary, 0.10f),
-            ink = Color(0xFFF3F6F5),
-            mute = Color(0xFFACBAB6),
+            second = lerp(secondary, Color.White, 0.18f),
+            paper = Color.Black,
+            card = Color(0xFF171717),
+            ink = Color(0xFFF5F5F5),
+            mute = Color(0xFFB3B3B3),
             lime = lerp(accent, Color.White, 0.24f),
             onAccent = Color(0xFF17201B),
             isDark = true
