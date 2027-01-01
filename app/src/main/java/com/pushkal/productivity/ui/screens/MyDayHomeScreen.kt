@@ -298,7 +298,10 @@ fun MyDayHomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 10.dp)
+                .padding(top = 0.dp)
+                .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                .background(c.forest)
+                .padding(top = 10.dp, bottom = 12.dp)
                 .clipToBounds()
         ) {
             // Expanded block (collapses to 0 height on scroll)
@@ -449,13 +452,13 @@ fun MyDayHomeScreen(
                             ) {
                                 Text(
                                     text = "Coming up: downtime",
-                                    color = c.ink,
+                                    color = c.onAccent,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 14.sp
                                 )
                                 Text(
                                     text = "See all",
-                                    color = c.forest,
+                                    color = c.onAccent,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     textDecoration = TextDecoration.Underline,
@@ -504,7 +507,7 @@ fun MyDayHomeScreen(
                                 ) {
                                     items(upcomingDowntime.size) { idx ->
                                         val entry = upcomingDowntime[idx]
-                                        val badgeAccent = if (entry.isBook) c.second else c.forest
+                                        val badgeAccent = if (entry.isBook) Color(0xFF0F9D8A) else Color(0xFF9B5DE5)
                                         Row(
                                             modifier = Modifier
                                                 .width(184.dp)
