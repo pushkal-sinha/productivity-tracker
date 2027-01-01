@@ -253,7 +253,7 @@ fun MyDayHomeScreen(
                     }
                     Text(
                         text = if (collapseFraction > 0.72f && focusTask != null) "My Day · ${focusTask.start}" else "My Day",
-                        color = if (c.isDark) Color.White else Color(0xFF15352D),
+                        color = c.ink,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = if (collapseFraction > 0.72f) 15.sp else 18.sp,
                         maxLines = 1,
@@ -262,10 +262,10 @@ fun MyDayHomeScreen(
                     Surface(
                         modifier = Modifier.size(actionSize).clickable(onClick = onSync),
                         shape = CircleShape,
-                        color = if (c.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFE8E9E2)
+                        color = c.card
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Sync, contentDescription = "Sync", tint = if (c.isDark) Color.White else Color(0xFF15352D), modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.Sync, contentDescription = "Sync", tint = c.ink, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -1187,7 +1187,7 @@ private fun PinnedDayCell(
         label = "dayCellScale"
     )
     val animatedHeaderBg by animateColorAsState(
-        targetValue = if (day.isSelected) c.forest else Color.Transparent,
+        targetValue = if (day.isSelected) c.lime else Color.Transparent,
         animationSpec = tween(220),
         label = "dayHeaderBg"
     )
