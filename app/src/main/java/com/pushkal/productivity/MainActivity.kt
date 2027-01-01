@@ -637,7 +637,8 @@ private fun MyDayAppRoot(
                                 MyDayStoreEngine.upsertBook(storeState, target.copy(status = nextStatus)).onSuccess { onUpdateStore(it) }
                             },
                             onDeleteMovie = { id -> deleteMovieId = id },
-                            onDeleteBook = { id -> deleteBookId = id }
+                            onDeleteBook = { id -> deleteBookId = id },
+                            onDeleteDowntime = { id -> onUpdateStore(MyDayStoreEngine.deleteDowntime(storeState, id)) }
                         )
 
                         AppRoute.EVENTS -> EventsScreen(
