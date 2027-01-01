@@ -342,7 +342,13 @@ private fun MyDayAppRoot(
     val holidaysForSelectedDay = remember(holidayItems, selectedDate) { holidayItems.filter { it.dateIso == selectedDate } }
     val eventsForSelectedDay = remember(events, selectedDate) {
         val mmdd = if (selectedDate.length >= 10) selectedDate.substring(5, 10) else ""
-        events.filter { it.dateIso.length >= 10 && it.dateIso.substring(5, 10) == mmdd }
+        events.filter { event ->
+            if (event.annual) {
+                event.dateIso.length >= 10 && event.dateIso.substring(5, 10) == mmdd
+            } else {
+                event.dateIso == selectedDate
+            }
+        }
     }
 
     val doneCount = tasks.count { it.isDone }
