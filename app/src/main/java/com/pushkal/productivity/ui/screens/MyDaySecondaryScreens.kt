@@ -639,7 +639,7 @@ fun EventsScreen(
     val c = LocalMyDayColors.current
     var kind by remember { mutableStateOf("Birthday") }
     var name by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf("2027-01-02") }
+    var date by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var editingEvent by remember { mutableStateOf<EventItem?>(null) }
     var editName by remember(editingEvent?.id) { mutableStateOf(editingEvent?.name.orEmpty()) }
     var editDate by remember(editingEvent?.id) { mutableStateOf(editingEvent?.dateIso.orEmpty()) }
