@@ -11,6 +11,8 @@ import androidx.core.content.ContextCompat
 import androidx.compose.runtime.rememberCoroutineScope
 import com.pushkal.productivity.data.MyDayPersistence
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -391,15 +393,20 @@ private fun MyDayAppRoot(
 
     val importWorkbookLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            WorkbookSyncManager.importWorkbookFromUri(context, uri, storeState)
-                .onSuccess { report ->
+            val importState = storeState
+            statusMessage = "Importing Excel workbook…"
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { WorkbookSyncManager.importWorkbookFromUri(context, uri, importState).getOrThrow() }
+                }
+                result.onSuccess { report ->
                     onUpdateStore(report.mergedState)
                     val warn = report.warnings.firstOrNull()?.let { " · $it" }.orEmpty()
                     statusMessage = "Imported ${report.importedTasksCount} task(s) from Excel$warn"
+                }.onFailure { err ->
+                    statusMessage = "Excel import failed (local data preserved): ${err.message ?: "Unsupported or damaged workbook."}"
                 }
-                .onFailure { err ->
-                    statusMessage = "Excel import failed (local data preserved): ${err.message}"
-                }
+            }
         }
     }
     val exportWorkbookLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { uri ->
