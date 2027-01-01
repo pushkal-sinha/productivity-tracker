@@ -402,7 +402,31 @@ fun PlanScreen(
         task.isDone || occurrenceOverrides.values.any { it.seriesId == task.id && it.completed }
     var goalTitle by remember { mutableStateOf("") }
     var goalBucket by remember { mutableStateOf("Personal") }
-    var goalScope by remember { mutableStateOf("Annual") }
+    var period by remember { mutableStateOf("Weekly") }
+    var goalScope by remember { mutableStateOf("Weekly") }
+    val today = java.time.LocalDate.now()
+    val periodStart = when (period) {
+        "Weekly" -> today.minusDays((today.dayOfWeek.value - 1).toLong())
+        "Monthly" -> today.withDayOfMonth(1)
+        else -> today.withDayOfYear(1)
+    }
+    val periodEnd = when (period) {
+        "Weekly" -> periodStart.plusDays(6)
+        "Monthly" -> periodStart.plusMonths(1).minusDays(1)
+        else -> periodStart.plusYears(1).minusDays(1)
+    }
+    val periodTasks = tasks.filter { task ->
+        runCatching { java.time.LocalDate.parse(task.dateIso) }.getOrNull()?.let {
+            !it.isBefore(periodStart) && !it.isAfter(periodEnd)
+        } == true
+    }
+    val periodGoals = goals.filter {
+        when (period) {
+            "Weekly" -> it.scope.equals("Weekly", true)
+            "Monthly" -> it.scope.equals("Monthly", true)
+            else -> it.scope.equals("Annual", true) || it.scope.equals("Yearly", true)
+        }
+    }
     var editingGoal by remember { mutableStateOf<GoalItem?>(null) }
     var deletingGoal by remember { mutableStateOf<GoalItem?>(null) }
     LazyColumn(
@@ -411,21 +435,35 @@ fun PlanScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Weekly", "Monthly", "Yearly").forEach { label ->
+                    val active = period == label
+                    Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                        .background(if (active) c.forest else c.card)
+                        .clickable { period = label; goalScope = if (label == "Yearly") "Annual" else label }
+                        .padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        Text(label, color = if (active) Color.White else c.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+            Text("$periodStart – $periodEnd", color = c.mute, fontSize = 12.sp)
+        }
+        item {
             Surface(shape = RoundedCornerShape(26.dp), color = c.forest, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("Make progress visible", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
                     Text("Connect everyday tasks to the outcomes you care about.", color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
-                            Text("${goals.size}", color = c.lime, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("${periodGoals.size}", color = c.lime, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                             Text("Goals", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
                         }
                         Column {
-                            Text("${tasks.size}", color = c.lime, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("${periodTasks.size}", color = c.lime, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                             Text("Tasks", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
                         }
                         Column {
-                            Text("${tasks.count { it.isDone }}", color = c.lime, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("${periodTasks.count { it.isDone }}", color = c.lime, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                             Text("Completed", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
                         }
                     }
@@ -468,12 +506,12 @@ fun PlanScreen(
                 }
             }
         }
-        if (goals.isEmpty()) {
+        if (periodGoals.isEmpty()) {
             item {
-                Text("No goals yet. Add one above to track long-term scope (${tasks.size} tasks active).", color = c.mute, fontSize = 13.sp)
+                Text("No goals for this period. Add one above.", color = c.mute, fontSize = 13.sp)
             }
         } else {
-            items(goals, key = { it.id }) { g ->
+            items(periodGoals, key = { it.id }) { g ->
                 Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp))) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(g.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
