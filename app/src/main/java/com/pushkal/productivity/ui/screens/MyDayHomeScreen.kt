@@ -61,8 +61,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -412,7 +410,8 @@ fun MyDayHomeScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 PillTag(if (focusTask.isDone) "Completed" else "Pending",
                                     bg = c.lime, fg = c.onAccent, bold = true)
-                                FocusTimeBadge(focusTask.start, focusTask.end, focusTask.isDone)
+                                PillTag("${focusTask.start} – ${focusTask.end}",
+                                    bg = c.onAccent.copy(alpha = 0.16f), fg = c.onAccent)
                                 PillTag(focusTask.category, bg = c.onAccent.copy(alpha = 0.16f), fg = c.onAccent)
                             }
                         }
@@ -1252,20 +1251,3 @@ private fun elapsedFillFraction(start: String, end: String, isDone: Boolean, now
 private fun formatGap(minutes: Int): String =
     if (minutes < 60) "$minutes min" else "${minutes / 60} h" + if (minutes % 60 > 0) " ${minutes % 60} min" else ""
 
-@Composable
-private fun FocusTimeBadge(start: String, end: String, isDone: Boolean) {
-    val c = LocalMyDayColors.current
-    var now by remember { mutableStateOf(LocalTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = LocalTime.now()
-            kotlinx.coroutines.delay(1000L)
-        }
-    }
-    val progress = elapsedFillFraction(start, end, isDone, now)
-    Box(Modifier.clip(RoundedCornerShape(9.dp)).background(Color(0xFFE5E5E5))) {
-        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(c.lime))
-        Text("$start – $end", color = Color(0xFF17211B), fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
-    }
-}
