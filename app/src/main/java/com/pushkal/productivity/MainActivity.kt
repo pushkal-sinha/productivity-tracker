@@ -1036,6 +1036,11 @@ private fun MyDayAppRoot(
             initialStartTime = taskEditorStartTime,
             editingTask = editingTask,
             allCategories = allCategories,
+            onDelete = { task ->
+                showTaskEditor = false
+                editingTask = null
+                deleteTaskCandidate = task
+            },
             onAddCategory = { value ->
                 val updated = (customCategories + value.trim()).filter { it.isNotBlank() }.distinct()
                 customCategories = updated
