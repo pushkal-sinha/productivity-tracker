@@ -1108,6 +1108,7 @@ fun SettingsScreen(
     onChangeColourMode: (String) -> Unit,
     onChangeUserName: (String) -> Unit,
     onDefaultEventReminderTime: (String) -> Unit = {},
+    onDayScheduleChange: (String, String) -> Unit = { _, _ -> },
     onSelectHolidayRegion: (String) -> Unit = {},
     onSelectHolidayRegions: (List<String>) -> Unit = {},
     onAddCustomHoliday: (String, String) -> Unit,
@@ -1126,6 +1127,30 @@ fun SettingsScreen(
         mutableStateOf(preferences.regionCodes.orEmpty().ifEmpty { listOf(preferences.regionCode) })
     }
 
+    var pickingSchedule by remember { mutableStateOf(false) }
+    var pickingScheduleStart by remember { mutableStateOf(false) }
+    var pickingScheduleEnd by remember { mutableStateOf(false) }
+    var scheduleStart by remember { mutableStateOf(preferences.dayStartTime) }
+    var scheduleEnd by remember { mutableStateOf(preferences.dayEndTime) }
+    if (pickingSchedule) {
+        AlertDialog(
+            onDismissRequest = { pickingSchedule = false },
+            containerColor = c.paper, titleContentColor = c.ink, textContentColor = c.mute,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Daily time schedule", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Set the visible timeline window. An end earlier than the start continues into the next day.", color = c.mute)
+                    Text("Day starts · $scheduleStart", color = c.ink, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.card).clickable { pickingScheduleStart = true }.padding(14.dp))
+                    Text("Day ends · $scheduleEnd", color = c.ink, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.card).clickable { pickingScheduleEnd = true }.padding(14.dp))
+                }
+            },
+            confirmButton = { TextButton(onClick = { onDayScheduleChange(scheduleStart, scheduleEnd); pickingSchedule = false }) { Text("Save", color = c.forest) } },
+            dismissButton = { TextButton(onClick = { pickingSchedule = false }) { Text("Cancel", color = c.mute) } }
+        )
+        if (pickingScheduleStart) com.pushkal.productivity.ui.components.StartTimePickerDialog(title = "Day starts", initialTime24 = scheduleStart, onDismiss = { pickingScheduleStart = false }, onSelectTime24 = { scheduleStart = it; pickingScheduleStart = false })
+        if (pickingScheduleEnd) com.pushkal.productivity.ui.components.StartTimePickerDialog(title = "Day ends", initialTime24 = scheduleEnd, onDismiss = { pickingScheduleEnd = false }, onSelectTime24 = { scheduleEnd = it; pickingScheduleEnd = false })
+    }
     var pickingReminderTime by remember { mutableStateOf(false) }
     if (pickingReminderTime) {
         com.pushkal.productivity.ui.components.StartTimePickerDialog(
@@ -1140,6 +1165,18 @@ fun SettingsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.card)
+                    .clickable { scheduleStart = preferences.dayStartTime; scheduleEnd = preferences.dayEndTime; pickingSchedule = true }.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("Daily time schedule", color = c.ink, fontWeight = FontWeight.Bold)
+                    Text("${preferences.dayStartTime} – ${preferences.dayEndTime}", color = c.mute, fontSize = 12.sp)
+                }
+            }
+        }
         item {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.card)
