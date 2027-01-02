@@ -751,8 +751,42 @@ private fun MyDayAppRoot(
                             focusTaskRequest = focusTaskRequest,
                             onOpenTask = { task -> focusTaskId = task.id; focusTaskRequest++ },
                             onEditTask = { task ->
-                                editingTask = task
-                                taskEditorStartTime = task.start
+                                val occurrenceIso = task.timelineOccurrenceDateIso.ifBlank { task.dateIso }
+                                val baseTask = storeState.tasks.firstOrNull { it.id == task.id } ?: task
+                                val occurrenceOverride = storeState.occurrenceOverrides[
+                                    MyDayStoreEngine.occurrenceKey(task.id, occurrenceIso)
+                                ]
+                                val baseStartDate = runCatching { LocalDate.parse(baseTask.dateIso) }.getOrNull()
+                                    ?: LocalDate.parse(occurrenceIso)
+                                val baseEndDate = baseTask.endDateIso.takeIf { it.isNotBlank() }
+                                    ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                                    ?: run {
+                                        val start = MyDayStoreEngine.parseTime24(baseTask.start)
+                                        val end = MyDayStoreEngine.parseTime24(baseTask.end)
+                                        if (start != null && end != null && !end.isAfter(start)) baseStartDate.plusDays(1) else baseStartDate
+                                    }
+                                val durationDays = java.time.temporal.ChronoUnit.DAYS.between(baseStartDate, baseEndDate).coerceAtLeast(0L)
+                                val occurrenceStart = occurrenceOverride?.startDateOverride
+                                    ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                                    ?: LocalDate.parse(occurrenceIso)
+                                val occurrenceEnd = occurrenceOverride?.endDateOverride
+                                    ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                                    ?: occurrenceStart.plusDays(durationDays)
+                                editingTask = task.copy(
+                                    dateIso = occurrenceStart.toString(),
+                                    endDateIso = occurrenceEnd.toString(),
+                                    start = occurrenceOverride?.startOverride ?: baseTask.start,
+                                    end = occurrenceOverride?.endOverride ?: baseTask.end,
+                                    title = occurrenceOverride?.titleOverride ?: task.title,
+                                    category = occurrenceOverride?.categoryOverride ?: task.category,
+                                    highPriority = occurrenceOverride?.highPriorityOverride ?: task.highPriority,
+                                    notes = occurrenceOverride?.notesOverride ?: task.notes,
+                                    subtasks = occurrenceOverride?.subtasksOverride ?: task.subtasks,
+                                    completedSubtaskIndexes = occurrenceOverride?.completedSubtaskIndexesOverride ?: task.completedSubtaskIndexes,
+                                    reminderLabel = occurrenceOverride?.reminderLabelOverride ?: task.reminderLabel,
+                                    reminderEnabled = occurrenceOverride?.reminderEnabledOverride ?: task.reminderEnabled
+                                )
+                                taskEditorStartTime = occurrenceOverride?.startOverride ?: baseTask.start
                                 showTaskEditor = true
                             },
                             onRequestDeleteTask = { task -> deleteTaskCandidate = task }
