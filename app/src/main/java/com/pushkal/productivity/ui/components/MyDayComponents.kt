@@ -232,7 +232,7 @@ fun FloatingForestDock(
             .shadow(18.dp, RoundedCornerShape(26.dp))
             .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(26.dp)),
         shape = RoundedCornerShape(26.dp),
-        color = if (colors.isDark) Color.Black else colors.lime,
+        color = if (colors.isDark) Color.Black else colors.forest,
         contentColor = if (colors.isDark) Color.White else colors.onAccent
     ) {
         Row(
