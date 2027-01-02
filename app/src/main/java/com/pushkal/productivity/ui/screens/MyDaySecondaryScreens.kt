@@ -680,6 +680,11 @@ fun PlanScreen(
         var progress by remember(goal.id) { mutableIntStateOf(goal.progressPercent.coerceIn(0, 100)) }
         var linkedTaskIds by remember(goal.id) { mutableStateOf(goal.linkedTaskIds) }
         androidx.compose.material3.AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
             onDismissRequest = { editingGoal = null },
             title = { Text("Edit goal") },
             text = {
@@ -730,6 +735,11 @@ fun PlanScreen(
     }
     deletingGoal?.let { goal ->
         androidx.compose.material3.AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
             onDismissRequest = { deletingGoal = null },
             title = { Text("Delete goal?") },
             text = { Text(goal.title) },
@@ -916,6 +926,11 @@ fun DowntimeScreen(
     }
     deleteDowntime?.let { item ->
         AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
             onDismissRequest = { deleteDowntime = null },
             title = { Text("Delete downtime plan?") },
             text = { Text(item.name.ifBlank { item.kind }) },
@@ -925,6 +940,11 @@ fun DowntimeScreen(
     }
     deleteDowntimeGroup?.let { (kind, name) ->
         AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
             onDismissRequest = { deleteDowntimeGroup = null },
             title = { Text("Delete all occurrences?") },
             text = { Text("This will permanently delete every downtime entry grouped under \"$name\". This cannot be undone.") },
@@ -1018,6 +1038,11 @@ fun EventsScreen(
     }
     editingEvent?.let { target ->
         AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
             containerColor = c.paper,
             titleContentColor = c.ink,
             textContentColor = c.mute,
@@ -1053,6 +1078,11 @@ fun EventsScreen(
     }
     deleteEvent?.let { target ->
         AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
             containerColor = c.paper,
             titleContentColor = c.ink,
             textContentColor = c.mute,
@@ -1315,6 +1345,11 @@ fun AddBookDialog(
     val statuses = listOf("To Read", "Currently Reading", "Completed")
 
     AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
         onDismissRequest = onDismiss,
         title = { Text("Add book", fontWeight = FontWeight.ExtraBold) },
         text = {
@@ -1421,6 +1456,11 @@ fun EditMovieDialog(
     val statuses = listOf("To Watch", "Watching", "Watched")
 
     AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
         onDismissRequest = onDismiss,
         title = { Text("Edit movie or show", fontWeight = FontWeight.ExtraBold) },
         text = {
@@ -1482,6 +1522,11 @@ fun EditBookDialog(
     val statuses = listOf("To Read", "Currently Reading", "Completed")
 
     AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
         onDismissRequest = onDismiss,
         title = { Text("Edit book", fontWeight = FontWeight.ExtraBold) },
         text = {
