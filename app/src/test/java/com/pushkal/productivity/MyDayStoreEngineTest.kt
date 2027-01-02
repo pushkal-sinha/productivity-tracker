@@ -4,6 +4,7 @@ import com.pushkal.productivity.data.MyDayStoreEngine
 import com.pushkal.productivity.ui.model.AutomationRule
 import com.pushkal.productivity.ui.model.BookItem
 import com.pushkal.productivity.ui.model.EditScope
+import com.pushkal.productivity.ui.model.DowntimeItem
 import com.pushkal.productivity.ui.model.RecurrenceRule
 import com.pushkal.productivity.ui.model.RecurrenceType
 import com.pushkal.productivity.ui.model.TaskItem
@@ -17,6 +18,58 @@ import org.junit.Test
 import java.time.LocalDate
 
 class MyDayStoreEngineTest {
+    @Test
+    fun recurringDowntimeCreatesIndependentWeeklySessions() {
+        val plan = DowntimeItem(
+            id = "reading-series",
+            kind = "Reading",
+            name = "Read Dune",
+            dateIso = "2027-01-04",
+            startTime = "20:00",
+            durationLabel = "1 h",
+            recurrence = RecurrenceRule(
+                type = RecurrenceType.WEEKLY,
+                interval = 1,
+                endDateIso = "2027-01-25"
+            )
+        )
+        val created = MyDayStoreEngine.upsertDowntime(MyDayStoreEngine.initialEmptyState(), plan).getOrThrow()
+        assertEquals(listOf("2027-01-04", "2027-01-11", "2027-01-18", "2027-01-25"), created.downtime.map { it.dateIso }.sorted())
+
+        val nextSession = created.downtime.first { it.dateIso == "2027-01-11" }
+        val completed = MyDayStoreEngine.toggleDowntimeDone(created, nextSession.id)
+        assertTrue(completed.downtime.first { it.id == nextSession.id }.isDone)
+        assertFalse(completed.downtime.first { it.id == plan.id }.isDone)
+
+        val deletedOne = MyDayStoreEngine.deleteDowntime(completed, nextSession.id)
+        assertEquals(3, deletedOne.downtime.size)
+        val deletedSeries = MyDayStoreEngine.deleteDowntime(deletedOne, plan.id)
+        assertTrue(deletedSeries.downtime.isEmpty())
+    }
+
+    @Test
+    fun recurringDowntimeSupportsDailyAndMonthlyIntervals() {
+        val daily = DowntimeItem(
+            id = "daily-read",
+            kind = "Reading",
+            name = "Daily reading",
+            dateIso = "2027-01-01",
+            recurrence = RecurrenceRule(type = RecurrenceType.DAILY, interval = 2, endDateIso = "2027-01-06")
+        )
+        val dailyState = MyDayStoreEngine.upsertDowntime(MyDayStoreEngine.initialEmptyState(), daily).getOrThrow()
+        assertEquals(listOf("2027-01-01", "2027-01-03", "2027-01-05"), dailyState.downtime.map { it.dateIso }.sorted())
+
+        val monthly = daily.copy(
+            id = "monthly-watch",
+            kind = "Movie or show",
+            name = "Monthly episode",
+            dateIso = "2027-01-31",
+            recurrence = RecurrenceRule(type = RecurrenceType.MONTHLY, endDateIso = "2027-03-31")
+        )
+        val monthlyState = MyDayStoreEngine.upsertDowntime(MyDayStoreEngine.initialEmptyState(), monthly).getOrThrow()
+        assertEquals(listOf("2027-01-31", "2027-02-28", "2027-03-31"), monthlyState.downtime.map { it.dateIso }.sorted())
+    }
+
     @Test
     fun monthlyRecurrenceClampsFebAndLeapYear() {
         val task = TaskItem(
