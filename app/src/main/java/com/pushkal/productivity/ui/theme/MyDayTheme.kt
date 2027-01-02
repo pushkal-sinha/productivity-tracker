@@ -40,7 +40,10 @@ val MyDayThemes = listOf(
     ThemePreset("Terracotta", "#803925", "#683020", "#FAF4F1", "#985238"),
     ThemePreset("Olive", "#424A1F", "#41491F", "#F6F6F0", "#737A3B"),
     ThemePreset("Slate", "#283748", "#2D3D50", "#F3F5F7", "#4D6785"),
-    ThemePreset("Midnight", "#0A1A2F", "#102A68", "#F4F6F9", "#086B65")
+    ThemePreset("Midnight", "#0A1A2F", "#102A68", "#F4F6F9", "#086B65"),
+    ThemePreset("Dark Blue", "#123B70", "#0B2545", "#071426", "#4D9DFF", "dark"),
+    ThemePreset("Black", "#171717", "#242424", "#000000", "#FFFFFF", "dark"),
+    ThemePreset("White", "#252525", "#4A4A4A", "#FFFFFF", "#111111", "light")
 )
 
 @Immutable
@@ -85,26 +88,33 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
     val accent = parseHexColor(preset.accentHex)
 
     return if (isDark) {
+        val isDarkBlue = preset.name == "Dark Blue"
+        val isPureBlack = preset.name == "Black"
         MyDayColors(
             forest = primary,
             second = secondary,
-            paper = Color.Black,
-            card = Color(0xFF171717),
-            ink = Color(0xFFF5F5F5),
-            mute = Color(0xFFB3B3B3),
+            paper = if (isDarkBlue || isPureBlack) parseHexColor(preset.backgroundHex) else Color.Black,
+            card = when {
+                isDarkBlue -> Color(0xFF102744)
+                isPureBlack -> Color(0xFF121212)
+                else -> Color(0xFF171717)
+            },
+            ink = if (isDarkBlue) Color(0xFFF1F6FF) else Color(0xFFF5F5F5),
+            mute = if (isDarkBlue) Color(0xFFADBED5) else Color(0xFFB3B3B3),
             lime = accent,
             onAccent = Color.White,
             isDark = true
         )
     } else {
         val bg = parseHexColor(preset.backgroundHex)
+        val isWhite = preset.name == "White"
         MyDayColors(
             forest = primary,
             second = secondary,
-            paper = Color(0xFFF7F5EF),
-            card = Color(0xFFF0EDE5),
-            ink = Color(0xFF202A27),
-            mute = Color(0xFF66736E),
+            paper = bg,
+            card = if (isWhite) Color(0xFFF4F4F4) else Color(0xFFF0EDE5),
+            ink = if (isWhite) Color(0xFF171717) else Color(0xFF202A27),
+            mute = if (isWhite) Color(0xFF626262) else Color(0xFF66736E),
             lime = accent,
             onAccent = Color.White,
             isDark = false
