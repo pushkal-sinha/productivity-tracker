@@ -883,7 +883,10 @@ private fun MyDayAppRoot(
                             onEditBook = { editingBook = it },
                             onDeleteMovie = { id -> deleteMovieId = id },
                             onDeleteBook = { id -> deleteBookId = id },
-                            onDeleteDowntime = { id -> onUpdateStore(MyDayStoreEngine.deleteDowntime(storeState, id)) }
+                            onDeleteDowntime = { id -> onUpdateStore(MyDayStoreEngine.deleteDowntime(storeState, id)) },
+                            onDeleteDowntimeGroup = { kind, name ->
+                                onUpdateStore(MyDayStoreEngine.deleteDowntimeGroup(storeState, kind, name))
+                            }
                         )
 
                         AppRoute.EVENTS -> EventsScreen(
