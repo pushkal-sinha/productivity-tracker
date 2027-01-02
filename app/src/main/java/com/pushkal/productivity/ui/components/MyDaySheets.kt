@@ -190,6 +190,7 @@ fun TaskEditorDialog(
     allCategories: List<String>,
     onAddCategory: (String) -> Unit,
     onDismiss: () -> Unit,
+    onDelete: (TaskItem) -> Unit = {},
     onSave: (TaskItem) -> Unit
 ) {
     val c = LocalMyDayColors.current
@@ -222,6 +223,11 @@ fun TaskEditorDialog(
                         Text(if (step == 1) "Step 1 of 2 · Task details" else "Step 2 of 2 · Schedule", color = c.mute, fontSize = 12.sp)
                     }
                     Icon(Icons.Rounded.Close, null, tint = c.ink, modifier = Modifier.clickable(onClick = onDismiss))
+                }
+
+                if (editingTask != null) {
+                    Text("Delete task", color = Color(0xFFE05252), fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable { onDelete(editingTask) }.padding(vertical = 8.dp))
                 }
 
                 AnimatedContent(
