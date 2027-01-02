@@ -383,7 +383,31 @@ fun MyDayHomeScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // A full-width focus section, separated from the date header and agenda.
-                    if (focusTask != null) {
+                    if (totalCount > 0 && doneCount >= totalCount) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 5.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(c.forest.copy(alpha = 0.10f))
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Box(Modifier.size(52.dp).clip(CircleShape).background(c.forest),
+                                    contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.Check, contentDescription = null,
+                                        tint = c.onAccent, modifier = Modifier.size(28.dp))
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("All tasks complete!", color = c.onAccent, fontSize = 21.sp,
+                                        fontWeight = FontWeight.ExtraBold)
+                                    Text("$doneCount of $totalCount tasks done · Enjoy your downtime",
+                                        color = c.onAccent, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    } else if (focusTask != null) {
                         Column(
                             modifier = Modifier.fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 5.dp)
@@ -455,7 +479,7 @@ fun MyDayHomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (focusTask != null) "Focus · ${focusTask.title} (${focusTask.start})" else "My Day",
+                            text = if (totalCount > 0 && doneCount >= totalCount) "All tasks complete!" else if (focusTask != null) "Focus · ${focusTask.title} (${focusTask.start})" else "My Day",
                             color = if (c.isDark) c.lime else c.ink,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
