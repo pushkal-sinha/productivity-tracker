@@ -238,7 +238,7 @@ fun MyDayHomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (c.isDark) c.lime else c.forest)
+            .background(c.forest)
             .pointerInput(selectedDateIso) {
                 var drag = 0f
                 detectHorizontalDragGestures(
@@ -388,7 +388,7 @@ fun MyDayHomeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 0.dp)
-                .background(if (c.isDark) c.lime else c.forest)
+                .background(c.forest)
                 .padding(top = 10.dp, bottom = 12.dp)
                 .clipToBounds()
         ) {
