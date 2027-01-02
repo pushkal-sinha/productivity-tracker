@@ -229,9 +229,9 @@ data class SyncQueueItem(
 )
 
 data class AppPreferences(
-    val themeIndex: Int = 1,
-    val lightThemeIndex: Int = themeIndex,
-    val darkThemeIndex: Int = themeIndex,
+    val themeIndex: Int = 14,
+    val lightThemeIndex: Int = 14,
+    val darkThemeIndex: Int = 14,
     val colourMode: String = "light",
     val userName: String = "Pushkal",
     val regionCode: String = "IN",
