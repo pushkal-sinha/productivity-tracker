@@ -674,7 +674,7 @@ fun MyDayHomeScreen(
                     }
                 }
             }
-            itemsIndexed(tasks, key = { _, t -> t.id }) { index, row ->
+            itemsIndexed(tasks, key = { _, t -> "${t.id}__${t.timelineOccurrenceDateIso.ifBlank { t.dateIso }}" }) { index, row ->
                 if (index > 0) {
                     val prevTask = tasks[index - 1]
                     val gapMin = gapMinutesBetween(prevTask.end, row.start)
