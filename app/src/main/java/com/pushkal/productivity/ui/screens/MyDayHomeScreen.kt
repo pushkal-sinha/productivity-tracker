@@ -262,11 +262,14 @@ fun MyDayHomeScreen(
                 }
         }
 
-        // Neutral upper U overlaps the theme-coloured middle layer.
+        // In dark mode the three homepage bands share one continuous canvas.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(bottomStart = bottomRadius, bottomEnd = bottomRadius))
+                .clip(
+                    if (c.isDark) RoundedCornerShape(0.dp)
+                    else RoundedCornerShape(bottomStart = bottomRadius, bottomEnd = bottomRadius)
+                )
                 .background(c.paper)
         ) {
             Column(
@@ -389,7 +392,7 @@ fun MyDayHomeScreen(
                 .fillMaxWidth()
                 .padding(top = 0.dp)
                 .background(if (c.isDark) c.paper else c.forest)
-                .padding(top = 10.dp, bottom = 12.dp)
+                .padding(top = if (c.isDark) 0.dp else 10.dp, bottom = if (c.isDark) 0.dp else 12.dp)
                 .clipToBounds()
         ) {
             // Expanded block (collapses to 0 height on scroll)
@@ -577,7 +580,10 @@ fun MyDayHomeScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                .clip(
+                    if (c.isDark) RoundedCornerShape(0.dp)
+                    else RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+                )
                 .background(c.paper)
                 .clipToBounds(),
             contentPadding = PaddingValues(top = 16.dp, bottom = 152.dp),
