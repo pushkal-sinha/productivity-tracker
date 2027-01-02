@@ -1100,9 +1100,9 @@ fun PlanDowntimeDialog(
                                         linkedItemId = if (isLinkedKind) linkedItemId else null,
                                         linkedItemSnapshotTitle = if (isLinkedKind) effectiveTitle else null,
                                         recurrence = RecurrenceRule(
-                                            type = if (editingItem == null) repeatType else RecurrenceType.NONE,
+                                            type = editingItem?.recurrence?.type ?: repeatType,
                                             interval = interval,
-                                            endDateIso = if (editingItem == null && repeatType != RecurrenceType.NONE) repeatEndDate else ""
+                                            endDateIso = if (editingItem != null) editingItem.recurrence.endDateIso else if (repeatType != RecurrenceType.NONE) repeatEndDate else ""
                                         )
                                     )
                                 )
