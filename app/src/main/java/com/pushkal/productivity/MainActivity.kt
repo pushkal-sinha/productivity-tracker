@@ -442,13 +442,13 @@ private fun MyDayAppRoot(
     val upcomingDowntime = remember(storeState.downtime, selectedDate) {
         MyDayStoreEngine.downtimeForDate(storeState, selectedDate)
             .filter { !it.isDone }
-            .take(3)
             .map { d ->
                 UiDowntimePreview(
                     id = d.id,
                     title = d.name.ifBlank { d.linkedItemSnapshotTitle ?: d.kind },
                     subtitle = if (d.fullDay) "All day" else "${d.dateIso}, ${d.startTime}",
-                    isBook = d.kind == "Reading"
+                    isBook = d.kind == "Reading",
+                    start = if (d.fullDay) "00:00" else d.startTime
                 )
             }
     }
