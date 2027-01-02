@@ -494,7 +494,7 @@ object WorkbookSyncManager {
                 val progress = if (linked.isEmpty()) g.progressPercent else linked.count { it.isDone } * 100 / linked.size
                 listOf(g.id,g.title,g.bucket,g.scope,progress.toString(),g.linkedTaskIds.joinToString("|"))
             }),
-            Sheet("Downtime", listOf(listOf("ID","Type","Name","Date","Full day","Start","Duration","Notes","Completed")) + state.downtime.map { d -> listOf(d.id,d.kind,d.name,d.dateIso,d.fullDay.toString(),d.startTime,durationLabel,d.notes,d.isDone.toString()) }),
+            Sheet("Downtime", listOf(listOf("ID","Type","Name","Date","Full day","Start","Duration","Notes","Completed")) + state.downtime.map { d -> listOf(d.id,d.kind,d.name,d.dateIso,d.fullDay.toString(),d.startTime,d.durationLabel,d.notes,d.isDone.toString()) }),
             Sheet("Day Notes", listOf(listOf("Date","Note")) + state.dayNotes.toSortedMap().map { (date, note) -> listOf(date, note) }),
             Sheet("Movies", listOf(listOf("ID","Title","Type","Genre","Year","Status","Favourite","Notes")) + state.movies.map { m -> listOf(m.id,m.title,m.mediaType,m.genre,m.year,m.status,m.favourite.toString(),m.notes) }),
             Sheet("Books", listOf(listOf("ID","Title","Author","Genre","Year","Status","Favourite","Notes")) + state.books.map { b -> listOf(b.id,b.title,b.author,b.genre,b.year,b.status,b.favourite.toString(),b.notes) }),
