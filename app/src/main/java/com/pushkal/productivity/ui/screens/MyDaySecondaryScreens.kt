@@ -3,6 +3,7 @@ package com.pushkal.productivity.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,6 +102,8 @@ fun InsightsScreen(
         tasks.filter { task ->
             val date = runCatching { LocalDate.parse(task.dateIso) }.getOrNull()
             date != null && !date.isBefore(periodStart) && !date.isAfter(periodEnd)
+        }.distinctBy { task ->
+            "${task.id}__${task.timelineOccurrenceDateIso.ifBlank { task.dateIso }}"
         }
     }
     val categories = remember(periodTasks) { listOf("All") + periodTasks.map { it.category }.distinct() }
@@ -249,21 +252,55 @@ fun InsightsScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Activity heatmap", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                     Text("Each square represents a day with scheduled tasks.", color = c.mute, fontSize = 11.sp)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        (0 until weeks).forEach { week ->
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                (0..6).forEach { day ->
-                                    val date = firstMonday.plusDays((week * 7L) + day)
-                                    val count = if (!date.isBefore(periodStart) && !date.isAfter(periodEnd)) activity[date.toString()] ?: 0 else 0
-                                    val shade = when {
-                                        count == 0 -> c.paper
-                                        count == 1 -> c.lime.copy(alpha = 0.38f)
-                                        count <= 3 -> c.lime.copy(alpha = 0.72f)
-                                        else -> c.forest
+                    if (selectedPeriod == "Year") {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            (0 until weeks).forEach { week ->
+                                Column(
+                                    modifier = Modifier.width(15.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    (0..6).forEach { day ->
+                                        val date = firstMonday.plusDays((week * 7L) + day)
+                                        val count = if (!date.isBefore(periodStart) && !date.isAfter(periodEnd)) activity[date.toString()] ?: 0 else 0
+                                        val shade = when {
+                                            count == 0 -> c.paper
+                                            count == 1 -> c.lime.copy(alpha = 0.38f)
+                                            count <= 3 -> c.lime.copy(alpha = 0.72f)
+                                            else -> c.forest
+                                        }
+                                        Box(Modifier.fillMaxWidth().height(15.dp).clip(RoundedCornerShape(4.dp)).background(shade))
                                     }
-                                    Box(
-                                        Modifier.size(11.dp).clip(RoundedCornerShape(3.dp)).background(shade)
-                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            (0 until weeks).forEach { week ->
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    (0..6).forEach { day ->
+                                        val date = firstMonday.plusDays((week * 7L) + day)
+                                        val count = if (!date.isBefore(periodStart) && !date.isAfter(periodEnd)) activity[date.toString()] ?: 0 else 0
+                                        val shade = when {
+                                            count == 0 -> c.paper
+                                            count == 1 -> c.lime.copy(alpha = 0.38f)
+                                            count <= 3 -> c.lime.copy(alpha = 0.72f)
+                                            else -> c.forest
+                                        }
+                                        Box(
+                                            Modifier.fillMaxWidth().height(0.dp).then(
+                                                Modifier.aspectRatio(1f)
+                                            ).clip(RoundedCornerShape(5.dp)).background(shade)
+                                        )
+                                    }
                                 }
                             }
                         }
