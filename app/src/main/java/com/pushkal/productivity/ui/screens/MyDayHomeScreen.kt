@@ -264,14 +264,27 @@ fun MyDayHomeScreen(
                             Icon(Icons.Rounded.Notifications, contentDescription = "Notifications", tint = c.ink, modifier = Modifier.size(20.dp))
                         }
                     }
-                    Text(
-                        text = if (collapseFraction > 0.72f && focusTask != null) "My Day · ${focusTask.start}" else "My Day",
-                        color = c.ink,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = if (collapseFraction > 0.72f) 15.sp else 18.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "My Day",
+                            color = c.ink,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = if (collapseFraction > 0.72f) 15.sp else 18.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = remember(selectedDateIso) {
+                                java.time.LocalDate.parse(selectedDateIso).format(
+                                    java.time.format.DateTimeFormatter.ofPattern("d MMMM uuuu", java.util.Locale.ENGLISH)
+                                )
+                            },
+                            color = c.ink.copy(alpha = 0.78f),
+                            fontWeight = FontWeight.Medium,
+                            fontSize = lerp(12.sp, 10.sp, collapseFraction),
+                            maxLines = 1
+                        )
+                    }
                     Surface(
                         modifier = Modifier.size(actionSize).clickable(onClick = onSync),
                         shape = CircleShape,
