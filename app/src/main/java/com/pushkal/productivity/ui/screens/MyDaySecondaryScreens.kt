@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
@@ -83,9 +84,27 @@ fun InsightsScreen(
 ) {
     val c = LocalMyDayColors.current
     var selectedCategory by remember { mutableStateOf("All") }
-    val categories = remember(tasks) { listOf("All") + tasks.map { it.category }.distinct() }
-    val filtered = remember(tasks, selectedCategory) {
-        if (selectedCategory == "All") tasks else tasks.filter { it.category == selectedCategory }
+    var selectedPeriod by remember { mutableStateOf("Current Month") }
+    val today = LocalDate.now()
+    val periodStart = when (selectedPeriod) {
+        "Today" -> today
+        "Year" -> today.withDayOfYear(1)
+        else -> today.withDayOfMonth(1)
+    }
+    val periodEnd = when (selectedPeriod) {
+        "Today" -> today
+        "Year" -> today.withDayOfYear(1).plusYears(1).minusDays(1)
+        else -> today.withDayOfMonth(1).plusMonths(1).minusDays(1)
+    }
+    val periodTasks = remember(tasks, selectedPeriod, today) {
+        tasks.filter { task ->
+            val date = runCatching { LocalDate.parse(task.dateIso) }.getOrNull()
+            date != null && !date.isBefore(periodStart) && !date.isAfter(periodEnd)
+        }
+    }
+    val categories = remember(periodTasks) { listOf("All") + periodTasks.map { it.category }.distinct() }
+    val filtered = remember(periodTasks, selectedCategory) {
+        if (selectedCategory == "All") periodTasks else periodTasks.filter { it.category == selectedCategory }
     }
     val completed = filtered.count { it.isDone }
     val total = filtered.size
@@ -96,6 +115,26 @@ fun InsightsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("PERIOD", color = c.mute, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Today", "Current Month", "Year").forEach { period ->
+                        val active = selectedPeriod == period
+                        Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                            .background(if (active) c.forest else c.card)
+                            .clickable { selectedPeriod = period; selectedCategory = "All" }
+                            .padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                            Text(period, color = if (active) Color.White else c.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Text(
+                    if (selectedPeriod == "Today") today.toString() else "$periodStart – $periodEnd",
+                    color = c.mute, fontSize = 11.sp
+                )
+            }
+        }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 categories.take(5).forEach { cat ->
@@ -156,12 +195,21 @@ fun InsightsScreen(
             }
         }
         item {
-            val today = LocalDate.now()
-            val weekly = (6 downTo 0).map { offset ->
-                val date = today.minusDays(offset.toLong())
-                val dayTasks = tasks.filter { it.dateIso == date.toString() }
-                Triple(date.dayOfWeek.name.take(3), dayTasks.size, dayTasks.count { it.isDone })
+            val trend = if (selectedPeriod == "Year") {
+                (1..12).map { month ->
+                    val monthTasks = periodTasks.filter { runCatching { LocalDate.parse(it.dateIso).monthValue }.getOrNull() == month }
+                    Triple(java.time.Month.of(month).name.take(3), monthTasks.size, monthTasks.count { it.isDone })
+                }
+            } else if (selectedPeriod == "Current Month") {
+                (0 until java.time.temporal.ChronoUnit.DAYS.between(periodStart, periodEnd).toInt() + 1).map { offset ->
+                    val date = periodStart.plusDays(offset.toLong())
+                    val dayTasks = periodTasks.filter { it.dateIso == date.toString() }
+                    Triple(date.dayOfMonth.toString(), dayTasks.size, dayTasks.count { it.isDone })
+                }
+            } else {
+                listOf(Triple("Today", periodTasks.size, periodTasks.count { it.isDone }))
             }
+            val weekly = trend
             val maxCount = weekly.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
             Surface(
                 shape = RoundedCornerShape(22.dp),
@@ -169,8 +217,8 @@ fun InsightsScreen(
                 modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                    Text("Your week", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                    Text("Daily task completion · last 7 days", color = c.mute, fontSize = 11.sp)
+                    Text(if (selectedPeriod == "Today") "Today" else "Activity trend", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    Text("Completed tasks across the selected period", color = c.mute, fontSize = 11.sp)
                     weekly.forEachIndexed { index, day ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             Text(day.first, color = c.mute, fontSize = 10.sp, modifier = Modifier.width(30.dp))
@@ -183,6 +231,48 @@ fun InsightsScreen(
                             }
                             Text("${day.third}/${day.second}", color = c.ink, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
+                    }
+                }
+            }
+        }
+        item {
+            val firstMonday = periodStart.with(java.time.DayOfWeek.MONDAY)
+            val lastSunday = periodEnd.with(java.time.DayOfWeek.SUNDAY)
+            val weeks = ((java.time.temporal.ChronoUnit.DAYS.between(firstMonday, lastSunday) + 1) / 7).toInt()
+            val activity = periodTasks.groupingBy { it.dateIso }.eachCount()
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = c.card,
+                modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Activity heatmap", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    Text("Each square represents a day with scheduled tasks.", color = c.mute, fontSize = 11.sp)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        (0 until weeks).forEach { week ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                (0..6).forEach { day ->
+                                    val date = firstMonday.plusDays((week * 7L) + day)
+                                    val count = if (!date.isBefore(periodStart) && !date.isAfter(periodEnd)) activity[date.toString()] ?: 0 else 0
+                                    val shade = when {
+                                        count == 0 -> c.paper
+                                        count == 1 -> c.lime.copy(alpha = 0.38f)
+                                        count <= 3 -> c.lime.copy(alpha = 0.72f)
+                                        else -> c.forest
+                                    }
+                                    Box(
+                                        Modifier.size(11.dp).clip(RoundedCornerShape(3.dp)).background(shade)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Less", color = c.mute, fontSize = 10.sp)
+                        listOf(c.paper, c.lime.copy(alpha = 0.38f), c.lime.copy(alpha = 0.72f), c.forest).forEach { shade ->
+                            Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(shade))
+                        }
+                        Text("More", color = c.mute, fontSize = 10.sp)
                     }
                 }
             }
@@ -437,6 +527,41 @@ fun PlanScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
+            Surface(shape = RoundedCornerShape(22.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Add goal", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    OutlinedTextField(
+                        value = goalTitle,
+                        onValueChange = { goalTitle = it },
+                        label = { Text("Goal title") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = goalBucket, onValueChange = { goalBucket = it },
+                            label = { Text("Category") }, modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp), singleLine = true
+                        )
+                        Column(modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(c.paper).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            Text("Timeframe", color = c.mute, fontSize = 10.sp)
+                            Text(goalScope, color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier.clip(CircleShape).background(c.forest).clickable {
+                            if (goalTitle.isNotBlank() && goalBucket.isNotBlank() && goalScope.isNotBlank()) {
+                                onAddGoal(goalTitle.trim(), goalBucket.trim(), goalScope.trim())
+                                goalTitle = ""
+                            }
+                        }.padding(horizontal = 16.dp, vertical = 10.dp)
+                    ) {
+                        Text("Save goal", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+        item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Weekly", "Monthly", "Yearly").forEach { label ->
                     val active = period == label
@@ -487,42 +612,6 @@ fun PlanScreen(
                                 Text(if (task.isDone) "Done" else task.start, color = c.mute, fontSize = 11.sp)
                             }
                         }
-                    }
-                }
-            }
-        }
-        item {
-            Surface(shape = RoundedCornerShape(22.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Add goal", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                    OutlinedTextField(
-                        value = goalTitle,
-                        onValueChange = { goalTitle = it },
-                        label = { Text("Goal title") },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = goalBucket, onValueChange = { goalBucket = it },
-                            label = { Text("Category") }, modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp), singleLine = true
-                        )
-                        OutlinedTextField(
-                            value = goalScope, onValueChange = { goalScope = it },
-                            label = { Text("Timeframe") }, modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp), singleLine = true
-                        )
-                    }
-                    Box(
-                        modifier = Modifier.clip(CircleShape).background(c.forest).clickable {
-                            if (goalTitle.isNotBlank() && goalBucket.isNotBlank() && goalScope.isNotBlank()) {
-                                onAddGoal(goalTitle.trim(), goalBucket.trim(), goalScope.trim())
-                                goalTitle = ""
-                            }
-                        }.padding(horizontal = 16.dp, vertical = 10.dp)
-                    ) {
-                        Text("Save goal", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
             }
@@ -596,7 +685,7 @@ fun PlanScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(title, { title = it }, label = { Text("Title") })
                     OutlinedTextField(bucket, { bucket = it }, label = { Text("Bucket") })
-                    OutlinedTextField(scope, { scope = it }, label = { Text("Scope") })
+                    OutlinedTextField(value = scope, onValueChange = {}, enabled = false, label = { Text("Timeframe") })
                     Text("Link tasks to calculate progress automatically", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     if (tasks.isEmpty()) {
                         Text("Create tasks first, then link them to this goal.", color = c.mute, fontSize = 11.sp)
