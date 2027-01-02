@@ -110,6 +110,36 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 class MainActivity : androidx.fragment.app.FragmentActivity() {
+    /*
+     * ActivityResultRegistry uses 32-bit request codes, while FragmentActivity's
+     * startActivityForResult guard only accepts 16-bit codes. Keep the full code
+     * for registry dispatch, but pass a 16-bit token through FragmentActivity.
+     */
+    private val registryRequestCodes = mutableMapOf<Int, Int>()
+
+    override fun startActivityForResult(
+        intent: android.content.Intent,
+        requestCode: Int,
+        options: Bundle?
+    ) {
+        if (requestCode == -1) {
+            super.startActivityForResult(intent, requestCode, options)
+            return
+        }
+        val platformCode = requestCode and 0xFFFF
+        registryRequestCodes[platformCode] = requestCode
+        super.startActivityForResult(intent, platformCode, options)
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        val registryCode = registryRequestCodes.remove(requestCode)
+        if (registryCode != null && activityResultRegistry.dispatchResult(registryCode, resultCode, data)) {
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
