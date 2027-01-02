@@ -164,6 +164,7 @@ fun MyDayHomeScreen(
     onMoveTask: (Int, Int) -> Unit,
     onAddInGap: (String) -> Unit,
     focusTaskId: String? = null,
+    focusTaskRequest: Int = 0,
     onOpenTask: (TaskItem) -> Unit,
     onRequestDeleteTask: (TaskItem) -> Unit = {}
 ) {
@@ -173,7 +174,7 @@ fun MyDayHomeScreen(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
 
-    LaunchedEffect(focusTaskId, tasks, upcomingDowntime.size) {
+    LaunchedEffect(focusTaskId, focusTaskRequest, tasks, upcomingDowntime.size) {
         val targetIndex = tasks.indexOfFirst { it.id == focusTaskId }
         if (focusTaskId != null && targetIndex >= 0) {
             val headerItems = if (upcomingDowntime.isNotEmpty()) 1 else 0
