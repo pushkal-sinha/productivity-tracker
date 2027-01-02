@@ -445,8 +445,9 @@ fun TaskEditorDialog(
                                         )
                                     }
                                 }
-                                Text("Custom reminder (minutes before)", color = c.mute, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                OutlinedTextField(
+                                if (reminder == "Custom") {
+                                    Text("Custom reminder (minutes before)", color = c.mute, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    OutlinedTextField(
                                     value = customReminderMin,
                                     onValueChange = { customReminderMin = it.filter(Char::isDigit) },
                                     placeholder = { Text("Enter minutes and press Enter") },
@@ -459,7 +460,8 @@ fun TaskEditorDialog(
                                     }),
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp)
-                                )
+                                    )
+                                }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -476,7 +478,7 @@ fun TaskEditorDialog(
 
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Box(
-                                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(c.card).clickable { scheduleError = null; step = 1 }.padding(horizontal = 20.dp, vertical = 14.dp)
+                                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(c.card).clickable { scheduleError = null; step = 2 }.padding(horizontal = 20.dp, vertical = 14.dp)
                                     ) { Text("Back", color = c.ink, fontWeight = FontWeight.Bold) }
                                     Box(
                                         modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.forest).clickable {
@@ -484,6 +486,10 @@ fun TaskEditorDialog(
                                             val end = runCatching { java.time.LocalTime.parse(endTime) }.getOrNull()
                                             if (start == null || end == null || start == end) {
                                                 scheduleError = "Select valid, different start and end times."
+                                                return@clickable
+                                            }
+                                            if (reminder == "Custom" && customReminderMin.toIntOrNull()?.let { it > 0 } != true) {
+                                                scheduleError = "Enter a custom reminder greater than 0 minutes."
                                                 return@clickable
                                             }
                                             scheduleError = null
