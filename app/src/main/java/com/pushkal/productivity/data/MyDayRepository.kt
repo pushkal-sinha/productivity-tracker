@@ -852,7 +852,11 @@ object MyDayStoreEngine {
                     RecurrenceType.DAILY -> days % recurrence.interval.coerceAtLeast(1) == 0L
                     RecurrenceType.WEEKLY -> {
                         val weeks = java.time.temporal.ChronoUnit.WEEKS.between(startDate.with(java.time.DayOfWeek.MONDAY), date.with(java.time.DayOfWeek.MONDAY))
-                        weeks >= 0 && weeks % recurrence.interval.coerceAtLeast(1) == 0L && date.dayOfWeek == startDate.dayOfWeek
+                        val dayLabel = date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)
+                        val selectedDays = recurrence.weekdays.ifEmpty {
+                            setOf(startDate.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH))
+                        }
+                        weeks >= 0 && weeks % recurrence.interval.coerceAtLeast(1) == 0L && dayLabel in selectedDays
                     }
                     RecurrenceType.MONTHLY -> months >= 0 && months % recurrence.interval.coerceAtLeast(1) == 0L &&
                         date.dayOfMonth == startDate.dayOfMonth.coerceAtMost(java.time.YearMonth.from(date).lengthOfMonth())
