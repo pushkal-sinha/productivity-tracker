@@ -455,7 +455,7 @@ fun TaskEditorDialog(
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                                     keyboardActions = KeyboardActions(onDone = {
                                         if (customReminderMin.isNotBlank()) {
-                                            reminder = "${customReminderMin} min before"
+                                            reminder = "Custom"
                                         }
                                     }),
                                     modifier = Modifier.fillMaxWidth(),
@@ -490,6 +490,10 @@ fun TaskEditorDialog(
                                             }
                                             if (reminder == "Custom" && customReminderMin.toIntOrNull()?.let { it > 0 } != true) {
                                                 scheduleError = "Enter a custom reminder greater than 0 minutes."
+                                                return@clickable
+                                            }
+                                            if (repeatRule == "Custom" && repeatDays.isEmpty()) {
+                                                scheduleError = "Select at least one weekday for a custom repetition."
                                                 return@clickable
                                             }
                                             scheduleError = null
