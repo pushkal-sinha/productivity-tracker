@@ -310,12 +310,12 @@ fun MyDayHomeScreen(
                                     modifier = Modifier.weight(1f).clip(CircleShape)
                                         .background(if (c.isDark) Color(0xFF303030) else Color(0xFFF2F2F2))
                                         .border(1.dp, if (c.isDark) Color(0xFF505050) else Color(0xFFD0D0D0), CircleShape)
-                                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                                        .padding(horizontal = lerp(9.dp, 7.dp, collapseFraction), vertical = lerp(5.dp, 3.dp, collapseFraction)),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(lerp(7.dp, 5.dp, collapseFraction))
                                 ) {
-                                    Icon(badge.icon, contentDescription = null, tint = if (badge.accent == Color(0xFFE09B16)) (if (c.isDark) Color(0xFFFF8585) else Color(0xFFB4233A)) else (if (c.isDark) Color(0xFF9CB7FF) else Color(0xFF2855B5)), modifier = Modifier.size(14.dp))
-                                    Text(badge.text, color = if (badge.accent == Color(0xFFE09B16)) (if (c.isDark) Color(0xFFFF8585) else Color(0xFFB4233A)) else (if (c.isDark) Color(0xFF9CB7FF) else Color(0xFF2855B5)), fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                    Icon(badge.icon, contentDescription = null, tint = if (badge.accent == Color(0xFFE09B16)) (if (c.isDark) Color(0xFFFF8585) else Color(0xFFB4233A)) else (if (c.isDark) Color(0xFF9CB7FF) else Color(0xFF2855B5)), modifier = Modifier.size(lerp(14.dp, 12.dp, collapseFraction)))
+                                    Text(badge.text, color = if (badge.accent == Color(0xFFE09B16)) (if (c.isDark) Color(0xFFFF8585) else Color(0xFFB4233A)) else (if (c.isDark) Color(0xFF9CB7FF) else Color(0xFF2855B5)), fontSize = lerp(10.sp, 9.sp, collapseFraction), fontWeight = FontWeight.Bold,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
@@ -326,15 +326,15 @@ fun MyDayHomeScreen(
                             items(badges.size) { index ->
                                 val badge = badges[index]
                                 Row(
-                                    modifier = Modifier.width(156.dp).clip(CircleShape)
+                                    modifier = Modifier.width(lerp(156.dp, 140.dp, collapseFraction)).clip(CircleShape)
                                         .background(if (c.isDark) Color(0xFF303030) else Color(0xFFF2F2F2))
                                         .border(1.dp, if (c.isDark) Color(0xFF505050) else Color(0xFFD0D0D0), CircleShape)
-                                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                                        .padding(horizontal = lerp(9.dp, 7.dp, collapseFraction), vertical = lerp(5.dp, 3.dp, collapseFraction)),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(lerp(7.dp, 5.dp, collapseFraction))
                                 ) {
-                                    Icon(badge.icon, contentDescription = null, tint = if (badge.accent == Color(0xFFE09B16)) (if (c.isDark) Color(0xFFFF8585) else Color(0xFFB4233A)) else (if (c.isDark) Color(0xFF9CB7FF) else Color(0xFF2855B5)), modifier = Modifier.size(14.dp))
-                                    Text(badge.text, color = if (badge.accent == Color(0xFFE09B16)) (if (c.isDark) Color(0xFFFF8585) else Color(0xFFB4233A)) else (if (c.isDark) Color(0xFF9CB7FF) else Color(0xFF2855B5)), fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                    Icon(badge.icon, contentDescription = null, tint = if (badge.accent == Color(0xFFE09B16)) (if (c.isDark) Color(0xFFFF8585) else Color(0xFFB4233A)) else (if (c.isDark) Color(0xFF9CB7FF) else Color(0xFF2855B5)), modifier = Modifier.size(lerp(14.dp, 12.dp, collapseFraction)))
+                                    Text(badge.text, color = if (badge.accent == Color(0xFFE09B16)) (if (c.isDark) Color(0xFFFF8585) else Color(0xFFB4233A)) else (if (c.isDark) Color(0xFF9CB7FF) else Color(0xFF2855B5)), fontSize = lerp(10.sp, 9.sp, collapseFraction), fontWeight = FontWeight.Bold,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
