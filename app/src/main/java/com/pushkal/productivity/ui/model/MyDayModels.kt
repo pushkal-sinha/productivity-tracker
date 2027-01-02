@@ -73,6 +73,8 @@ data class OccurrenceOverride(
     val completed: Boolean = false,
     val completedAtIso: String? = null,
     val titleOverride: String? = null,
+    val startDateOverride: String? = null,
+    val endDateOverride: String? = null,
     val startOverride: String? = null,
     val endOverride: String? = null,
     val categoryOverride: String? = null,
