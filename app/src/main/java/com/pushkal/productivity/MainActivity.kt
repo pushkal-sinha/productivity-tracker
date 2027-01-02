@@ -1231,7 +1231,7 @@ private fun MyDayAppRoot(
                     if (t.recurrence.type != RecurrenceType.NONE) {
                         pendingDeleteScopeTask = t
                     } else {
-                        onUpdateStore(MyDayStoreEngine.deleteTask(storeState, t.id, selectedDate, EditScope.THIS_AND_FUTURE))
+                        onUpdateStore(MyDayStoreEngine.deleteTask(storeState, t.id, t.timelineOccurrenceDateIso.ifBlank { t.dateIso }, EditScope.THIS_AND_FUTURE))
                     }
                 }) { Text("Delete") }
             },
