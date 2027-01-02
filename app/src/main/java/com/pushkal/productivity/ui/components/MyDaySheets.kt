@@ -377,8 +377,22 @@ fun TaskEditorDialog(
                                         if (start == null || end == null || start == end) {
                                             scheduleError = "Select valid, different start and end times."
                                         } else {
-                                            scheduleError = null
-                                            step = 3
+                                            val parsedStartDate = runCatching { java.time.LocalDate.parse(startDate) }.getOrNull()
+                                            val parsedEndDate = if (endDate.isBlank()) {
+                                                if (!end.isAfter(start)) parsedStartDate?.plusDays(1) else parsedStartDate
+                                            } else runCatching { java.time.LocalDate.parse(endDate) }.getOrNull()
+                                            val duration = if (parsedStartDate != null && parsedEndDate != null) {
+                                                java.time.Duration.between(parsedStartDate.atTime(start), parsedEndDate.atTime(end)).toMinutes()
+                                            } else -1L
+                                            if (duration <= 0L) {
+                                                scheduleError = "End date and time must be after the start."
+                                            } else if (duration > 12L * 60L) {
+                                                scheduleError = "A task cannot exceed 12 hours."
+                                            } else {
+                                                if (endDate.isBlank() && parsedEndDate != parsedStartDate) endDate = parsedEndDate.toString()
+                                                scheduleError = null
+                                                step = 3
+                                            }
                                         }
                                     }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
                                         Text("Continue", color = Color.White, fontWeight = FontWeight.ExtraBold)
@@ -489,6 +503,17 @@ fun TaskEditorDialog(
                                                 scheduleError = "Select valid, different start and end times."
                                                 return@clickable
                                             }
+                                            val parsedStartDate = runCatching { java.time.LocalDate.parse(startDate) }.getOrNull()
+                                            val parsedEndDate = if (endDate.isBlank()) {
+                                                if (!end.isAfter(start)) parsedStartDate?.plusDays(1) else parsedStartDate
+                                            } else runCatching { java.time.LocalDate.parse(endDate) }.getOrNull()
+                                            val durationMinutes = if (parsedStartDate != null && parsedEndDate != null) {
+                                                java.time.Duration.between(parsedStartDate.atTime(start), parsedEndDate.atTime(end)).toMinutes()
+                                            } else -1L
+                                            if (durationMinutes <= 0L || durationMinutes > 12L * 60L) {
+                                                scheduleError = if (durationMinutes > 12L * 60L) "A task cannot exceed 12 hours." else "End date and time must be after the start."
+                                                return@clickable
+                                            }
                                             if (reminder == "Custom" && customReminderMin.toIntOrNull()?.let { it > 0 } != true) {
                                                 scheduleError = "Enter a custom reminder greater than 0 minutes."
                                                 return@clickable
@@ -536,7 +561,7 @@ fun TaskEditorDialog(
                                                     id = editingTask?.id ?: System.currentTimeMillis().toString(),
                                                     title = title.trim(),
                                                     dateIso = startDate,
-                                                    endDateIso = endDate,
+                                                    endDateIso = parsedEndDate?.toString().orEmpty(),
                                                     start = startTime,
                                                     end = endTime,
                                                     durationLabel = "30 min",
