@@ -248,7 +248,9 @@ private fun MyDayAppRoot(
     var lockError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(currentRoute, c.isDark) {
-        val useDarkIcons = currentRoute != AppRoute.HOME && !c.isDark
+        // The status-bar inset sits over the neutral paper header on every route.
+        // Match icon brightness to that surface, not the forest home backdrop.
+        val useDarkIcons = !c.isDark
         onUpdateStatusBar(useDarkIcons)
     }
 
