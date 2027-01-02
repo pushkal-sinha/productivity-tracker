@@ -153,6 +153,7 @@ object MyDayStoreEngine {
         val e = parseTime24(endTime24)
         val timeError = when {
             s == null || e == null -> "Enter valid start and end times."
+            e == s -> "Start and end times must be different."
             !allowOvernight && !e.isAfter(s) -> "End time must be after start time (or enable overnight)."
             else -> null
         }
@@ -312,6 +313,15 @@ object MyDayStoreEngine {
         val errors = validateTaskStep1(incoming.title, incoming.dateIso, incoming.start, incoming.end, allowOvernight = true)
         if (errors.titleError != null) return Result.failure(IllegalArgumentException(errors.titleError))
         if (errors.dateError != null) return Result.failure(IllegalArgumentException(errors.dateError))
+        if (errors.timeError != null) return Result.failure(IllegalArgumentException(errors.timeError))
+        val endDate = incoming.endDateIso.takeIf { it.isNotBlank() }
+        if (endDate != null) {
+            val start = runCatching { LocalDate.parse(incoming.dateIso) }.getOrNull()
+            val end = runCatching { LocalDate.parse(endDate) }.getOrNull()
+            if (start == null || end == null || end.isBefore(start)) {
+                return Result.failure(IllegalArgumentException("End date must be on or after the start date."))
+            }
+        }
         val recurrenceErrors = validateTaskStep2(
             state = state,
             taskId = incoming.id,
@@ -741,6 +751,9 @@ object MyDayStoreEngine {
     fun upsertDowntime(state: MyDayStoreState, item: DowntimeItem): Result<MyDayStoreState> {
         if (runCatching { LocalDate.parse(item.dateIso) }.isFailure) {
             return Result.failure(IllegalArgumentException("Downtime date is required."))
+        }
+        if (!item.fullDay && parseTime24(item.startTime) == null) {
+            return Result.failure(IllegalArgumentException("Enter a valid downtime start time."))
         }
         val isLinkedCategory = item.kind == "Movie or show" || item.kind == "Reading"
         val effectiveTitle = item.name.trim().ifBlank { item.linkedItemSnapshotTitle.orEmpty() }
