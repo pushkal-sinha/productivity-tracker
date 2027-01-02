@@ -224,7 +224,7 @@ fun TaskEditorDialog(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
                         Text(if (editingTask == null) "New task" else "Edit task", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                        Text(if (step == 1) "Step 1 of 2 · Task details" else "Step 2 of 2 · Schedule", color = c.mute, fontSize = 12.sp)
+                        Text("Step $step of 3 · " + when (step) { 1 -> "Task details"; 2 -> "Schedule"; else -> "Repetition & notifications" }, color = c.mute, fontSize = 12.sp)
                     }
                     Icon(Icons.Rounded.Close, null, tint = c.ink, modifier = Modifier.clickable(onClick = onDismiss))
                 }
@@ -281,7 +281,7 @@ fun TaskEditorDialog(
                             ) {
                                 Text("Continue", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                             }
-                        } else {
+                        } else if (currentStep == 2) {
                             var pickingStartTime by remember { mutableStateOf(false) }
                             var pickingEndTime by remember { mutableStateOf(false) }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -366,10 +366,31 @@ fun TaskEditorDialog(
                                         Text(subtask, color = if (index in completedSubtaskIndexes) c.mute else c.ink, fontSize = 12.sp)
                                     }
                                 }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Box(modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(c.card).clickable { scheduleError = null; step = 1 }.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                                        Text("Back", color = c.ink, fontWeight = FontWeight.Bold)
+                                    }
+                                    Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.forest).clickable {
+                                        val start = runCatching { java.time.LocalTime.parse(startTime) }.getOrNull()
+                                        val end = runCatching { java.time.LocalTime.parse(endTime) }.getOrNull()
+                                        if (start == null || end == null || start == end) {
+                                            scheduleError = "Select valid, different start and end times."
+                                        } else {
+                                            scheduleError = null
+                                            step = 3
+                                        }
+                                    }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                                        Text("Continue", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
+                                if (scheduleError != null) Text(scheduleError!!, color = Color(0xFFD9480F), fontSize = 12.sp)
+
+                            }
+                        } else {
                                 Text("Schedule and reminders", color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                                 Text("Repeat", color = c.mute, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf("Never", "Weekdays", "Weekends", "Every day", "Every week", "Every 2 weeks", "Every 3 weeks", "Every month", "Every 2 months", "Every 3 months").forEach { r ->
+                                    listOf("Never", "Weekdays", "Weekends", "Every day", "Every week", "Every 2 weeks", "Every 3 weeks", "Every month", "Every 2 months", "Every 3 months", "Custom").forEach { r ->
                                         val active = repeatRule == r
                                         Text(
                                             r,
@@ -409,7 +430,7 @@ fun TaskEditorDialog(
                                     fontWeight = FontWeight.Bold
                                 )
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf("Off", "At task time", "5 min before", "15 min before", "30 min before", "60 min before").forEach { opt ->
+                                    listOf("Off", "At task time", "5 min before", "15 min before", "30 min before", "60 min before", "Custom").forEach { opt ->
                                         val active = reminder == opt
                                         Text(
                                             opt,
@@ -452,7 +473,7 @@ fun TaskEditorDialog(
                                     Text("Complete automatically", color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     Checkbox(checked = autoComplete, onCheckedChange = { autoComplete = it })
                                 }
-                                if (scheduleError != null) Text(scheduleError!!, color = Color(0xFFD9480F), fontSize = 12.sp)
+
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Box(
                                         modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(c.card).clickable { scheduleError = null; step = 1 }.padding(horizontal = 20.dp, vertical = 14.dp)
@@ -470,21 +491,21 @@ fun TaskEditorDialog(
                                                 .lines()
                                                 .map { it.trim() }
                                                 .filter { it.isNotEmpty() }
-                                            val finalReminder = if (customReminderMin.isNotBlank() && reminder == "Off") {
+                                            val finalReminder = if (customReminderMin.isNotBlank() && reminder == "Custom") {
                                                 "${customReminderMin} min before"
                                             } else {
                                                 reminder
                                             }
                                             val recurrenceType = when (repeatRule) {
                                                 "Every day" -> RecurrenceType.DAILY
-                                                "Weekdays", "Weekends", "Every week", "Every 2 weeks", "Every 3 weeks" -> RecurrenceType.WEEKLY
+                                                "Weekdays", "Weekends", "Every week", "Every 2 weeks", "Every 3 weeks", "Custom" -> RecurrenceType.WEEKLY
                                                 "Every month", "Every 2 months", "Every 3 months" -> RecurrenceType.MONTHLY
                                                 else -> RecurrenceType.NONE
                                             }
                                             val recurrenceWeekdays = when (repeatRule) {
                                                 "Weekdays" -> setOf("Mon", "Tue", "Wed", "Thu", "Fri")
                                                 "Weekends" -> setOf("Sat", "Sun")
-                                                "Every week", "Every 2 weeks", "Every 3 weeks" -> repeatDays.ifEmpty {
+                                                "Every week", "Every 2 weeks", "Every 3 weeks", "Custom" -> repeatDays.ifEmpty {
                                                     setOf(java.time.LocalDate.parse(startDate).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH))
                                                 }
                                                 else -> emptySet()
@@ -526,12 +547,8 @@ fun TaskEditorDialog(
                                         contentAlignment = Alignment.Center
                                     ) { Text("Save task", color = Color.White, fontWeight = FontWeight.ExtraBold) }
                                 }
-                            }
                         }
-                    }
-                }
-            }
-        }
+ }
     }
 }
 
