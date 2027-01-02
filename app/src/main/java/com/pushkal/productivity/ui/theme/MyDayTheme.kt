@@ -100,37 +100,25 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
         MyDayColors(
             forest = when {
                 isBlackAndWhite -> Color(0xFFBDBDBD)
-                isNewTheme -> Color.Black
                 else -> primary
             },
             second = when {
                 isBlackAndWhite -> Color(0xFF777777)
-                isNewTheme -> Color(0xFF151515)
                 else -> secondary
             },
-            paper = when {
-                isDarkBlue || isDarkGreen -> parseHexColor(preset.backgroundHex)
-                isSage -> Color(0xFF18221B)
-                isOlive -> Color(0xFF1C1D12)
-                isBeigeOlive -> Color(0xFF242219)
-                else -> Color.Black
-            },
+            paper = if (isNewTheme) Color.Black else Color.Black,
             card = when {
-                isNewTheme -> Color(0xFF242424)
+                isNewTheme -> secondary
                 isBlackAndWhite -> Color(0xFF2B2B2B)
                 else -> Color(0xFF171717)
             },
             ink = if (isBlackAndWhite) Color(0xFFD0D0D0) else Color(0xFFF5F5F5),
             mute = when {
                 isBlackAndWhite -> Color(0xFF999999)
-                isNewTheme -> Color(0xFFAAAAAA)
+                isNewTheme -> Color(0xFFD0D0D0)
                 else -> Color(0xFFB3B3B3)
             },
-            lime = when {
-                isBlackAndWhite -> Color(0xFFB0B0B0)
-                isNewTheme -> Color.Black
-                else -> accent
-            },
+            lime = if (isBlackAndWhite) Color(0xFFB0B0B0) else accent,
             onAccent = if (isBlackAndWhite) Color(0xFF242424) else Color.White,
             isDark = true
         )
