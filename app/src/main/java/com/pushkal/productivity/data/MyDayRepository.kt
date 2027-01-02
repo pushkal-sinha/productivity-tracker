@@ -270,8 +270,11 @@ object MyDayStoreEngine {
             val occurrenceDay = LocalDate.parse(occurrenceDate)
             val startTime = LocalTime.parse(base.start)
             val endTime = LocalTime.parse(base.end)
-            val storedEndDate = base.endDateIso.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                ?: if (!endTime.isAfter(startTime)) occurrenceDay.plusDays(1) else occurrenceDay
+            val baseStartDate = runCatching { LocalDate.parse(base.dateIso) }.getOrNull() ?: occurrenceDay
+            val baseEndDate = base.endDateIso.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                ?: if (!endTime.isAfter(startTime)) baseStartDate.plusDays(1) else baseStartDate
+            val endDayOffset = ChronoUnit.DAYS.between(baseStartDate, baseEndDate).coerceAtLeast(0L)
+            val storedEndDate = occurrenceDay.plusDays(endDayOffset)
             val isCarryOver = occurrenceDate != dateIso
             val ov = state.occurrenceOverrides[occurrenceKey(base.id, occurrenceDate)]
             val effectiveStart = ov?.startOverride ?: base.start
