@@ -737,13 +737,6 @@ private fun MyDayAppRoot(
                         AppRoute.HOME -> MyDayHomeScreen(
                             days = days,
                             selectedDateIso = selectedDate,
-                            dayNote = storeState.dayNotes[selectedDate].orEmpty(),
-                            onDayNoteChange = { note ->
-                                val updatedNotes = storeState.dayNotes.toMutableMap().apply {
-                                    if (note.isBlank()) remove(selectedDate) else put(selectedDate, note)
-                                }
-                                onUpdateStore(storeState.copy(dayNotes = updatedNotes))
-                            },
                             holidaysForDay = holidaysForSelectedDay,
                             eventsForDay = eventsForSelectedDay,
                             holidayDates = holidayDates,
@@ -850,6 +843,13 @@ private fun MyDayAppRoot(
 
                         AppRoute.CALENDAR -> CalendarScreen(
                             selectedDateIso = selectedDate,
+                            dayNote = storeState.dayNotes[selectedDate].orEmpty(),
+                            onDayNoteChange = { note ->
+                                val updatedNotes = storeState.dayNotes.toMutableMap().apply {
+                                    if (note.isBlank()) remove(selectedDate) else put(selectedDate, note)
+                                }
+                                onUpdateStore(storeState.copy(dayNotes = updatedNotes))
+                            },
                             tasksForDate = { dateIso -> MyDayStoreEngine.tasksForDate(storeState, dateIso) },
                             holidayItems = holidayItems,
                             events = events,
