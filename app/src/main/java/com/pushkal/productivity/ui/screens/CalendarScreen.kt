@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -78,6 +79,8 @@ fun CalendarScreen(
     events: List<EventItem>,
     onSelectDate: (String) -> Unit,
     onOpenDay: (String) -> Unit,
+    onOpenTask: (TaskItem) -> Unit,
+    onRequestDeleteTask: (TaskItem) -> Unit,
     onOpenMarkHolidays: () -> Unit
 ) {
     val c = LocalMyDayColors.current
@@ -213,7 +216,9 @@ fun CalendarScreen(
                     WeekScheduleListView(
                         startDate = selectedDate.minusDays(3),
                         tasks = tasksForWeek,
-                        onOpenDay = onOpenDay
+                        onOpenDay = onOpenDay,
+                        onOpenTask = onOpenTask,
+                        onRequestDeleteTask = onRequestDeleteTask
                     )
                 }
             }
@@ -272,12 +277,20 @@ fun CalendarScreen(
 
             items(selectedDayTasks) { task ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).clickable { onOpenTask(task) },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(task.title, color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Text(task.start, color = c.mute, fontSize = 14.sp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(task.title, color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(task.start, color = c.mute, fontSize = 12.sp)
+                    }
+                    Icon(
+                        Icons.Rounded.DeleteOutline,
+                        contentDescription = "Delete task",
+                        tint = Color(0xFFE05252),
+                        modifier = Modifier.size(30.dp).clickable { onRequestDeleteTask(task) }.padding(5.dp)
+                    )
                 }
                 HorizontalDivider(color = c.card)
             }
@@ -427,7 +440,9 @@ private fun MonthGridView(
 private fun WeekScheduleListView(
     startDate: LocalDate,
     tasks: List<TaskItem>,
-    onOpenDay: (String) -> Unit
+    onOpenDay: (String) -> Unit,
+    onOpenTask: (TaskItem) -> Unit,
+    onRequestDeleteTask: (TaskItem) -> Unit
 ) {
     val c = LocalMyDayColors.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -450,7 +465,8 @@ private fun WeekScheduleListView(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(c.card),
+                                    .background(c.card)
+                                    .clickable { onOpenTask(t) },
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(modifier = Modifier.width(4.dp).height(38.dp).background(categoryColor(t.category)))
@@ -458,7 +474,13 @@ private fun WeekScheduleListView(
                                     "${t.start} ${t.title}",
                                     color = c.ink,
                                     fontSize = 13.sp,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)
+                                )
+                                Icon(
+                                    Icons.Rounded.DeleteOutline,
+                                    contentDescription = "Delete task",
+                                    tint = Color(0xFFE05252),
+                                    modifier = Modifier.size(30.dp).clickable { onRequestDeleteTask(t) }.padding(5.dp)
                                 )
                             }
                         }
