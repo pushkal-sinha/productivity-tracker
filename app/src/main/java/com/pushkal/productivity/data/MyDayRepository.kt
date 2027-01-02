@@ -748,12 +748,21 @@ object MyDayStoreEngine {
         )
     }
 
+    fun validateDowntimeDateTime(dateIso: String, fullDay: Boolean, startTime: String, duration: String): String? {
+        if (runCatching { LocalDate.parse(dateIso.trim()) }.isFailure) return "Enter a valid downtime date."
+        if (fullDay) return null
+        if (parseTime24(startTime) == null) return "Enter a valid downtime start time."
+        val match = Regex("""(?i)^\s*(?:(\d+)\s*h(?:ours?)?)?\s*(?:(\d+)\s*m(?:in(?:utes?)?)?)?\s*$""").matchEntire(duration)
+            ?: return "Enter a valid duration, e.g. 1 h or 30 min."
+        val hours = match.groupValues[1].ifEmpty { "0" }.toIntOrNull() ?: return "Invalid duration."
+        val minutes = match.groupValues[2].ifEmpty { "0" }.toIntOrNull() ?: return "Invalid duration."
+        if (hours > 24 || minutes > 1440 || hours * 60 + minutes !in 1..1440) return "Duration must be between 1 minute and 24 hours."
+        return null
+    }
+
     fun upsertDowntime(state: MyDayStoreState, item: DowntimeItem): Result<MyDayStoreState> {
-        if (runCatching { LocalDate.parse(item.dateIso) }.isFailure) {
-            return Result.failure(IllegalArgumentException("Downtime date is required."))
-        }
-        if (!item.fullDay && parseTime24(item.startTime) == null) {
-            return Result.failure(IllegalArgumentException("Enter a valid downtime start time."))
+        validateDowntimeDateTime(item.dateIso, item.fullDay, item.startTime, item.durationLabel)?.let {
+            return Result.failure(IllegalArgumentException(it))
         }
         val isLinkedCategory = item.kind == "Movie or show" || item.kind == "Reading"
         val effectiveTitle = item.name.trim().ifBlank { item.linkedItemSnapshotTitle.orEmpty() }
