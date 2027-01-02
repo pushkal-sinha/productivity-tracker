@@ -73,6 +73,8 @@ object MyDayPersistence {
             val parts = rawPrefs.split("|")
             AppPreferences(
                 themeIndex = parts.getOrNull(0)?.toIntOrNull() ?: 1,
+                lightThemeIndex = parts.getOrNull(9)?.toIntOrNull() ?: parts.getOrNull(0)?.toIntOrNull() ?: 1,
+                darkThemeIndex = parts.getOrNull(10)?.toIntOrNull() ?: parts.getOrNull(0)?.toIntOrNull() ?: 1,
                 colourMode = parts.getOrNull(1) ?: "light",
                 userName = parts.getOrNull(2) ?: "Pushkal",
                 regionCode = parts.getOrNull(3) ?: "IN",
@@ -151,7 +153,9 @@ object MyDayPersistence {
             p.notificationsExplanationShown,
             p.notificationsPermissionGranted,
             p.appLockEnabled,
-            p.biometricAuthEnabled
+            p.biometricAuthEnabled,
+            p.lightThemeIndex,
+            p.darkThemeIndex
         ).joinToString("|")
 
         val tasksEncoded = state.tasks.joinToString("\n") { t ->
