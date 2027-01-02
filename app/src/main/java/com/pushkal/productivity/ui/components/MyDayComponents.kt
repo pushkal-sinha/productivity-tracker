@@ -62,30 +62,37 @@ import com.pushkal.productivity.ui.theme.LocalMyDayColors
 import kotlin.math.abs
 
 private val BuiltInCategoryColors = mapOf(
-    "Work" to Color(0xFF1C7ED6),
-    "Team" to Color(0xFF1C7ED6),
-    "Product" to Color(0xFF1C7ED6),
-    "Learning" to Color(0xFF8E44D6),
-    "Personal" to Color(0xFF8E44D6),
-    "Health" to Color(0xFF0C9B9B),
-    "Finance" to Color(0xFF2B8A3E),
-    "Errands" to Color(0xFFD9480F),
-    "Creative" to Color(0xFFC2255C),
-    "Home" to Color(0xFF5F3DC4),
-    "Social" to Color(0xFF0B7285),
-    "Custom" to Color(0xFF868E96)
+    "Work" to Color(0xFF2878D0),
+    "Team" to Color(0xFF0D9488),
+    "Product" to Color(0xFF5263C7),
+    "Learning" to Color(0xFF8655C7),
+    "Personal" to Color(0xFFE07845),
+    "Health" to Color(0xFF269B70),
+    "Finance" to Color(0xFFB18420),
+    "Errands" to Color(0xFFD45B32),
+    "Creative" to Color(0xFFC34F91),
+    "Home" to Color(0xFF98704D),
+    "Social" to Color(0xFF168DA8),
+    "Custom" to Color(0xFF788493)
 )
 
 private val CustomCategoryPalette = listOf(
-    Color(0xFF1C7ED6),
-    Color(0xFF8E44D6),
-    Color(0xFF0C9B9B),
-    Color(0xFF2B8A3E),
-    Color(0xFFD9480F),
-    Color(0xFFC2255C),
-    Color(0xFF5F3DC4),
-    Color(0xFF0B7285),
-    Color(0xFF7048E8)
+    Color(0xFF2878D0),
+    Color(0xFF8655C7),
+    Color(0xFF0D9488),
+    Color(0xFF269B70),
+    Color(0xFFD45B32),
+    Color(0xFFC34F91),
+    Color(0xFF5263C7),
+    Color(0xFF168DA8),
+    Color(0xFFB18420),
+    Color(0xFF98704D),
+    Color(0xFF6B8E23),
+    Color(0xFFB65C9A),
+    Color(0xFF477D9E),
+    Color(0xFF9B6AC6),
+    Color(0xFFCC7953),
+    Color(0xFF657A91)
 )
 
 val DefaultTaskCategories = listOf(
