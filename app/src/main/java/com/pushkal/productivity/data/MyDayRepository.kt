@@ -812,7 +812,7 @@ object MyDayStoreEngine {
         return null
     }
 
-    fun upsertDowntime(state: MyDayStoreState, item: DowntimeItem): Result<MyDayStoreState> {
+    fun upsertDowntime(originalState: MyDayStoreState, item: DowntimeItem): Result<MyDayStoreState> {
         validateDowntimeDateTime(item.dateIso, item.fullDay, item.startTime, item.durationLabel)?.let {
             return Result.failure(IllegalArgumentException(it))
         }
@@ -832,11 +832,30 @@ object MyDayStoreEngine {
         }
 
         val now = nowIso()
+        // A typed media title is also added to its library, unless it already exists.
+        val movie = if (item.kind == "Movie or show") {
+            originalState.movies.firstOrNull { it.id == item.linkedItemId }
+                ?: originalState.movies.firstOrNull { it.title.trim().equals(effectiveTitle, ignoreCase = true) }
+                ?: WatchlistItem(
+                    id = newId("movie"), title = effectiveTitle, mediaType = "Movie",
+                    genre = "", year = "", notes = "", status = "To Watch"
+                )
+        } else null
+        val book = if (item.kind == "Reading") {
+            originalState.books.firstOrNull { it.id == item.linkedItemId }
+                ?: originalState.books.firstOrNull { it.title.trim().equals(effectiveTitle, ignoreCase = true) }
+                ?: BookItem(id = newId("book"), title = effectiveTitle, author = "", genre = "", status = "To Read")
+        } else null
+        val state = originalState.copy(
+            movies = if (movie != null && originalState.movies.none { it.id == movie.id }) originalState.movies + movie else originalState.movies,
+            books = if (book != null && originalState.books.none { it.id == book.id }) originalState.books + book else originalState.books
+        )
         val existing = state.downtime.firstOrNull { it.id == item.id }
         val movedToFuture = existing != null && existing.dateIso < item.dateIso
         val saved = item.copy(
             name = effectiveTitle,
-            linkedItemId = if (isLinkedCategory) item.linkedItemId else null,
+            linkedItemId = movie?.id ?: book?.id,
+            linkedItemSnapshotTitle = if (isLinkedCategory) effectiveTitle else null,
             isDone = if (movedToFuture) false else item.isDone,
             doneAtIso = if (movedToFuture) null else if (item.isDone) (existing?.doneAtIso ?: now) else null,
             createdAtIso = existing?.createdAtIso ?: now,
