@@ -1263,9 +1263,9 @@ private fun FocusTimeBadge(start: String, end: String, isDone: Boolean) {
         }
     }
     val progress = elapsedFillFraction(start, end, isDone, now)
-    Box(Modifier.clip(RoundedCornerShape(9.dp)).background(c.onAccent.copy(alpha = 0.16f))) {
+    Box(Modifier.clip(RoundedCornerShape(9.dp)).background(Color(0xFFE5E5E5))) {
         Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(c.lime))
-        Text("$start – $end", color = c.onAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+        Text("$start – $end", color = Color(0xFF17211B), fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
     }
 }
