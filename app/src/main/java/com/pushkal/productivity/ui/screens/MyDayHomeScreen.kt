@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
@@ -135,6 +136,8 @@ private fun resolveTaskArtBucket(title: String, category: String): TaskArtBucket
 fun MyDayHomeScreen(
     days: List<UiDayItem>,
     selectedDateIso: String,
+    dayNote: String = "",
+    onDayNoteChange: (String) -> Unit = {},
     holidaysForDay: List<HolidayItem>,
     eventsForDay: List<EventItem>,
     holidayDates: Set<String>,
@@ -649,6 +652,30 @@ fun MyDayHomeScreen(
             contentPadding = PaddingValues(top = 16.dp, bottom = 152.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            item(key = "day_note_$selectedDateIso") {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    color = c.card,
+                    tonalElevation = 1.dp
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Notes for the day", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        OutlinedTextField(
+                            value = dayNote,
+                            onValueChange = onDayNoteChange,
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Capture thoughts, reminders, or anything you want to remember…") },
+                            minLines = 3,
+                            maxLines = 6,
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                    }
+                }
+            }
             // Restore the original compact downtime badge strip above the timeline.
             // The same downtime entries also appear at their scheduled positions below.
             val sortedDowntime = upcomingDowntime.sortedBy { scheduleMinute(it.start) }
