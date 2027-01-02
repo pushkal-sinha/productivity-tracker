@@ -60,6 +60,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -162,6 +163,7 @@ fun MyDayHomeScreen(
     onToggleTask: (String) -> Unit,
     onMoveTask: (Int, Int) -> Unit,
     onAddInGap: (String) -> Unit,
+    focusTaskId: String? = null,
     onOpenTask: (TaskItem) -> Unit,
     onRequestDeleteTask: (TaskItem) -> Unit = {}
 ) {
@@ -170,6 +172,14 @@ fun MyDayHomeScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+
+    LaunchedEffect(focusTaskId, tasks, upcomingDowntime.size) {
+        val targetIndex = tasks.indexOfFirst { it.id == focusTaskId }
+        if (focusTaskId != null && targetIndex >= 0) {
+            val headerItems = if (upcomingDowntime.isNotEmpty()) 1 else 0
+            listState.animateScrollToItem(targetIndex + headerItems)
+        }
+    }
 
     val maxCollapsePx = with(density) { 180.dp.toPx() }
     var collapseOffsetPx by remember { mutableFloatStateOf(0f) }
@@ -747,9 +757,10 @@ fun MyDayHomeScreen(
                         modifier = Modifier
                             .width(34.dp)
                             .height(58.dp)
+                            .shadow(if (focusTaskId == row.id) 14.dp else 0.dp, CircleShape, ambientColor = accent.copy(alpha = 0.75f), spotColor = accent.copy(alpha = 0.75f))
                             .clip(CircleShape)
-                            .background(accent.copy(alpha = 0.14f))
-                            .border(2.dp, accent, CircleShape),
+                            .background(accent.copy(alpha = if (focusTaskId == row.id) 0.28f else 0.14f))
+                            .border(if (focusTaskId == row.id) 3.dp else 2.dp, accent, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
