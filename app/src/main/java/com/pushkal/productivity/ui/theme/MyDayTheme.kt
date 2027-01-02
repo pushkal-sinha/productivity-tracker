@@ -28,19 +28,19 @@ data class ThemePreset(
 )
 
 val MyDayThemes = listOf(
-    ThemePreset("Forest", "#174B3A", "#246B52", "#F5F7F6", "#8FBF45"),
-    ThemePreset("Blue", "#1C7ED6", "#1864AB", "#F4F7FA", "#1C7ED6"),
-    ThemePreset("Purple", "#7040A8", "#563080", "#F7F5FA", "#8E44D6"),
-    ThemePreset("Teal", "#087F8C", "#06636D", "#F3F8F8", "#0C9B9B"),
-    ThemePreset("Crimson", "#B4233A", "#861B2C", "#FAF5F6", "#DC143C"),
-    ThemePreset("Maroon", "#681C32", "#8B304A", "#F8F3F4", "#C66A7B"),
-    ThemePreset("Burgundy", "#542238", "#79334F", "#F8F3F5", "#B65C7A"),
-    ThemePreset("Coffee", "#5C4033", "#795548", "#F7F3EF", "#C08A5B"),
-    ThemePreset("Mocha", "#49352B", "#80624F", "#F6F2EE", "#B78B68"),
-    ThemePreset("Terracotta", "#A64B35", "#C26448", "#FAF4F1", "#D58A62"),
-    ThemePreset("Olive", "#59632B", "#78823B", "#F6F6F0", "#A4A85A"),
-    ThemePreset("Slate", "#34465A", "#52677D", "#F3F5F7", "#6F91B5"),
-    ThemePreset("Midnight", "#0A1A2F", "#1D4ED8", "#F4F6F9", "#0D9488")
+    ThemePreset("Forest", "#103B2C", "#19513D", "#F5F7F6", "#8FBF45"),
+    ThemePreset("Blue", "#155FA8", "#124C85", "#F4F7FA", "#155FA8"),
+    ThemePreset("Purple", "#583184", "#40225F", "#F7F5FA", "#8E44D6"),
+    ThemePreset("Teal", "#06616C", "#054B53", "#F3F8F8", "#0C9B9B"),
+    ThemePreset("Crimson", "#8C1B2D", "#681422", "#FAF5F6", "#DC143C"),
+    ThemePreset("Maroon", "#501426", "#692338", "#F8F3F4", "#C66A7B"),
+    ThemePreset("Burgundy", "#40192A", "#59253A", "#F8F3F5", "#B65C7A"),
+    ThemePreset("Coffee", "#473025", "#5B3E34", "#F7F3EF", "#C08A5B"),
+    ThemePreset("Mocha", "#38271F", "#604838", "#F6F2EE", "#B78B68"),
+    ThemePreset("Terracotta", "#803925", "#944A35", "#FAF4F1", "#D58A62"),
+    ThemePreset("Olive", "#424A1F", "#596128", "#F6F6F0", "#A4A85A"),
+    ThemePreset("Slate", "#283748", "#3D4D60", "#F3F5F7", "#6F91B5"),
+    ThemePreset("Midnight", "#0A1A2F", "#173CA8", "#F4F6F9", "#0D9488")
 )
 
 @Immutable
