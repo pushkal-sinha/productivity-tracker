@@ -665,8 +665,6 @@ private fun MyDayAppRoot(
                             scorePercent = if (tasks.isEmpty()) 0f else (doneCount.toFloat() / tasks.size) * 100f,
                             tasksRingText = "$doneCount/${tasks.size}",
                             tasksRingPercent = if (tasks.isEmpty()) 0f else (doneCount.toFloat() / tasks.size) * 100f,
-                            habitsRingText = "0/0",
-                            habitsRingPercent = 0f,
                             last7Summary = "Selected day: $doneCount of ${tasks.size} done",
                             hoursSummary = "${tasks.size} scheduled occurrences",
                             hoursFraction = if (tasks.isEmpty()) 0f else doneCount.toFloat() / tasks.size,
