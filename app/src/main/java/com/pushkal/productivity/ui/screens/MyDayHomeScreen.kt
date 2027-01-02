@@ -802,7 +802,9 @@ fun MyDayHomeScreen(
                         modifier = Modifier.width(44.dp)
                     )
 
-                    val fillTarget = elapsedFillFraction(row.start, row.end, row.isDone)
+                    val fillTarget = if (selectedDateIso == java.time.LocalDate.now().toString()) {
+                        elapsedFillFraction(row.start, row.end, row.isDone)
+                    } else if (row.isDone) 1f else 0f
                     val animatedFill by animateFloatAsState(
                         targetValue = fillTarget,
                         animationSpec = tween(durationMillis = 420),
