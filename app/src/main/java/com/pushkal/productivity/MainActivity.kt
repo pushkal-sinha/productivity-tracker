@@ -318,6 +318,7 @@ private fun MyDayAppRoot(
     var deleteMovieId by remember { mutableStateOf<String?>(null) }
     var deleteBookId by remember { mutableStateOf<String?>(null) }
     var pendingScopeTask by remember { mutableStateOf<TaskItem?>(null) }
+    var taskEditScope by remember { mutableStateOf<EditScope?>(null) }
     var pendingDeleteScopeTask by remember { mutableStateOf<TaskItem?>(null) }
     var pendingOverlapDowntime by remember { mutableStateOf<DowntimeItem?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -772,7 +773,7 @@ private fun MyDayAppRoot(
                                 val occurrenceEnd = occurrenceOverride?.endDateOverride
                                     ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                                     ?: occurrenceStart.plusDays(durationDays)
-                                editingTask = task.copy(
+                                val preparedTask = task.copy(
                                     dateIso = occurrenceStart.toString(),
                                     endDateIso = occurrenceEnd.toString(),
                                     start = occurrenceOverride?.startOverride ?: baseTask.start,
@@ -786,8 +787,14 @@ private fun MyDayAppRoot(
                                     reminderLabel = occurrenceOverride?.reminderLabelOverride ?: task.reminderLabel,
                                     reminderEnabled = occurrenceOverride?.reminderEnabledOverride ?: task.reminderEnabled
                                 )
-                                taskEditorStartTime = occurrenceOverride?.startOverride ?: baseTask.start
-                                showTaskEditor = true
+                                taskEditorStartTime = preparedTask.start
+                                if (preparedTask.recurrence.type != RecurrenceType.NONE) {
+                                    pendingScopeTask = preparedTask
+                                } else {
+                                    editingTask = preparedTask
+                                    taskEditScope = null
+                                    showTaskEditor = true
+                                }
                             },
                             onRequestDeleteTask = { task -> deleteTaskCandidate = task }
                         )
@@ -1168,16 +1175,14 @@ private fun MyDayAppRoot(
             onDismiss = { showTaskEditor = false; editingTask = null },
             onSave = { savedTask ->
                 val isRecurringEdit = editingTask != null && editingTask?.recurrence?.type != RecurrenceType.NONE
-                if (isRecurringEdit) {
-                    pendingScopeTask = savedTask
-                } else {
-                    MyDayStoreEngine.upsertTask(storeState, savedTask, EditScope.THIS_AND_FUTURE).onSuccess { next ->
-                        onUpdateStore(next)
-                        showTaskEditor = false
-                        editingTask = null
-                    }.onFailure { err ->
-                        statusMessage = err.message ?: "Unable to save task."
-                    }
+                val selectedScope = if (isRecurringEdit) taskEditScope ?: EditScope.THIS_OCCURRENCE else EditScope.THIS_AND_FUTURE
+                MyDayStoreEngine.upsertTask(storeState, savedTask, selectedScope).onSuccess { next ->
+                    onUpdateStore(next)
+                    showTaskEditor = false
+                    editingTask = null
+                    taskEditScope = null
+                }.onFailure { err ->
+                    statusMessage = err.message ?: "Unable to save task."
                 }
             }
         )
@@ -1362,24 +1367,22 @@ private fun MyDayAppRoot(
         AlertDialog(
             onDismissRequest = { pendingScopeTask = null },
             title = { Text("Edit recurring task", fontWeight = FontWeight.ExtraBold) },
-            text = { Text("Apply these changes to every occurrence in the series, or only to ${scopedTask.dateIso}?") },
+            text = { Text("Do you want to edit the entire series or only the occurrence on ${scopedTask.dateIso}?") },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = {
-                        MyDayStoreEngine.upsertTask(storeState, scopedTask, EditScope.THIS_OCCURRENCE).onSuccess { next ->
-                            onUpdateStore(next)
-                            pendingScopeTask = null
-                            showTaskEditor = false
-                            editingTask = null
-                        }.onFailure { err -> statusMessage = err.message ?: "Unable to save this occurrence." }
+                        editingTask = scopedTask
+                        taskEditScope = EditScope.THIS_OCCURRENCE
+                        taskEditorStartTime = scopedTask.start
+                        pendingScopeTask = null
+                        showTaskEditor = true
                     }) { Text("This occurrence") }
                     TextButton(onClick = {
-                        MyDayStoreEngine.upsertTask(storeState, scopedTask, EditScope.ENTIRE_SERIES).onSuccess { next ->
-                            onUpdateStore(next)
-                            pendingScopeTask = null
-                            showTaskEditor = false
-                            editingTask = null
-                        }.onFailure { err -> statusMessage = err.message ?: "Unable to save the series." }
+                        editingTask = scopedTask
+                        taskEditScope = EditScope.ENTIRE_SERIES
+                        taskEditorStartTime = scopedTask.start
+                        pendingScopeTask = null
+                        showTaskEditor = true
                     }) { Text("Entire series") }
                 }
             },
