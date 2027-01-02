@@ -64,6 +64,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -108,6 +109,7 @@ import com.pushkal.productivity.ui.model.UiDeadlineRow
 import com.pushkal.productivity.ui.model.UiDowntimePreview
 import com.pushkal.productivity.ui.theme.LocalMyDayColors
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
@@ -172,6 +174,7 @@ fun MyDayHomeScreen(
     val overdueAmber = Color(0xFFF08C00)
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    var glowingTaskId by remember { mutableStateOf<String?>(null) }
     val density = LocalDensity.current
 
     LaunchedEffect(focusTaskId, focusTaskRequest, tasks, upcomingDowntime.size) {
@@ -179,6 +182,11 @@ fun MyDayHomeScreen(
         if (focusTaskId != null && targetIndex >= 0) {
             val headerItems = if (upcomingDowntime.isNotEmpty()) 1 else 0
             listState.animateScrollToItem(targetIndex + headerItems)
+            glowingTaskId = focusTaskId
+            delay(1_600)
+            if (glowingTaskId == focusTaskId) glowingTaskId = null
+        } else {
+            glowingTaskId = null
         }
     }
 
@@ -754,13 +762,22 @@ fun MyDayHomeScreen(
                         animationSpec = tween(durationMillis = 420),
                         label = "capsuleElapsedFill"
                     )
+                    val isHighlighted = glowingTaskId == row.id
                     Box(
                         modifier = Modifier
                             .width(34.dp)
                             .height(58.dp)
+                            .then(
+                                if (isHighlighted) Modifier.shadow(
+                                    8.dp,
+                                    CircleShape,
+                                    ambientColor = accent.copy(alpha = 0.42f),
+                                    spotColor = accent.copy(alpha = 0.42f)
+                                ) else Modifier
+                            )
                             .clip(CircleShape)
-                            .background(accent.copy(alpha = 0.14f))
-                            .border(2.dp, accent.copy(alpha = 0.9f), CircleShape)
+                            .background(accent.copy(alpha = if (isHighlighted) 0.24f else 0.14f))
+                            .border(if (isHighlighted) 2.5.dp else 2.dp, accent, CircleShape)
                             .clickable { onOpenTask(row) },
                         contentAlignment = Alignment.Center
                     ) {
