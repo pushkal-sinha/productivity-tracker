@@ -720,6 +720,7 @@ private val DowntimeCategories = listOf(
     "Other"
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlanDowntimeDialog(
     initialDateIso: String,
