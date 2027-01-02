@@ -415,8 +415,6 @@ fun MyDayHomeScreen(
                         Column(
                             modifier = Modifier.fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 5.dp)
-                                .clip(RoundedCornerShape(20.dp))
-.background(if (c.isDark) c.forest else c.forest.copy(alpha = 0.10f))
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -451,8 +449,6 @@ fun MyDayHomeScreen(
                             },
                             modifier = Modifier.fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 5.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(if (c.isDark) c.forest else c.forest.copy(alpha = 0.10f))
                                 .pointerInput(displayedFocusTask.id, orderedFocusTasks.size) {
                                     var drag = 0f
                                     detectHorizontalDragGestures(
