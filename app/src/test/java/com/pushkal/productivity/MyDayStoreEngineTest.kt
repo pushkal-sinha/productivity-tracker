@@ -200,7 +200,7 @@ class MyDayStoreEngineTest {
 
     @Test
     fun automationApprovalIsIdempotent() {
-        val parent = TaskItem("p1", "Parent", "2027-01-02", "", "09:00", "10:00", "1 h", "Work", isDone = false)
+        val parent = TaskItem(id = "p1", title = "Parent", dateIso = "2027-01-02", start = "09:00", end = "10:00", durationLabel = "1 h", category = "Work", isDone = false)
         val child = TaskItem(
             id = "c1",
             title = "Child",
@@ -232,8 +232,8 @@ class MyDayStoreEngineTest {
 
     @Test
     fun workbookMergeWorkbookWinsOnMatchingId() {
-        val local = TaskItem("1", "Local", "2027-01-02", "", "09:00", "10:00", "1 h", "Work", isDone = false)
-        val wb = TaskItem("1", "Workbook Title", "2027-01-02", "", "09:00", "10:00", "1 h", "Work", isDone = true)
+        val local = TaskItem(id = "1", title = "Local", dateIso = "2027-01-02", start = "09:00", end = "10:00", durationLabel = "1 h", category = "Work", isDone = false)
+        val wb = TaskItem(id = "1", title = "Workbook Title", dateIso = "2027-01-02", start = "09:00", end = "10:00", durationLabel = "1 h", category = "Work", isDone = true)
         val s0 = MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(local))
         val s1 = MyDayStoreEngine.mergeWorkbookSnapshot(s0, listOf(wb), emptyList(), emptyList()).getOrThrow()
         assertEquals("Workbook Title", s1.tasks.first().title)
