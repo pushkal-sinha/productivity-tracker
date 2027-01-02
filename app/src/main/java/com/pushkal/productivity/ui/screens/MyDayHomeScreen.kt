@@ -178,9 +178,8 @@ fun MyDayHomeScreen(
     var glowingTaskId by remember { mutableStateOf<String?>(null) }
     var focusCardTransitionDirection by remember { mutableStateOf(1) }
     val density = LocalDensity.current
-    val orderedFocusTasks = remember(tasks) {
-        tasks.sortedBy { runCatching { LocalTime.parse(it.start) }.getOrDefault(LocalTime.MAX) }
-    }
+    // The caller supplies tasks in the configured schedule's chronological order.
+    val orderedFocusTasks = remember(tasks) { tasks }
     var focusCardTaskId by remember(selectedDateIso) { mutableStateOf(focusTask?.id) }
     val focusCardIndex = orderedFocusTasks.indexOfFirst { it.id == focusCardTaskId }
         .takeIf { it >= 0 } ?: orderedFocusTasks.indexOfFirst { it.id == focusTask?.id }.coerceAtLeast(0)
@@ -1349,7 +1348,7 @@ private fun gapMinutesBetween(prevEnd: String, nextStart: String): Int {
     val endT = parseHhMm(prevEnd) ?: return 0
     val startT = parseHhMm(nextStart) ?: return 0
     val diff = ChronoUnit.MINUTES.between(endT, startT).toInt()
-    return if (diff > 0) diff else 0
+    return if (diff >= 0) diff else if (endT.hour == 23 && endT.minute == 59) startT.toSecondOfDay() / 60 + 1 else 0
 }
 
 private fun elapsedFillFraction(start: String, end: String, isDone: Boolean, now: LocalTime = LocalTime.now()): Float {
