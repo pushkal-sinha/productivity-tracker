@@ -283,7 +283,8 @@ data class UiDowntimePreview(
     val id: String,
     val title: String,
     val subtitle: String,
-    val isBook: Boolean
+    val isBook: Boolean,
+    val start: String = "00:00"
 )
 
 data class UiCategoryBar(
