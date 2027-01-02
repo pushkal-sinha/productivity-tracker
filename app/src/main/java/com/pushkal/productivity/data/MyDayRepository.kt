@@ -819,7 +819,24 @@ object MyDayStoreEngine {
             version = (existing?.version ?: 0) + 1
         )
         if (existing != null) {
-            val updated = state.downtime.map { if (it.id == saved.id) saved else it }
+            val updated = state.downtime.map { current ->
+                when {
+                    current.id == saved.id -> saved
+                    current.recurrenceSeriesId == saved.id -> current.copy(
+                        kind = saved.kind,
+                        name = saved.name,
+                        fullDay = saved.fullDay,
+                        startTime = saved.startTime,
+                        durationLabel = saved.durationLabel,
+                        notes = saved.notes,
+                        linkedItemId = saved.linkedItemId,
+                        linkedItemSnapshotTitle = saved.linkedItemSnapshotTitle,
+                        updatedAtIso = now,
+                        version = current.version + 1
+                    )
+                    else -> current
+                }
+            }
             return Result.success(state.copy(downtime = updated))
         }
 
