@@ -867,6 +867,14 @@ fun PlanDowntimeDialog(
                                     errorText = if (isLinkedKind) "Select a movie/book or enter a title." else "Plan title is required."
                                     return@clickable
                                 }
+                                val validationError = com.pushkal.productivity.data.MyDayStoreEngine.validateDowntimeDateTime(
+                                    dateIso, fullDay, startTime, durationLabel
+                                )
+                                if (validationError != null) {
+                                    errorText = validationError
+                                    return@clickable
+                                }
+                                errorText = null
                                 onSave(
                                     DowntimeItem(
                                         id = editingItem?.id ?: com.pushkal.productivity.data.MyDayStoreEngine.newId("dt"),
