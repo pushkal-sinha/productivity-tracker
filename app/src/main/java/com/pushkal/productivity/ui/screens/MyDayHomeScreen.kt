@@ -146,8 +146,6 @@ fun MyDayHomeScreen(
     scorePercent: Float,
     tasksRingText: String,
     tasksRingPercent: Float,
-    habitsRingText: String,
-    habitsRingPercent: Float,
     last7Summary: String,
     hoursSummary: String,
     hoursFraction: Float,
@@ -849,7 +847,6 @@ fun MyDayHomeScreen(
                 ) {
                     BareRingStat(scoreText, "Score", scorePercent, c.second)
                     BareRingStat(tasksRingText, "Tasks", tasksRingPercent, c.forest)
-                    BareRingStat(habitsRingText, "Habits", habitsRingPercent, c.lime)
                 }
             }
 
