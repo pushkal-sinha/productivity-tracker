@@ -135,7 +135,11 @@ class MyDayStoreEngineTest {
             category = "Work",
             recurrence = RecurrenceRule(type = RecurrenceType.DAILY)
         )
-        val state = MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(task))
+        val state = MyDayStoreEngine.initialEmptyState().copy(
+            tasks = listOf(task),
+            holidays = listOf(com.pushkal.productivity.ui.model.HolidayItem("2027-01-03", "Public Holiday", "Public"))
+        )
+        assertTrue(MyDayStoreEngine.tasksForDate(state, "2027-01-03").isEmpty())
         val edited = MyDayStoreEngine.upsertTask(
             state,
             task.copy(dateIso = "2027-01-03", occursOnHoliday = true),
