@@ -177,6 +177,11 @@ fun MyDayHomeScreen(
     val scope = rememberCoroutineScope()
     var glowingTaskId by remember { mutableStateOf<String?>(null) }
     val density = LocalDensity.current
+    val orderedFocusTasks = remember(tasks) { tasks.sortedBy { it.start } }
+    var focusCardIndex by remember(selectedDateIso, orderedFocusTasks, focusTask?.id) {
+        mutableIntStateOf(orderedFocusTasks.indexOfFirst { it.id == focusTask?.id }.coerceAtLeast(0))
+    }
+    val displayedFocusTask = orderedFocusTasks.getOrNull(focusCardIndex) ?: focusTask
 
     LaunchedEffect(focusTaskId, focusTaskRequest, tasks, upcomingDowntime.size) {
         val targetIndex = tasks.indexOfFirst { it.id == focusTaskId }
@@ -427,13 +432,28 @@ fun MyDayHomeScreen(
                                 }
                             }
                         }
-                    } else if (focusTask != null) {
+                    } else if (displayedFocusTask != null) {
                         Column(
                             modifier = Modifier.fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 5.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(c.forest.copy(alpha = 0.10f))
-                                .clickable { onOpenTask(focusTask) }
+                                .pointerInput(displayedFocusTask.id, orderedFocusTasks.size) {
+                                    var drag = 0f
+                                    detectHorizontalDragGestures(
+                                        onHorizontalDrag = { change, amount ->
+                                            change.consume()
+                                            drag += amount
+                                        },
+                                        onDragEnd = {
+                                            if (drag <= -48f && focusCardIndex < orderedFocusTasks.lastIndex) focusCardIndex++
+                                            else if (drag >= 48f && focusCardIndex > 0) focusCardIndex--
+                                            drag = 0f
+                                        },
+                                        onDragCancel = { drag = 0f }
+                                    )
+                                }
+                                .clickable { onOpenTask(displayedFocusTask) }
                                 .padding(horizontal = 16.dp, vertical = 9.dp),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
@@ -448,28 +468,28 @@ fun MyDayHomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                AnimatedFocusTaskArt(focusTask.title, focusTask.category,
+                                AnimatedFocusTaskArt(displayedFocusTask.title, displayedFocusTask.category,
                                     Modifier.size(width = 84.dp, height = 60.dp)
                                         .clip(RoundedCornerShape(14.dp)).background(c.forest))
-                                Text(focusTask.title, modifier = Modifier.weight(1f), color = c.onAccent, fontSize = 21.sp,
+                                Text(displayedFocusTask.title, modifier = Modifier.weight(1f), color = c.onAccent, fontSize = 21.sp,
                                     fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Box(
                                     Modifier.size(40.dp).clip(CircleShape)
                                         .background(c.onAccent.copy(alpha = 0.18f))
                                         .border(1.dp, c.onAccent.copy(alpha = 0.65f), CircleShape)
-                                        .clickable { onToggleTask(focusTask) },
+                                        .clickable { onToggleTask(displayedFocusTask) },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Rounded.Check, contentDescription = if (focusTask.isDone) "Mark incomplete" else "Mark complete",
+                                    Icon(Icons.Rounded.Check, contentDescription = if (displayedFocusTask.isDone) "Mark incomplete" else "Mark complete",
                                         tint = c.onAccent, modifier = Modifier.size(22.dp))
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                PillTag(if (focusTask.isDone) "Completed" else "Pending",
+                                PillTag(if (displayedFocusTask.isDone) "Completed" else "Pending",
                                     bg = c.lime, fg = c.onAccent, bold = true)
-                                PillTag("${focusTask.start} – ${focusTask.end}",
+                                PillTag("${displayedFocusTask.start} – ${displayedFocusTask.end}",
                                     bg = c.onAccent.copy(alpha = 0.16f), fg = c.onAccent)
-                                PillTag(focusTask.category, bg = c.onAccent.copy(alpha = 0.16f), fg = c.onAccent)
+                                PillTag(displayedFocusTask.category, bg = c.onAccent.copy(alpha = 0.16f), fg = c.onAccent)
                             }
                         }
                     }
@@ -499,7 +519,7 @@ fun MyDayHomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (totalCount > 0 && doneCount >= totalCount) "All tasks complete!" else if (focusTask != null) "Focus · ${focusTask.title} (${focusTask.start})" else "My Day",
+                            text = if (totalCount > 0 && doneCount >= totalCount) "All tasks complete!" else if (displayedFocusTask != null) "Focus · ${displayedFocusTask.title} (${displayedFocusTask.start})" else "My Day",
                             color = Color.White,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
