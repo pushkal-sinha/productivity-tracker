@@ -1178,6 +1178,9 @@ fun PlanDowntimeDialog(
                                 onSave(
                                     DowntimeItem(
                                         id = editingItem?.id ?: com.pushkal.productivity.data.MyDayStoreEngine.newId("dt"),
+                                        recurrenceSeriesId = editingItem?.recurrenceSeriesId,
+                                        isDone = editingItem?.isDone ?: false,
+                                        doneAtIso = editingItem?.doneAtIso,
                                         kind = kind,
                                         name = effectiveTitle,
                                         dateIso = dateIso.trim(),
@@ -1191,7 +1194,7 @@ fun PlanDowntimeDialog(
                                             type = repeatType,
                                             interval = interval,
                                             weekdays = if (repeatType == RecurrenceType.WEEKLY) repeatWeekdays else emptySet(),
-                                            endDateIso = if (editingItem != null) editingItem.recurrence.endDateIso else if (repeatType != RecurrenceType.NONE) repeatEndDate else ""
+                                            endDateIso = if (repeatType != RecurrenceType.NONE) repeatEndDate else ""
                                         )
                                     )
                                 )
