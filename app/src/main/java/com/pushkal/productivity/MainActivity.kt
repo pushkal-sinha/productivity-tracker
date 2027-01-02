@@ -80,6 +80,7 @@ import com.pushkal.productivity.ui.model.EventItem
 import com.pushkal.productivity.ui.model.GoalItem
 import com.pushkal.productivity.ui.model.HolidayItem
 import com.pushkal.productivity.ui.model.MyDayStoreState
+import com.pushkal.productivity.ui.model.OccurrenceOverride
 import com.pushkal.productivity.ui.model.RecurrenceType
 import com.pushkal.productivity.ui.model.StoreStatus
 import com.pushkal.productivity.ui.model.TaskItem
@@ -1066,12 +1067,33 @@ private fun MyDayAppRoot(
     if (showHolidaysDialog) {
         MarkHolidaysDialog(
             initialDateIso = selectedDate,
+            categories = allCategories,
             onDismiss = { showHolidaysDialog = false },
-            onConfirm = { from, _ ->
+            onConfirm = { from, to, categoriesToRemove ->
+                val startDate = LocalDate.parse(from)
+                val endDate = LocalDate.parse(to)
+                val overrides = storeState.occurrenceOverrides.toMutableMap()
+                var date = startDate
+                while (!date.isAfter(endDate)) {
+                    val dateIso = date.toString()
+                    MyDayStoreEngine.tasksForDate(storeState, dateIso)
+                        .filter { it.category in categoriesToRemove }
+                        .forEach { task ->
+                            val key = MyDayStoreEngine.occurrenceKey(task.id, dateIso)
+                            val existing = overrides[key]
+                            overrides[key] = (existing ?: OccurrenceOverride(seriesId = task.id, dateIso = dateIso)).copy(deleted = true)
+                        }
+                    date = date.plusDays(1)
+                }
+                val holidayDates = generateSequence(startDate) { current ->
+                    if (current.isBefore(endDate)) current.plusDays(1) else null
+                }.map { it.toString() }.toList()
                 onUpdateStore(
                     storeState.copy(
-                        holidays = (storeState.holidays + HolidayItem(from, "Holiday", "Marked", prefs.regionCode, "MARKED"))
-                            .distinctBy { "${it.dateIso}|${it.name.lowercase()}" }
+                        occurrenceOverrides = overrides,
+                        holidays = (storeState.holidays + holidayDates.map {
+                            HolidayItem(it, "Holiday", "Marked", prefs.regionCode, "MARKED")
+                        }).distinctBy { "${it.dateIso}|${it.name.lowercase()}" }
                     )
                 )
                 showHolidaysDialog = false
