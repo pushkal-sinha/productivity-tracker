@@ -188,7 +188,7 @@ fun MyDayHomeScreen(
     LaunchedEffect(focusTaskId, focusTaskRequest, tasks, upcomingDowntime.size) {
         val targetIndex = tasks.indexOfFirst { it.id == focusTaskId }
         if (focusTaskId != null && targetIndex >= 0) {
-            val headerItems = if (upcomingDowntime.isNotEmpty()) 1 else 0
+            val headerItems = 0
             listState.animateScrollToItem(targetIndex + headerItems)
             glowingTaskId = focusTaskId
             delay(1_000)
@@ -566,6 +566,29 @@ fun MyDayHomeScreen(
             }
         }
 
+        @androidx.compose.runtime.Composable
+        fun DowntimeRow(entry: UiDowntimePreview) {
+            val accent = if (entry.isBook) Color(0xFF8B65C7) else Color(0xFF2589CB)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(18.dp)).background(accent.copy(alpha = 0.12f))
+                    .border(1.dp, accent.copy(alpha = 0.32f), RoundedCornerShape(18.dp))
+                    .clickable(onClick = onSeeAllDowntime).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(Modifier.size(38.dp).clip(CircleShape).background(accent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+                    Icon(if (entry.isBook) Icons.Rounded.MenuBook else Icons.Rounded.Movie,
+                        contentDescription = null, tint = accent, modifier = Modifier.size(21.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(if (entry.isBook) "Reading break" else "Watch time", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(entry.title, color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(entry.start, color = c.mute, fontSize = 12.sp)
+            }
+        }
+
         // Scrollable task timeline
         LazyColumn(
             state = listState,
@@ -578,110 +601,9 @@ fun MyDayHomeScreen(
             contentPadding = PaddingValues(top = 16.dp, bottom = 152.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (upcomingDowntime.isNotEmpty()) {
-                item(key = "downtime_timeline") {
-                // Compact downtime badges row
-                if (upcomingDowntime.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 2.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Coming up: downtime",
-                                color = c.ink,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 14.sp
-                            )
-                            Text(
-                                text = "See all",
-                                color = c.ink,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                textDecoration = TextDecoration.Underline,
-                                modifier = Modifier.clickable(onClick = onSeeAllDowntime)
-                            )
-                        }
-                        if (upcomingDowntime.size <= 3) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                upcomingDowntime.forEach { entry ->
-
-                                    Row(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(CircleShape)
-                                            .background(if (c.isDark) Color(0xFF303030) else Color(0xFFE2E2E2))
-                                            .border(1.dp, if (c.isDark) Color(0xFF505050) else Color(0xFFCCCCCC), CircleShape)
-                                            .clickable(onClick = onSeeAllDowntime)
-                                            .padding(horizontal = 9.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (entry.isBook) Icons.Rounded.MenuBook else Icons.Rounded.Movie,
-                                            contentDescription = null,
-                                            tint = if (c.isDark) Color(0xFFE0E0E0) else Color(0xFF444444),
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = "${entry.title} · ${entry.subtitle.substringAfter(", ", entry.subtitle)}",
-                                            color = if (c.isDark) Color(0xFFE0E0E0) else Color(0xFF333333),
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                            LazyRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                items(upcomingDowntime.size) { idx ->
-                                    val entry = upcomingDowntime[idx]
-
-                                    Row(
-                                        modifier = Modifier
-                                            .width(156.dp)
-                                            .clip(CircleShape)
-                                            .background(if (c.isDark) Color(0xFF303030) else Color(0xFFE2E2E2))
-                                            .border(1.dp, if (c.isDark) Color(0xFF505050) else Color(0xFFCCCCCC), CircleShape)
-                                            .clickable(onClick = onSeeAllDowntime)
-                                            .padding(horizontal = 9.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (entry.isBook) Icons.Rounded.MenuBook else Icons.Rounded.Movie,
-                                            contentDescription = null,
-                                            tint = if (c.isDark) Color(0xFFE0E0E0) else Color(0xFF444444),
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = "${entry.title} · ${entry.subtitle.substringAfter(", ", entry.subtitle)}",
-                                            color = if (c.isDark) Color(0xFFE0E0E0) else Color(0xFF333333),
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            if (tasks.isEmpty()) {
+                items(upcomingDowntime.size, key = { "downtime_${upcomingDowntime[it].id}" }) { i ->
+                    DowntimeRow(upcomingDowntime.sortedBy { it.start }[i])
                 }
             }
             if (tasks.isEmpty()) {
@@ -729,6 +651,10 @@ fun MyDayHomeScreen(
                 }
             }
             itemsIndexed(tasks, key = { index, t -> "${t.id}__${t.timelineOccurrenceDateIso.ifBlank { t.dateIso }}__${t.dateIso}__$index" }) { index, row ->
+                val previousStart = tasks.getOrNull(index - 1)?.start
+                upcomingDowntime.filter { d ->
+                    d.start <= row.start && (previousStart == null || d.start > previousStart)
+                }.sortedBy { it.start }.forEach { DowntimeRow(it) }
                 if (index > 0) {
                     val prevTask = tasks[index - 1]
                     val gapMin = gapMinutesBetween(prevTask.end, row.start)
@@ -913,6 +839,9 @@ fun MyDayHomeScreen(
                         }
                     }
                 }
+                }
+                if (index == tasks.lastIndex) {
+                    upcomingDowntime.filter { it.start > row.start }.sortedBy { it.start }.forEach { DowntimeRow(it) }
                 }
             }
 
