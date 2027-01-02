@@ -1103,7 +1103,7 @@ private fun PinnedDayCell(
     val c = LocalMyDayColors.current
     val holidayTone = if (c.isDark) Color(0xFFFFA8A8) else Color(0xFFB42340)
     val weekdayColor = when {
-        day.isSelected -> c.onAccent
+        day.isSelected -> Color.White
         isHoliday -> holidayTone
         onHeroGradient -> Color.White.copy(alpha = 0.85f)
         else -> c.mute
@@ -1122,7 +1122,7 @@ private fun PinnedDayCell(
         label = "dayCellScale"
     )
     val animatedHeaderBg by animateColorAsState(
-        targetValue = if (day.isSelected) c.lime else Color.Transparent,
+        targetValue = if (day.isSelected) c.forest else Color.Transparent,
         animationSpec = tween(220),
         label = "dayHeaderBg"
     )
