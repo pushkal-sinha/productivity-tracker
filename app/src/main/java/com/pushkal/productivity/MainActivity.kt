@@ -252,6 +252,7 @@ private fun MyDayAppRoot(
     var showSyncConnectDialog by remember { mutableStateOf(false) }
     var pendingConnectAfterExport by remember { mutableStateOf(false) }
     var setupStep by remember { mutableStateOf(0) }
+    var onboardingUserName by remember(prefs.userName) { mutableStateOf(prefs.userName) }
     var onboardingRegionCodes by remember(prefs.regionCodes, prefs.regionCode) {
         mutableStateOf(prefs.regionCodes.orEmpty().ifEmpty { listOf(prefs.regionCode) })
     }
@@ -974,29 +975,43 @@ private fun MyDayAppRoot(
     if (showSetupDialog) {
         AlertDialog(
             onDismissRequest = { },
-            title = { Text(if (setupStep == 0) "Welcome to My Day" else "Set up your holiday calendar", fontWeight = FontWeight.ExtraBold) },
+            title = { Text(when (setupStep) { 0 -> "Welcome to My Day"; 1 -> "Set up your holiday calendar"; else -> "What should we call you?" }, fontWeight = FontWeight.ExtraBold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (setupStep == 0) {
-                        Text("Step 1 of 2 · Choose how to store your data", color = c.mute, fontSize = 13.sp)
-                        Text("Connect an existing Excel workbook or create a new one. You can also do this later in Settings.", color = c.ink, fontSize = 14.sp)
-                    } else {
-                        Text("Step 2 of 2 · Select the countries whose public holidays you want on your calendar.", color = c.mute, fontSize = 13.sp)
-                        RegionHolidays.SupportedRegions.forEach { region ->
-                            val active = region.code in onboardingRegionCodes
-                            Row(
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                    .background(if (active) c.forest.copy(alpha = 0.16f) else c.card)
-                                    .clickable {
-                                        onboardingRegionCodes = if (active) {
-                                            (onboardingRegionCodes - region.code).ifEmpty { listOf(region.code) }
-                                        } else onboardingRegionCodes + region.code
-                                    }.padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(if (active) "✓" else "○", color = if (active) c.forest else c.mute, fontWeight = FontWeight.Bold)
-                                Text("  ${region.label}", color = c.ink, fontWeight = FontWeight.SemiBold)
+                    when (setupStep) {
+                        0 -> {
+                            Text("Step 1 of 3 · Choose how to store your data", color = c.mute, fontSize = 13.sp)
+                            Text("Connect an existing Excel workbook or create a new one. You can also do this later in Settings.", color = c.ink, fontSize = 14.sp)
+                        }
+                        1 -> {
+                            Text("Step 2 · Select the countries whose public holidays you want on your calendar.", color = c.mute, fontSize = 13.sp)
+                            RegionHolidays.SupportedRegions.forEach { region ->
+                                val active = region.code in onboardingRegionCodes
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                        .background(if (active) c.forest.copy(alpha = 0.16f) else c.card)
+                                        .clickable {
+                                            onboardingRegionCodes = if (active) {
+                                                (onboardingRegionCodes - region.code).ifEmpty { listOf(region.code) }
+                                            } else onboardingRegionCodes + region.code
+                                        }.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(if (active) "✓" else "○", color = if (active) c.forest else c.mute, fontWeight = FontWeight.Bold)
+                                    Text("  ${region.label}", color = c.ink, fontWeight = FontWeight.SemiBold)
+                                }
                             }
+                        }
+                        else -> {
+                            Text("Step 3 · Personalise your home screen.", color = c.mute, fontSize = 13.sp)
+                            OutlinedTextField(
+                                value = onboardingUserName,
+                                onValueChange = { onboardingUserName = it },
+                                label = { Text("Your name") },
+                                placeholder = { Text("Enter your name") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }
@@ -1008,12 +1023,28 @@ private fun MyDayAppRoot(
                         TextButton(onClick = { exportWorkbookLauncher.launch(WorkbookSyncManager.DEFAULT_WORKBOOK_NAME) }) { Text("Create new Excel workbook") }
                         TextButton(onClick = { setupStep = 1 }) { Text("Continue without Excel") }
                     }
+                } else if (setupStep == 1) {
+                    TextButton(onClick = {
+                        val selected = onboardingRegionCodes.ifEmpty { listOf("IN") }
+                        if (prefs.workbookUri.isNullOrBlank()) {
+                            setupStep = 2
+                        } else {
+                            val updated = RegionHolidays.applyRegionsHolidays(storeState.holidays, selected)
+                            onUpdateStore(storeState.copy(
+                                preferences = prefs.copy(regionCode = selected.first(), regionCodes = selected, onboardingComplete = true),
+                                holidays = updated
+                            ))
+                            showSetupDialog = false
+                        }
+                    }) { Text(if (prefs.workbookUri.isNullOrBlank()) "Continue" else "Finish setup") }
                 } else {
                     TextButton(onClick = {
+                        if (onboardingUserName.isBlank()) return@TextButton
                         val selected = onboardingRegionCodes.ifEmpty { listOf("IN") }
                         val updated = RegionHolidays.applyRegionsHolidays(storeState.holidays, selected)
                         onUpdateStore(storeState.copy(
                             preferences = prefs.copy(
+                                userName = onboardingUserName.trim(),
                                 regionCode = selected.first(),
                                 regionCodes = selected,
                                 onboardingComplete = true
@@ -1021,11 +1052,12 @@ private fun MyDayAppRoot(
                             holidays = updated
                         ))
                         showSetupDialog = false
-                    }) { Text("Finish setup") }
+                    }, enabled = onboardingUserName.isNotBlank()) { Text("Finish setup") }
                 }
             },
             dismissButton = {
                 if (setupStep == 1) TextButton(onClick = { setupStep = 0 }) { Text("Back") }
+                if (setupStep == 2) TextButton(onClick = { setupStep = 1 }) { Text("Back") }
             }
         )
     }
