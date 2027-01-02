@@ -260,16 +260,22 @@ object MyDayStoreEngine {
             val baseEndDate = base.endDateIso.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 ?: if (!baseEndTime.isAfter(baseStartTime)) baseStartDate.plusDays(1) else baseStartDate
             val endDayOffset = ChronoUnit.DAYS.between(baseStartDate, baseEndDate).coerceAtLeast(0L)
-            val candidateOccurrences = listOf(day, day.minusDays(1)).distinct().filter { occurrenceDate ->
-                val occurrenceEndDate = occurrenceDate.plusDays(endDayOffset)
-                val intersectsDay = !day.isBefore(occurrenceDate) && !day.isAfter(occurrenceEndDate)
-                intersectsDay && isTaskScheduledOn(base, occurrenceDate.toString(), state.occurrenceOverrides)
+            val candidateOccurrences = (0L..365L).map { day.minusDays(it) }.filter { occurrenceDate ->
+                val occurrenceIso = occurrenceDate.toString()
+                val ov = state.occurrenceOverrides[occurrenceKey(base.id, occurrenceIso)]
+                val effectiveOccurrenceStart = ov?.startDateOverride?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: occurrenceDate
+                val effectiveOccurrenceEnd = ov?.endDateOverride?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                    ?: effectiveOccurrenceStart.plusDays(endDayOffset)
+                !day.isBefore(effectiveOccurrenceStart) && !day.isAfter(effectiveOccurrenceEnd) &&
+                    isTaskScheduledOn(base, occurrenceIso, state.occurrenceOverrides)
             }
 
             candidateOccurrences.mapNotNull { occurrenceDate ->
                 val occurrenceIso = occurrenceDate.toString()
-                val occurrenceEndDate = occurrenceDate.plusDays(endDayOffset)
                 val ov = state.occurrenceOverrides[occurrenceKey(base.id, occurrenceIso)]
+                val effectiveOccurrenceStart = ov?.startDateOverride?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: occurrenceDate
+                val occurrenceEndDate = ov?.endDateOverride?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                    ?: effectiveOccurrenceStart.plusDays(endDayOffset)
                 if (ov?.deleted == true) return@mapNotNull null
                 val occursOnHoliday = ov?.occursOnHolidayOverride ?: base.occursOnHoliday
                 if (!occursOnHoliday && state.holidays.any { it.dateIso == occurrenceIso }) {
@@ -277,7 +283,7 @@ object MyDayStoreEngine {
                 }
                 val effectiveStart = parseTime24(ov?.startOverride ?: base.start) ?: return@mapNotNull null
                 val effectiveEnd = parseTime24(ov?.endOverride ?: base.end) ?: return@mapNotNull null
-                val isCarryOver = occurrenceDate.isBefore(day)
+                val isCarryOver = effectiveOccurrenceStart.isBefore(day)
                 base.copy(
                     dateIso = dateIso,
                     timelineOccurrenceDateIso = occurrenceIso,
@@ -372,6 +378,8 @@ object MyDayStoreEngine {
                 completed = incoming.isDone,
                 completedAtIso = if (incoming.isDone) (incoming.completedAtIso ?: now) else null,
                 titleOverride = incoming.title.trim(),
+                startDateOverride = incoming.dateIso,
+                endDateOverride = incoming.endDateIso.ifBlank { incoming.dateIso },
                 startOverride = incoming.start,
                 endOverride = incoming.end,
                 categoryOverride = incoming.category,
@@ -468,6 +476,11 @@ object MyDayStoreEngine {
             // Editing the whole series keeps its original anchor; "this and future"
             // intentionally moves the series anchor to the selected occurrence.
             dateIso = if (existing != null && editScope == EditScope.ENTIRE_SERIES) existing.dateIso else incoming.dateIso,
+            endDateIso = if (existing != null && editScope == EditScope.ENTIRE_SERIES) {
+                val incomingStart = LocalDate.parse(incoming.dateIso)
+                val incomingEnd = incoming.endDateIso.takeIf { it.isNotBlank() }?.let { LocalDate.parse(it) } ?: incomingStart
+                LocalDate.parse(existing.dateIso).plusDays(ChronoUnit.DAYS.between(incomingStart, incomingEnd)).toString()
+            } else incoming.endDateIso,
             createdAtIso = existing?.createdAtIso ?: now,
             updatedAtIso = now,
             version = (existing?.version ?: 0) + 1
