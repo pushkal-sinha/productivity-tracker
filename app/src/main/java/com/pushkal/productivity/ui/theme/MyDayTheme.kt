@@ -186,7 +186,7 @@ private val AppTypography = Typography(
 
 @Composable
 fun MyDayTheme(
-    preset: ThemePreset = MyDayThemes[1],
+    preset: ThemePreset = MyDayThemes[14],
     mode: String = "light",
     content: @Composable () -> Unit
 ) {
