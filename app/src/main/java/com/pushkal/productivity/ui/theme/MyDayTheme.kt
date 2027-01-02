@@ -108,14 +108,14 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
             },
             paper = if (isNewTheme) Color.Black else Color.Black,
             card = when {
-                isNewTheme -> secondary
+                isNewTheme -> Color(0xFF111416)
                 isBlackAndWhite -> Color(0xFF2B2B2B)
                 else -> Color(0xFF171717)
             },
-            ink = if (isBlackAndWhite) Color(0xFFD0D0D0) else Color(0xFFF5F5F5),
+            ink = if (isBlackAndWhite) Color(0xFFD0D0D0) else Color(0xFFF4F5F3),
             mute = when {
                 isBlackAndWhite -> Color(0xFF999999)
-                isNewTheme -> Color(0xFFD0D0D0)
+                isNewTheme -> Color(0xFFB8C0BC)
                 else -> Color(0xFFB3B3B3)
             },
             lime = if (isBlackAndWhite) Color(0xFFB0B0B0) else accent,
