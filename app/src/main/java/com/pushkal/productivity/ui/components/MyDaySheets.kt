@@ -332,9 +332,7 @@ fun TaskEditorDialog(
                                 Text("Holiday", color = c.ink, fontSize = 13.sp)
                             }
                             Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState()),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text("Subtasks", color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
