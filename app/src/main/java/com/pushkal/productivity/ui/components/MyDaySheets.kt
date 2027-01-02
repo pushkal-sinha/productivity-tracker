@@ -153,25 +153,28 @@ fun FloatingMorePopover(
                 .padding(bottom = 104.dp, end = 16.dp)
                 .width(210.dp)
                 .shadow(16.dp, RoundedCornerShape(24.dp))
+                .then(
+                    if (c.isDark) Modifier.border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp))
+                    else Modifier
+                )
                 .clickable(enabled = false) {},
             shape = RoundedCornerShape(24.dp),
-            color = c.paper
+            color = if (c.isDark) c.paper else c.forest,
+            contentColor = if (c.isDark) Color.White else c.onAccent
         ) {
             Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                MorePopoverRow(Icons.Rounded.Settings, "Settings") { onDismiss(); onSelectRoute(AppRoute.SETTINGS) }
-                MorePopoverRow(Icons.Rounded.Timer, "Timer") { onDismiss(); onSelectRoute(AppRoute.POMODORO) }
-                MorePopoverRow(Icons.Rounded.TrackChanges, "Plan overview") { onDismiss(); onSelectRoute(AppRoute.PLAN) }
-                MorePopoverRow(Icons.Rounded.MenuBook, "Leisure") { onDismiss(); onSelectRoute(AppRoute.DOWNTIME) }
-                MorePopoverRow(Icons.Rounded.CalendarMonth, "Events") { onDismiss(); onSelectRoute(AppRoute.EVENTS) }
+                MorePopoverRow(Icons.Rounded.Settings, "Settings", if (c.isDark) Color.White else c.onAccent) { onDismiss(); onSelectRoute(AppRoute.SETTINGS) }
+                MorePopoverRow(Icons.Rounded.Timer, "Timer", if (c.isDark) Color.White else c.onAccent) { onDismiss(); onSelectRoute(AppRoute.POMODORO) }
+                MorePopoverRow(Icons.Rounded.TrackChanges, "Plan overview", if (c.isDark) Color.White else c.onAccent) { onDismiss(); onSelectRoute(AppRoute.PLAN) }
+                MorePopoverRow(Icons.Rounded.MenuBook, "Leisure", if (c.isDark) Color.White else c.onAccent) { onDismiss(); onSelectRoute(AppRoute.DOWNTIME) }
+                MorePopoverRow(Icons.Rounded.CalendarMonth, "Events", if (c.isDark) Color.White else c.onAccent) { onDismiss(); onSelectRoute(AppRoute.EVENTS) }
             }
         }
     }
 }
 
 @Composable
-private fun MorePopoverRow(icon: ImageVector, label: String, onClick: () -> Unit) {
-    val c = LocalMyDayColors.current
-    val menuContent = if (c.isDark) Color.White else Color.Black
+private fun MorePopoverRow(icon: ImageVector, label: String, menuContent: Color, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
