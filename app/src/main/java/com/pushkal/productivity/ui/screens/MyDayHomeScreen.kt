@@ -498,13 +498,30 @@ fun MyDayHomeScreen(
                                     fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Box(
                                     Modifier.size(40.dp).clip(CircleShape)
-                                        .background(c.onAccent.copy(alpha = 0.18f))
+                                        .background(if (cardTask.isDone) c.lime else c.onAccent.copy(alpha = 0.10f))
                                         .border(1.dp, c.onAccent.copy(alpha = 0.65f), CircleShape)
-                                        .clickable { onToggleTask(cardTask) },
+                                        .clickable {
+                                            if (!cardTask.isDone) {
+                                                val currentIndex = orderedFocusTasks.indexOfFirst { it.id == cardTask.id }
+                                                val nextTask = orderedFocusTasks
+                                                    .drop((currentIndex + 1).coerceAtLeast(0))
+                                                    .firstOrNull { !it.isDone }
+                                                    ?: orderedFocusTasks.take((currentIndex).coerceAtLeast(0)).firstOrNull { !it.isDone }
+                                                onToggleTask(cardTask)
+                                                if (nextTask != null) {
+                                                    focusCardTransitionDirection = 1
+                                                    focusCardTaskId = nextTask.id
+                                                }
+                                            } else {
+                                                onToggleTask(cardTask)
+                                            }
+                                        },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Rounded.Check, contentDescription = if (cardTask.isDone) "Mark incomplete" else "Mark complete",
-                                        tint = c.onAccent, modifier = Modifier.size(22.dp))
+                                    if (cardTask.isDone) {
+                                        Icon(Icons.Rounded.Check, contentDescription = "Mark incomplete",
+                                            tint = c.onAccent, modifier = Modifier.size(22.dp))
+                                    }
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
