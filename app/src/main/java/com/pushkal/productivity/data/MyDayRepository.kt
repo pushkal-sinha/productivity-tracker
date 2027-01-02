@@ -270,6 +270,10 @@ object MyDayStoreEngine {
                 val occurrenceEndDate = occurrenceDate.plusDays(endDayOffset)
                 val ov = state.occurrenceOverrides[occurrenceKey(base.id, occurrenceIso)]
                 if (ov?.deleted == true) return@mapNotNull null
+                val occursOnHoliday = ov?.occursOnHolidayOverride ?: base.occursOnHoliday
+                if (!occursOnHoliday && state.holidays.any { it.dateIso == occurrenceIso }) {
+                    return@mapNotNull null
+                }
                 val effectiveStart = parseTime24(ov?.startOverride ?: base.start) ?: return@mapNotNull null
                 val effectiveEnd = parseTime24(ov?.endOverride ?: base.end) ?: return@mapNotNull null
                 val isCarryOver = occurrenceDate.isBefore(day)
