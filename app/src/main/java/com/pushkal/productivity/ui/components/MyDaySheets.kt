@@ -562,6 +562,9 @@ fun TaskEditorDialog(
     }
 }
 
+    }
+    }
+    }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MarkHolidaysDialog(
