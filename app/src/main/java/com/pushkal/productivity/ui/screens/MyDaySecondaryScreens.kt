@@ -773,6 +773,7 @@ fun DowntimeScreen(
     var favouritesOnly by remember { mutableStateOf(false) }
     var deleteDowntime by remember { mutableStateOf<DowntimeItem?>(null) }
     var deleteDowntimeGroup by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var expandedGroups by remember { mutableStateOf(emptySet<Pair<String, String>>()) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(c.paper),
@@ -826,25 +827,42 @@ fun DowntimeScreen(
                     }.toList().sortedBy { it.first.second.lowercase() }
                     items(groups, key = { (key, _) -> "${key.first}::${key.second.lowercase()}" }) { (groupKey, occurrences) ->
                         val groupTitle = groupKey.second
+                        val expanded = groupKey in expandedGroups
+                        val ordered = occurrences.sortedWith(compareBy<DowntimeItem> { it.dateIso }.thenBy { it.startTime })
+                        val groupRoot = ordered.firstOrNull { it.recurrenceSeriesId == null && it.recurrence.type != RecurrenceType.NONE }
+                            ?: ordered.first()
                         Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        expandedGroups = if (expanded) expandedGroups - groupKey else expandedGroups + groupKey
+                                    },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(groupTitle, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                         Text("${occurrences.size} occurrence${if (occurrences.size == 1) "" else "s"} · ${groupKey.first}", color = c.mute, fontSize = 12.sp)
+                                    }
+                                    Text(if (expanded) "▴" else "▾", color = c.ink, fontSize = 20.sp)
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = { onEditDowntime(groupRoot) }) {
+                                        Text("Edit", color = c.ink, fontWeight = FontWeight.Bold)
                                     }
                                     TextButton(onClick = { deleteDowntimeGroup = groupKey }) {
                                         Text("Delete all", color = Color(0xFFE05252), fontWeight = FontWeight.Bold)
                                     }
                                 }
-                                occurrences.sortedWith(compareBy<DowntimeItem> { it.dateIso }.thenBy { it.startTime }).forEach { d ->
+                                if (expanded) ordered.forEach { d ->
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Column(modifier = Modifier.weight(1f).clickable { onEditDowntime(d) }) {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text("${d.dateIso} · ${if (d.fullDay) "All day" else d.startTime}", color = c.ink, fontSize = 12.sp)
                                             if (d.recurrenceSeriesId != null || d.recurrence.type != RecurrenceType.NONE) {
                                                 Text("Repeating session", color = c.mute, fontSize = 10.sp)
                                             }
                                         }
+                                        TextButton(onClick = { onEditDowntime(d) }) { Text("Edit", color = c.ink) }
                                         Checkbox(checked = d.isDone, onCheckedChange = { onToggleDowntimeDone(d.id) })
                                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete occurrence", tint = c.mute, modifier = Modifier.clickable { deleteDowntime = d }.padding(start = 4.dp))
                                     }
