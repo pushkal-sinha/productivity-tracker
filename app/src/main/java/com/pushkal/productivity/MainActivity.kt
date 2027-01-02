@@ -474,6 +474,7 @@ private fun MyDayAppRoot(
                     title = d.name.ifBlank { d.linkedItemSnapshotTitle ?: d.kind },
                     subtitle = if (d.fullDay) "All day" else "${d.dateIso}, ${d.startTime}",
                     isBook = d.kind == "Reading",
+                    kind = d.kind,
                     start = if (d.fullDay) "00:00" else d.startTime
                 )
             }
