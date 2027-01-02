@@ -453,4 +453,56 @@ class MyDayStoreEngineTest {
         )
         assertEquals("2027-01-02T08:50", schedules.single().triggerIso)
     }
+
+    @Test
+    fun editingOneRecurringOccurrenceKeepsItsOwnStartAndEndDates() {
+        val task = TaskItem(
+            id = "multi-day-series", title = "Conference",
+            dateIso = "2027-01-01", endDateIso = "2027-01-02",
+            start = "09:00", end = "18:00", durationLabel = "2 days",
+            category = "Work",
+            recurrence = RecurrenceRule(type = RecurrenceType.DAILY, endDateIso = "2027-01-10")
+        )
+        val state = MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(task))
+        val edited = MyDayStoreEngine.upsertTask(
+            state,
+            task.copy(dateIso = "2027-01-03", endDateIso = "2027-01-04", title = "Special conference"),
+            EditScope.THIS_OCCURRENCE
+        ).getOrThrow()
+
+        val firstDay = MyDayStoreEngine.tasksForDate(edited, "2027-01-03")
+            .single { it.timelineOccurrenceDateIso == "2027-01-03" }
+        val secondDay = MyDayStoreEngine.tasksForDate(edited, "2027-01-04")
+            .single { it.timelineOccurrenceDateIso == "2027-01-03" }
+
+        assertEquals("Special conference", firstDay.title)
+        assertEquals("Special conference", secondDay.title)
+        assertTrue(MyDayStoreEngine.tasksForDate(edited, "2027-01-05")
+            .none { it.timelineOccurrenceDateIso == "2027-01-03" })
+        assertEquals("2027-01-03", edited.occurrenceOverrides.values.single().startDateOverride)
+        assertEquals("2027-01-04", edited.occurrenceOverrides.values.single().endDateOverride)
+    }
+
+    @Test
+    fun editingEntireSeriesFromFutureOccurrencePreservesItsMultiDayDuration() {
+        val task = TaskItem(
+            id = "multi-day-series-all", title = "Conference",
+            dateIso = "2027-01-01", endDateIso = "2027-01-02",
+            start = "09:00", end = "18:00", durationLabel = "2 days",
+            category = "Work",
+            recurrence = RecurrenceRule(type = RecurrenceType.DAILY, endDateIso = "2027-01-10")
+        )
+        val state = MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(task))
+        val edited = MyDayStoreEngine.upsertTask(
+            state,
+            task.copy(dateIso = "2027-01-03", endDateIso = "2027-01-04", title = "Updated conference"),
+            EditScope.ENTIRE_SERIES
+        ).getOrThrow()
+
+        assertEquals("2027-01-01", edited.tasks.single().dateIso)
+        assertEquals("2027-01-02", edited.tasks.single().endDateIso)
+        assertEquals("Updated conference", MyDayStoreEngine.tasksForDate(edited, "2027-01-02").single().title)
+    }
+
+
 }
