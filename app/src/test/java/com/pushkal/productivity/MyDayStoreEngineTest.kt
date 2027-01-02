@@ -100,6 +100,53 @@ class MyDayStoreEngineTest {
     }
 
     @Test
+    fun editingSeriesKeepsRecurrenceEndDateAndFutureOccurrences() {
+        val task = TaskItem(
+            id = "series-cutoff",
+            title = "Daily review",
+            dateIso = "2027-01-01",
+            start = "09:00",
+            end = "09:30",
+            durationLabel = "30 min",
+            category = "Work",
+            recurrence = RecurrenceRule(type = RecurrenceType.DAILY, endDateIso = "2027-01-10")
+        )
+        val state = MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(task))
+        val edited = MyDayStoreEngine.upsertTask(
+            state,
+            task.copy(title = "Updated review", dateIso = "2027-01-03"),
+            EditScope.ENTIRE_SERIES
+        ).getOrThrow()
+
+        assertEquals("2027-01-10", edited.tasks.single().recurrence.endDateIso)
+        assertTrue(MyDayStoreEngine.tasksForDate(edited, "2027-01-04").isNotEmpty())
+        assertTrue(MyDayStoreEngine.tasksForDate(edited, "2027-01-11").isEmpty())
+    }
+
+    @Test
+    fun thisOccurrenceEditPersistsOccursOnHolidayWithoutChangingSeries() {
+        val task = TaskItem(
+            id = "holiday-occurrence",
+            title = "Maintenance",
+            dateIso = "2027-01-01",
+            start = "09:00",
+            end = "10:00",
+            durationLabel = "1 h",
+            category = "Work",
+            recurrence = RecurrenceRule(type = RecurrenceType.DAILY)
+        )
+        val state = MyDayStoreEngine.initialEmptyState().copy(tasks = listOf(task))
+        val edited = MyDayStoreEngine.upsertTask(
+            state,
+            task.copy(dateIso = "2027-01-03", occursOnHoliday = true),
+            EditScope.THIS_OCCURRENCE
+        ).getOrThrow()
+
+        assertTrue(MyDayStoreEngine.tasksForDate(edited, "2027-01-03").single().occursOnHoliday)
+        assertFalse(MyDayStoreEngine.tasksForDate(edited, "2027-01-02").single().occursOnHoliday)
+    }
+
+    @Test
     fun deletingRecurringTaskFromThisDatePreservesPastAndStopsFutureOccurrences() {
         val task = TaskItem(
             id = "series-delete",
