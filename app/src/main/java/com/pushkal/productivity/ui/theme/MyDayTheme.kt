@@ -97,8 +97,8 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
         val isBeigeOlive = preset.name == "Beige & Olive"
         val isBlackAndWhite = preset.name == "Black & White"
         MyDayColors(
-            forest = if (isBlackAndWhite) Color.White else primary,
-            second = if (isBlackAndWhite) Color(0xFFD6D6D6) else secondary,
+            forest = if (isBlackAndWhite) Color(0xFFBDBDBD) else primary,
+            second = if (isBlackAndWhite) Color(0xFF777777) else secondary,
             paper = when {
                 isDarkBlue || isDarkGreen -> parseHexColor(preset.backgroundHex)
                 isSage -> Color(0xFF18221B)
@@ -112,20 +112,21 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
                 isSage -> Color(0xFF29382D)
                 isOlive -> Color(0xFF343622)
                 isBeigeOlive -> Color(0xFF393526)
-                isBlackAndWhite -> Color(0xFF1B1B1B)
+                isBlackAndWhite -> Color(0xFF2B2B2B)
                 else -> Color(0xFF171717)
             },
-            ink = Color(0xFFF5F5F5),
+            ink = if (isBlackAndWhite) Color(0xFFD0D0D0) else Color(0xFFF5F5F5),
             mute = when {
                 isDarkBlue -> Color(0xFFADBED5)
                 isDarkGreen -> Color(0xFFB0D0BC)
                 isSage -> Color(0xFFC0D0C1)
                 isOlive -> Color(0xFFD0D0A8)
                 isBeigeOlive -> Color(0xFFD8CFB0)
+                isBlackAndWhite -> Color(0xFF999999)
                 else -> Color(0xFFB3B3B3)
             },
-            lime = if (isBlackAndWhite) Color.White else accent,
-            onAccent = if (isBlackAndWhite) Color.Black else Color.White,
+            lime = if (isBlackAndWhite) Color(0xFFB0B0B0) else accent,
+            onAccent = if (isBlackAndWhite) Color(0xFF242424) else Color.White,
             isDark = true
         )
     } else {
