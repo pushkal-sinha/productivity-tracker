@@ -243,7 +243,8 @@ fun InsightsScreen(
             val firstMonday = periodStart.with(java.time.DayOfWeek.MONDAY)
             val lastSunday = periodEnd.with(java.time.DayOfWeek.SUNDAY)
             val weeks = ((java.time.temporal.ChronoUnit.DAYS.between(firstMonday, lastSunday) + 1) / 7).toInt()
-            val activity = filtered.groupingBy { it.dateIso }.eachCount()
+            // Heatmap intensity represents completed tasks, not merely scheduled tasks.
+            val activity = filtered.filter { it.isDone }.groupingBy { it.dateIso }.eachCount()
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = c.card,
@@ -251,16 +252,16 @@ fun InsightsScreen(
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Activity heatmap", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                    Text("Each square represents a day with scheduled tasks.", color = c.mute, fontSize = 11.sp)
+                    Text("Completed tasks per day.", color = c.mute, fontSize = 11.sp)
                     if (selectedPeriod == "Year") {
                         Row(
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             (0 until weeks).forEach { week ->
                                 Column(
-                                    modifier = Modifier.width(15.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    modifier = Modifier.width(9.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     (0..6).forEach { day ->
                                         val date = firstMonday.plusDays((week * 7L) + day)
@@ -271,33 +272,27 @@ fun InsightsScreen(
                                             count <= 3 -> c.lime.copy(alpha = 0.72f)
                                             else -> c.forest
                                         }
-                                        Box(Modifier.fillMaxWidth().height(15.dp).clip(RoundedCornerShape(4.dp)).background(shade))
+                                        Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(shade))
                                     }
                                 }
                             }
                         }
                     } else {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             (0 until weeks).forEach { week ->
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                     (0..6).forEach { day ->
                                         val date = firstMonday.plusDays((week * 7L) + day)
-                                        val count = if (!date.isBefore(periodStart) && !date.isAfter(periodEnd)) activity[date.toString()] ?: 0 else 0
+                                        val inPeriod = !date.isBefore(periodStart) && !date.isAfter(periodEnd)
+                                        val count = if (inPeriod) activity[date.toString()] ?: 0 else 0
                                         val shade = when {
+                                            !inPeriod -> Color.Transparent
                                             count == 0 -> c.paper
                                             count == 1 -> c.lime.copy(alpha = 0.38f)
                                             count <= 3 -> c.lime.copy(alpha = 0.72f)
                                             else -> c.forest
                                         }
-                                        Box(
-                                            Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(5.dp)).background(shade)
-                                        )
+                                        Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(shade))
                                     }
                                 }
                             }
@@ -306,9 +301,9 @@ fun InsightsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Less", color = c.mute, fontSize = 10.sp)
                         listOf(c.paper, c.lime.copy(alpha = 0.38f), c.lime.copy(alpha = 0.72f), c.forest).forEach { shade ->
-                            Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(shade))
+                            Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(shade))
                         }
-                        Text("More", color = c.mute, fontSize = 10.sp)
+                        Text("More completed", color = c.mute, fontSize = 10.sp)
                     }
                 }
             }
