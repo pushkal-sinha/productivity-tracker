@@ -67,6 +67,7 @@ import com.pushkal.productivity.ui.model.EventItem
 import com.pushkal.productivity.ui.model.GoalItem
 import com.pushkal.productivity.ui.model.HolidayItem
 import com.pushkal.productivity.ui.model.LeisureTab
+import com.pushkal.productivity.ui.model.RecurrenceType
 import com.pushkal.productivity.ui.model.TaskItem
 import com.pushkal.productivity.ui.model.WatchlistItem
 import com.pushkal.productivity.ui.components.SwipeToDeleteRow
