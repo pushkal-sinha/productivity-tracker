@@ -78,6 +78,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -596,22 +597,27 @@ fun MyDayHomeScreen(
 
         @androidx.compose.runtime.Composable
         fun DowntimeRow(entry: UiDowntimePreview) {
-            val accent = when (entry.kind.trim().lowercase()) {
-                "reading", "book" -> Color(0xFF8B65C7)
-                "movie", "movie or show", "show", "tv" -> Color(0xFF2589CB)
-                "sleep", "nap" -> Color(0xFF5367B8)
-                "travel", "trip", "holiday" -> Color(0xFF1B9A8A)
-                "lazy day", "rest", "relaxation" -> Color(0xFFE09A42)
-                "gaming", "games" -> Color(0xFFB45BC2)
-                "exercise", "workout", "fitness" -> Color(0xFF3C9B63)
+            val gradientColors = when (entry.kind.trim().lowercase()) {
+                "reading", "book" -> listOf(Color(0xFF8B65C7), Color(0xFFD18BDA), Color(0xFF6847A5))
+                "movie", "movie or show", "show", "tv" -> listOf(Color(0xFF2589CB), Color(0xFF55C6D8), Color(0xFF3157B8))
+                "sleep", "nap" -> listOf(Color(0xFF5367B8), Color(0xFF8D83D8), Color(0xFF34427F))
+                "travel", "trip", "holiday" -> listOf(Color(0xFF1B9A8A), Color(0xFF70C99A), Color(0xFF2476A2))
+                "lazy day", "rest", "relaxation" -> listOf(Color(0xFFE09A42), Color(0xFFF1C66B), Color(0xFFD66D59))
+                "gaming", "games" -> listOf(Color(0xFFB45BC2), Color(0xFFEA79A8), Color(0xFF6653C8))
+                "exercise", "workout", "fitness" -> listOf(Color(0xFF3C9B63), Color(0xFF9BCB55), Color(0xFF218E9A))
                 else -> {
-                    val palette = listOf(
-                        Color(0xFFCA6B55), Color(0xFF398CA6), Color(0xFF9870B8),
-                        Color(0xFFB18435), Color(0xFF4E987D), Color(0xFFB65F88)
+                    val palettes = listOf(
+                        listOf(Color(0xFFCA6B55), Color(0xFFF0A45C), Color(0xFF9D4F78)),
+                        listOf(Color(0xFF398CA6), Color(0xFF65C5B2), Color(0xFF4269B4)),
+                        listOf(Color(0xFF9870B8), Color(0xFFD18BDA), Color(0xFF5E62B7)),
+                        listOf(Color(0xFFB18435), Color(0xFFE0C05C), Color(0xFFB65F70)),
+                        listOf(Color(0xFF4E987D), Color(0xFF8CCB79), Color(0xFF327EAA)),
+                        listOf(Color(0xFFB65F88), Color(0xFFE68C9B), Color(0xFF7656B5))
                     )
-                    palette[kotlin.math.abs(entry.kind.trim().lowercase().hashCode()) % palette.size]
+                    palettes[kotlin.math.abs(entry.kind.trim().lowercase().hashCode()) % palettes.size]
                 }
             }
+            val accent = gradientColors.first()
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)
                     .clickable(onClick = onSeeAllDowntime),
@@ -621,13 +627,13 @@ fun MyDayHomeScreen(
                     modifier = Modifier.width(44.dp))
                 Box(
                     modifier = Modifier.width(34.dp).height(58.dp).clip(CircleShape)
-                        .background(accent.copy(alpha = 0.14f))
-                        .border(2.dp, accent.copy(alpha = 0.85f), CircleShape),
+                        .background(Brush.linearGradient(gradientColors))
+                        .border(1.dp, Brush.linearGradient(gradientColors), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(if (entry.isBook) Icons.Rounded.MenuBook else Icons.Rounded.Movie,
                         contentDescription = if (entry.isBook) "Reading downtime" else "Movie downtime",
-                        tint = accent, modifier = Modifier.size(16.dp))
+                        tint = Color.White, modifier = Modifier.size(16.dp))
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                     Text(entry.title, color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold,
