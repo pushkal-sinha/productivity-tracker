@@ -251,54 +251,46 @@ object MyDayStoreEngine {
 
     fun tasksForDate(state: MyDayStoreState, dateIso: String): List<TaskItem> {
         val day = runCatching { LocalDate.parse(dateIso) }.getOrNull() ?: return emptyList()
-        return state.tasks.mapNotNull { base ->
-            val previousDay = day.minusDays(1)
-            val occurrenceDate = when {
-                isTaskScheduledOn(base, dateIso, state.occurrenceOverrides) -> dateIso
-                else -> {
-                    val crossesMidnight = runCatching {
-                        val start = LocalTime.parse(base.start)
-                        val end = LocalTime.parse(base.end)
-                        val storedEnd = base.endDateIso.takeIf { it.isNotBlank() }?.let(LocalDate::parse)
-                            ?: if (!end.isAfter(start)) LocalDate.parse(base.dateIso).plusDays(1) else LocalDate.parse(base.dateIso)
-                        storedEnd.isAfter(LocalDate.parse(base.dateIso))
-                    }.getOrDefault(false)
-                    if (crossesMidnight && isTaskScheduledOn(base, previousDay.toString(), state.occurrenceOverrides)) previousDay.toString() else null
-                }
-            } ?: return@mapNotNull null
-
-            val occurrenceDay = LocalDate.parse(occurrenceDate)
-            val startTime = LocalTime.parse(base.start)
-            val endTime = LocalTime.parse(base.end)
-            val baseStartDate = runCatching { LocalDate.parse(base.dateIso) }.getOrNull() ?: occurrenceDay
+        return state.tasks.flatMap { base ->
+            val baseStartDate = runCatching { LocalDate.parse(base.dateIso) }.getOrNull()
+                ?: return@flatMap emptyList()
+            val baseStartTime = parseTime24(base.start) ?: return@flatMap emptyList()
+            val baseEndTime = parseTime24(base.end) ?: return@flatMap emptyList()
             val baseEndDate = base.endDateIso.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                ?: if (!endTime.isAfter(startTime)) baseStartDate.plusDays(1) else baseStartDate
+                ?: if (!baseEndTime.isAfter(baseStartTime)) baseStartDate.plusDays(1) else baseStartDate
             val endDayOffset = ChronoUnit.DAYS.between(baseStartDate, baseEndDate).coerceAtLeast(0L)
-            val storedEndDate = occurrenceDay.plusDays(endDayOffset)
-            val isCarryOver = occurrenceDate != dateIso
-            val ov = state.occurrenceOverrides[occurrenceKey(base.id, occurrenceDate)]
-            val effectiveStart = ov?.startOverride ?: base.start
-            val effectiveEnd = ov?.endOverride ?: base.end
-            val segmentStart = if (isCarryOver) "00:00" else effectiveStart
-            val segmentEnd = if (storedEndDate.isAfter(day)) "23:59" else effectiveEnd
+            val candidateOccurrences = listOf(day, day.minusDays(1)).distinct().filter { occurrenceDate ->
+                val occurrenceEndDate = occurrenceDate.plusDays(endDayOffset)
+                val intersectsDay = !day.isBefore(occurrenceDate) && !day.isAfter(occurrenceEndDate)
+                intersectsDay && isTaskScheduledOn(base, occurrenceDate.toString(), state.occurrenceOverrides)
+            }
 
-            base.copy(
-                dateIso = dateIso,
-                timelineOccurrenceDateIso = occurrenceDate,
-                start = segmentStart,
-                end = segmentEnd,
-                title = ov?.titleOverride ?: base.title,
-                category = ov?.categoryOverride ?: base.category,
-                highPriority = ov?.highPriorityOverride ?: base.highPriority,
-                notes = ov?.notesOverride ?: base.notes,
-                subtasks = ov?.subtasksOverride ?: base.subtasks,
-                completedSubtaskIndexes = ov?.completedSubtaskIndexesOverride ?: base.completedSubtaskIndexes,
-                reminderLabel = ov?.reminderLabelOverride ?: base.reminderLabel,
-                reminderEnabled = ov?.reminderEnabledOverride ?: base.reminderEnabled,
-                isDone = ov?.completed ?: base.isDone,
-                completedAtIso = ov?.completedAtIso ?: base.completedAtIso
-            )
-        }.sortedBy { it.start }
+            candidateOccurrences.mapNotNull { occurrenceDate ->
+                val occurrenceIso = occurrenceDate.toString()
+                val occurrenceEndDate = occurrenceDate.plusDays(endDayOffset)
+                val ov = state.occurrenceOverrides[occurrenceKey(base.id, occurrenceIso)]
+                if (ov?.deleted == true) return@mapNotNull null
+                val effectiveStart = parseTime24(ov?.startOverride ?: base.start) ?: return@mapNotNull null
+                val effectiveEnd = parseTime24(ov?.endOverride ?: base.end) ?: return@mapNotNull null
+                val isCarryOver = occurrenceDate.isBefore(day)
+                base.copy(
+                    dateIso = dateIso,
+                    timelineOccurrenceDateIso = occurrenceIso,
+                    start = if (isCarryOver) "00:00" else effectiveStart.toString(),
+                    end = if (occurrenceEndDate.isAfter(day)) "23:59" else effectiveEnd.toString(),
+                    title = ov?.titleOverride ?: base.title,
+                    category = ov?.categoryOverride ?: base.category,
+                    highPriority = ov?.highPriorityOverride ?: base.highPriority,
+                    notes = ov?.notesOverride ?: base.notes,
+                    subtasks = ov?.subtasksOverride ?: base.subtasks,
+                    completedSubtaskIndexes = ov?.completedSubtaskIndexesOverride ?: base.completedSubtaskIndexes,
+                    reminderLabel = ov?.reminderLabelOverride ?: base.reminderLabel,
+                    reminderEnabled = ov?.reminderEnabledOverride ?: base.reminderEnabled,
+                    isDone = ov?.completed ?: base.isDone,
+                    completedAtIso = ov?.completedAtIso ?: base.completedAtIso
+                )
+            }
+        }.sortedWith(compareBy<TaskItem> { it.start }.thenBy { it.title })
     }
 
     fun nextAnnualOccurrence(dateIso: String, referenceDate: LocalDate = LocalDate.now()): LocalDate? {
