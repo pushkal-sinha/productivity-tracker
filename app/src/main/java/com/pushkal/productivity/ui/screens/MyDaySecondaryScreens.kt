@@ -296,9 +296,7 @@ fun InsightsScreen(
                                             else -> c.forest
                                         }
                                         Box(
-                                            Modifier.fillMaxWidth().height(0.dp).then(
-                                                Modifier.aspectRatio(1f)
-                                            ).clip(RoundedCornerShape(5.dp)).background(shade)
+                                            Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(5.dp)).background(shade)
                                         )
                                     }
                                 }
