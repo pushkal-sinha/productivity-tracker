@@ -453,7 +453,7 @@ fun MyDayHomeScreen(
                                 .padding(horizontal = 14.dp, vertical = 5.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(if (c.isDark) c.forest else c.forest.copy(alpha = 0.10f))
-                                .pointerInput(cardTask.id, orderedFocusTasks.size) {
+                                .pointerInput(displayedFocusTask.id, orderedFocusTasks.size) {
                                     var drag = 0f
                                     detectHorizontalDragGestures(
                                         onDragStart = { drag = 0f },
@@ -505,7 +505,7 @@ fun MyDayHomeScreen(
                                     Modifier.size(40.dp).clip(CircleShape)
                                         .background(c.onAccent.copy(alpha = 0.18f))
                                         .border(1.dp, c.onAccent.copy(alpha = 0.65f), CircleShape)
-                                        .clickable { onToggleTask(displayedFocusTask) },
+                                        .clickable { onToggleTask(cardTask) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(Icons.Rounded.Check, contentDescription = if (cardTask.isDone) "Mark incomplete" else "Mark complete",
