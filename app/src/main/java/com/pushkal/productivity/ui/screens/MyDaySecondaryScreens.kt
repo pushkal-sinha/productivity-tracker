@@ -225,7 +225,7 @@ fun InsightsScreen(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Box(Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(c.paper)) {
                                     Box(Modifier.fillMaxWidth(day.second.toFloat() / maxCount).height(9.dp).clip(CircleShape).background(
-                                        listOf(Color(0xFF0F9D8A), Color(0xFF4C6EF5), Color(0xFFE09B16), Color(0xFF9B5DE5), Color(0xFFE64980), Color(0xFF0891B2), Color(0xFF65A30D))[index]
+                                        listOf(Color(0xFF0F9D8A), Color(0xFF4C6EF5), Color(0xFFE09B16), Color(0xFF9B5DE5), Color(0xFFE64980), Color(0xFF0891B2), Color(0xFF65A30D))[index % 7]
                                     ))
                                 }
                             }
@@ -239,7 +239,7 @@ fun InsightsScreen(
             val firstMonday = periodStart.with(java.time.DayOfWeek.MONDAY)
             val lastSunday = periodEnd.with(java.time.DayOfWeek.SUNDAY)
             val weeks = ((java.time.temporal.ChronoUnit.DAYS.between(firstMonday, lastSunday) + 1) / 7).toInt()
-            val activity = periodTasks.groupingBy { it.dateIso }.eachCount()
+            val activity = filtered.groupingBy { it.dateIso }.eachCount()
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = c.card,
@@ -287,7 +287,7 @@ fun InsightsScreen(
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Progress by category", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                         categories.drop(1).take(6).forEach { category ->
-                            val categoryTasks = tasks.filter { it.category == category }
+                            val categoryTasks = periodTasks.filter { it.category == category }
                             val categoryDone = categoryTasks.count { it.isDone }
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
