@@ -36,6 +36,10 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -531,43 +535,87 @@ fun TaskEditorDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MarkHolidaysDialog(
     initialDateIso: String,
+    categories: List<String>,
     onDismiss: () -> Unit,
-    onConfirm: (String, String) -> Unit
+    onConfirm: (String, String, Set<String>) -> Unit
 ) {
     val c = LocalMyDayColors.current
-    var from by remember { mutableStateOf(initialDateIso) }
-    var to by remember { mutableStateOf(initialDateIso) }
+    var from by remember { mutableStateOf(runCatching { java.time.LocalDate.parse(initialDateIso) }.getOrDefault(java.time.LocalDate.now())) }
+    var to by remember { mutableStateOf(from) }
+    var pickingFrom by remember { mutableStateOf(false) }
+    var pickingTo by remember { mutableStateOf(false) }
+    var selectedCategories by remember(categories) { mutableStateOf(categories.toSet()) }
     var dateError by remember { mutableStateOf<String?>(null) }
+
+    fun showDatePicker(isStart: Boolean) {
+        if (isStart) pickingFrom = true else pickingTo = true
+    }
+    Column {}
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = c.paper) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Mark Holidays", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                Text("Choose one date or a date range. Regular tasks will be hidden on these dates.", color = c.mute, fontSize = 13.sp)
-                OutlinedTextField(value = from, onValueChange = { from = it }, label = { Text("From") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
-                OutlinedTextField(value = to, onValueChange = { to = it }, label = { Text("To") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+                Text("Choose the dates and task categories to remove from those dates.", color = c.mute, fontSize = 13.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("From", color = c.mute, fontSize = 12.sp)
+                        Text(from.toString(), color = c.ink, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.card).clickable { showDatePicker(true) }.padding(12.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("To", color = c.mute, fontSize = 12.sp)
+                        Text(to.toString(), color = c.ink, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.card).clickable { showDatePicker(false) }.padding(12.dp))
+                    }
+                }
+                Text("Task categories to remove", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Column(Modifier.height(180.dp).verticalScroll(rememberScrollState())) {
+                    categories.forEach { category ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = category in selectedCategories, onCheckedChange = { checked ->
+                                selectedCategories = if (checked) selectedCategories + category else selectedCategories - category
+                            })
+                            Text(category, color = c.ink, fontSize = 13.sp)
+                        }
+                    }
+                }
                 if (dateError != null) Text(dateError!!, color = Color(0xFFD9480F), fontSize = 12.sp)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.card).clickable(onClick = onDismiss).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                         Text("Cancel", color = c.ink, fontWeight = FontWeight.Bold)
                     }
                     Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.forest).clickable {
-                        val start = runCatching { java.time.LocalDate.parse(from.trim()) }.getOrNull()
-                        val end = runCatching { java.time.LocalDate.parse(to.trim()) }.getOrNull()
                         dateError = when {
-                            start == null || end == null -> "Enter valid dates (YYYY-MM-DD)."
-                            end.isBefore(start) -> "End date cannot be before start date."
+                            to.isBefore(from) -> "End date cannot be before start date."
                             else -> null
                         }
-                        if (dateError == null) onConfirm(from.trim(), to.trim())
+                        if (dateError == null) onConfirm(from.toString(), to.toString(), selectedCategories)
                     }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                         Text("Mark dates", color = Color.White, fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
         }
+    }
+    if (pickingFrom || pickingTo) {
+        val isStart = pickingFrom
+        val current = if (isStart) from else to
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = current.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli())
+        DatePickerDialog(
+            onDismissRequest = { pickingFrom = false; pickingTo = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { millis ->
+                        val picked = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                        if (isStart) { from = picked; if (to.isBefore(picked)) to = picked } else to = picked
+                    }
+                    pickingFrom = false; pickingTo = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pickingFrom = false; pickingTo = false }) { Text("Cancel") } }
+        ) { DatePicker(state = pickerState) }
     }
 }
 
