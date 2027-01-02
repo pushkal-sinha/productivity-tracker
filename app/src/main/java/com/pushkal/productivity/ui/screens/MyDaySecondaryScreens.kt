@@ -770,6 +770,7 @@ fun DowntimeScreen(
                     }
                 }
             }
+            }
             LeisureTab.BOOKS -> {
                 item {
                     Box(modifier = Modifier.clip(CircleShape).background(c.forest).clickable(onClick = onOpenBookSheet).padding(horizontal = 16.dp, vertical = 10.dp)) {
