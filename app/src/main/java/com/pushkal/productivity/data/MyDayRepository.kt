@@ -296,6 +296,7 @@ object MyDayStoreEngine {
                 val isCarryOver = effectiveOccurrenceStart.isBefore(day)
                 base.copy(
                     dateIso = dateIso,
+                    endDateIso = occurrenceEndDate.toString(),
                     timelineOccurrenceDateIso = occurrenceIso,
                     start = if (isCarryOver) "00:00" else effectiveStart.toString(),
                     end = if (occurrenceEndDate.isAfter(day)) "23:59" else effectiveEnd.toString(),
