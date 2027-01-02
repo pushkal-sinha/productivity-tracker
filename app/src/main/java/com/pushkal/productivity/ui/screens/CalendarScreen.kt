@@ -98,8 +98,11 @@ fun CalendarScreen(
         val gridStart = first.minusDays((first.dayOfWeek.value - 1).toLong())
         (0 until 42).flatMap { offset -> tasksForDate(gridStart.plusDays(offset.toLong()).toString()) }
     }
-    val tasksForWeek = remember(selectedDate, tasksForDate) {
-        (-3..3).flatMap { offset -> tasksForDate(selectedDate.plusDays(offset.toLong()).toString()) }
+    val weekStart = remember(selectedDate) {
+        selectedDate.minusDays((selectedDate.dayOfWeek.value - 1).toLong())
+    }
+    val tasksForWeek = remember(weekStart, tasksForDate) {
+        (0..6).flatMap { offset -> tasksForDate(weekStart.plusDays(offset.toLong()).toString()) }
     }
     val holidayDates = remember(holidayItems) { holidayItems.map { it.dateIso }.toSet() }
     val eventDatesMmDd = remember(events, displayMonth) { events.filter { event -> event.dateIso.length >= 10 && (event.annual || event.dateIso.substring(0, 7) == displayMonth.toString()) }.map { it.dateIso.substring(5, 10) }.toSet() }
@@ -114,13 +117,18 @@ fun CalendarScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(mode, currentMonth) {
+            .pointerInput(mode, currentMonth, selectedDateIso) {
                 detectHorizontalDragGestures(
                     onDragStart = { dragTotal = 0f },
                     onHorizontalDrag = { ch, amt -> ch.consume(); dragTotal += amt },
                     onDragEnd = {
                         if (abs(dragTotal) > 70f) {
-                            currentMonth = if (dragTotal > 0f) currentMonth.minusMonths(1) else currentMonth.plusMonths(1)
+                            val direction = if (dragTotal > 0f) -1L else 1L
+                            if (mode == "Month") {
+                                currentMonth = currentMonth.plusMonths(direction)
+                            } else {
+                                onSelectDate(selectedDate.plusWeeks(direction).toString())
+                            }
                         }
                         dragTotal = 0f
                     }
@@ -217,7 +225,7 @@ fun CalendarScreen(
                     }
                 } else {
                     WeekScheduleListView(
-                        startDate = selectedDate.minusDays(3),
+                        startDate = weekStart,
                         tasks = tasksForWeek,
                         onOpenDay = onOpenDay,
                         onOpenTask = onOpenTask,
