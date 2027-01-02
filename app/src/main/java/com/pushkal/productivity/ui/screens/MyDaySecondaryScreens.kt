@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -278,9 +279,12 @@ fun InsightsScreen(
                             }
                         }
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             (0 until weeks).forEach { week ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth()) {
                                     (0..6).forEach { day ->
                                         val date = firstMonday.plusDays((week * 7L) + day)
                                         val inPeriod = !date.isBefore(periodStart) && !date.isAfter(periodEnd)
@@ -292,7 +296,12 @@ fun InsightsScreen(
                                             count <= 3 -> c.lime.copy(alpha = 0.72f)
                                             else -> c.forest
                                         }
-                                        Box(Modifier.size(14.dp).clip(CircleShape).background(shade))
+                                        Box(
+                                            modifier = Modifier.weight(1f).height(30.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(Modifier.size(22.dp).clip(CircleShape).background(shade))
+                                        }
                                     }
                                 }
                             }
