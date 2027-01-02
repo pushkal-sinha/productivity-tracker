@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,7 @@ fun SwipeToDeleteRow(
 ) {
     var dragOffset by remember { mutableFloatStateOf(0f) }
     var rowWidth by remember { mutableFloatStateOf(1f) }
+    val currentOnDeleteRequested by rememberUpdatedState(onDeleteRequested)
     val animatedOffset by animateFloatAsState(dragOffset, label = "swipeDeleteOffset")
     BoxWithConstraints(
         modifier = modifier
@@ -58,14 +60,14 @@ fun SwipeToDeleteRow(
             modifier = Modifier
                 .fillMaxSize()
                 .offset { IntOffset(animatedOffset.roundToInt(), 0) }
-                .pointerInput(rowWidth, onDeleteRequested) {
+                .pointerInput(rowWidth) {
                     detectHorizontalDragGestures(
                         onHorizontalDrag = { change, amount ->
                             change.consume()
                             dragOffset = (dragOffset + amount).coerceIn(-rowWidth * 0.42f, 0f)
                         },
                         onDragEnd = {
-                            if (dragOffset <= -rowWidth * 0.24f) onDeleteRequested()
+                            if (dragOffset <= -rowWidth * 0.24f) currentOnDeleteRequested()
                             dragOffset = 0f
                         },
                         onDragCancel = { dragOffset = 0f }
