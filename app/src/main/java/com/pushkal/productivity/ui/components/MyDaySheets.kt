@@ -737,7 +737,20 @@ fun PlanDowntimeDialog(
     var dateIso by remember(editingItem, initialDateIso) { mutableStateOf(editingItem?.dateIso ?: initialDateIso) }
     var fullDay by remember(editingItem) { mutableStateOf(editingItem?.fullDay ?: false) }
     var startTime by remember(editingItem) { mutableStateOf(editingItem?.startTime ?: "20:00") }
-    var durationLabel by remember(editingItem) { mutableStateOf(editingItem?.durationLabel ?: "1 h") }
+    var endTime by remember(editingItem) {
+        mutableStateOf(
+            editingItem?.let { item ->
+                val start = runCatching { java.time.LocalTime.parse(item.startTime) }.getOrNull()
+                val minutes = item.durationLabel.let { label ->
+                    val hours = Regex("(\\d+)\\s*h", RegexOption.IGNORE_CASE).find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                    val mins = Regex("(\\d+)\\s*m", RegexOption.IGNORE_CASE).find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                    val plain = label.trim().toIntOrNull() ?: 0
+                    hours * 60 + mins + plain
+                }.coerceAtLeast(1)
+                start?.plusMinutes(minutes.toLong())?.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) ?: "21:00"
+            } ?: "21:00"
+        )
+    }
     var notes by remember(editingItem) { mutableStateOf(editingItem?.notes ?: "") }
     var linkedItemId by remember(editingItem) { mutableStateOf(editingItem?.linkedItemId) }
     var linkedItemSnapshotTitle by remember(editingItem) { mutableStateOf(editingItem?.linkedItemSnapshotTitle) }
@@ -749,8 +762,10 @@ fun PlanDowntimeDialog(
     var pickingRepeatEndDate by remember { mutableStateOf(false) }
     var pickingDate by remember { mutableStateOf(false) }
     var pickingTime by remember { mutableStateOf(false) }
+    var pickingEndTime by remember { mutableStateOf(false) }
     if (pickingDate) StartDatePickerDialog(initialDateIso = dateIso, onDismiss = { pickingDate = false }, onSelectDate = { dateIso = it; pickingDate = false; errorText = null })
-    if (pickingTime) StartTimePickerDialog(title = "Downtime start", initialTime24 = startTime, onDismiss = { pickingTime = false }, onSelectTime24 = { startTime = it; pickingTime = false })
+    if (pickingTime) StartTimePickerDialog(title = "Downtime start", initialTime24 = startTime, onDismiss = { pickingTime = false }, onSelectTime24 = { startTime = it; pickingTime = false; errorText = null })
+    if (pickingEndTime) StartTimePickerDialog(title = "Downtime end", initialTime24 = endTime, onDismiss = { pickingEndTime = false }, onSelectTime24 = { endTime = it; pickingEndTime = false; errorText = null })
     if (pickingRepeatEndDate) StartDatePickerDialog(initialDateIso = repeatEndDate.ifBlank { dateIso }, onDismiss = { pickingRepeatEndDate = false }, onSelectDate = { repeatEndDate = it; pickingRepeatEndDate = false; errorText = null })
 
     val isMovieKind = kind == "Movie or show"
@@ -964,18 +979,26 @@ fun PlanDowntimeDialog(
                 }
                 if (!fullDay) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Start · $startTime", color = c.ink, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.card)
-                                .clickable { pickingTime = true }.padding(14.dp))
-                        OutlinedTextField(
-                            value = durationLabel,
-                            onValueChange = { durationLabel = it },
-                            label = { Text("Duration") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
-                        )
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.card)
+                            .clickable { pickingTime = true }.padding(14.dp)) {
+                            Text("START TIME", color = c.mute, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(startTime, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.card)
+                            .clickable { pickingEndTime = true }.padding(14.dp)) {
+                            Text("END TIME", color = c.mute, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(endTime, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
                     }
+                    val parsedStart = runCatching { java.time.LocalTime.parse(startTime) }.getOrNull()
+                    val parsedEnd = runCatching { java.time.LocalTime.parse(endTime) }.getOrNull()
+                    val durationMinutes = if (parsedStart != null && parsedEnd != null && parsedEnd.isAfter(parsedStart))
+                        java.time.Duration.between(parsedStart, parsedEnd).toMinutes() else 0L
+                    Text(
+                        if (durationMinutes > 0) "Duration · ${durationMinutes / 60}h ${durationMinutes % 60}m" else "End time must be after start time",
+                        color = if (durationMinutes > 0) c.mute else Color(0xFFD9480F),
+                        fontSize = 11.sp
+                    )
                 }
                 OutlinedTextField(
                     value = notes,
@@ -1062,7 +1085,7 @@ fun PlanDowntimeDialog(
                                         errorText = if (isLinkedKind) "Select a movie/book or enter a title." else "Plan title is required."
                                         return@clickable
                                     }
-                                    val validationError = com.pushkal.productivity.data.MyDayStoreEngine.validateDowntimeDateTime(dateIso, fullDay, startTime, durationLabel)
+                                    val validationError = com.pushkal.productivity.data.MyDayStoreEngine.validateDowntimeDateTime(dateIso, fullDay, startTime, run { val mins = java.time.Duration.between(java.time.LocalTime.parse(startTime), java.time.LocalTime.parse(endTime)).toMinutes(); "${mins / 60} h ${mins % 60} min" })
                                     if (validationError != null) { errorText = validationError; return@clickable }
                                     step = 2
                                     errorText = null
@@ -1083,7 +1106,7 @@ fun PlanDowntimeDialog(
                                     return@clickable
                                 }
                                 val validationError = com.pushkal.productivity.data.MyDayStoreEngine.validateDowntimeDateTime(
-                                    dateIso, fullDay, startTime, durationLabel
+                                    dateIso, fullDay, startTime, run { val mins = java.time.Duration.between(java.time.LocalTime.parse(startTime), java.time.LocalTime.parse(endTime)).toMinutes(); "${mins / 60} h ${mins % 60} min" }
                                 )
                                 if (validationError != null) { errorText = validationError; return@clickable }
                                 errorText = null
@@ -1095,7 +1118,7 @@ fun PlanDowntimeDialog(
                                         dateIso = dateIso.trim(),
                                         fullDay = fullDay,
                                         startTime = if (fullDay) "00:00" else startTime.trim().ifBlank { "20:00" },
-                                        durationLabel = durationLabel.trim().ifBlank { "1 h" },
+                                        durationLabel = if (fullDay) "24 h" else run { val mins = java.time.Duration.between(java.time.LocalTime.parse(startTime), java.time.LocalTime.parse(endTime)).toMinutes(); "${mins / 60} h ${mins % 60} min" },
                                         notes = notes.trim(),
                                         linkedItemId = if (isLinkedKind) linkedItemId else null,
                                         linkedItemSnapshotTitle = if (isLinkedKind) effectiveTitle else null,
