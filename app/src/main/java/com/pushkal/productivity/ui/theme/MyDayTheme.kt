@@ -88,15 +88,20 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
 
     return if (isDark) {
         val isDarkBlue = preset.name == "Dark Blue"
+        val isBlackAndWhite = preset.name == "Black & White"
         MyDayColors(
-            forest = primary,
-            second = secondary,
+            forest = if (isBlackAndWhite) Color.White else primary,
+            second = if (isBlackAndWhite) Color(0xFFD6D6D6) else secondary,
             paper = if (isDarkBlue) parseHexColor(preset.backgroundHex) else Color.Black,
-            card = if (isDarkBlue) Color(0xFF102744) else Color(0xFF171717),
-            ink = if (isDarkBlue) Color(0xFFF1F6FF) else Color(0xFFF5F5F5),
+            card = when {
+                isDarkBlue -> Color(0xFF102744)
+                isBlackAndWhite -> Color(0xFF1B1B1B)
+                else -> Color(0xFF171717)
+            },
+            ink = if (isDarkBlue || isBlackAndWhite) Color(0xFFF5F5F5) else Color(0xFFF5F5F5),
             mute = if (isDarkBlue) Color(0xFFADBED5) else Color(0xFFB3B3B3),
-            lime = accent,
-            onAccent = Color.White,
+            lime = if (isBlackAndWhite) Color.White else accent,
+            onAccent = if (isBlackAndWhite) Color.Black else Color.White,
             isDark = true
         )
     } else {
