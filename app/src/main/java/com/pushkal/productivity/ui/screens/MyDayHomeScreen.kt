@@ -144,6 +144,7 @@ fun MyDayHomeScreen(
     doneCount: Int,
     totalCount: Int,
     upcomingDowntime: List<UiDowntimePreview>,
+    scheduleStartTime: String = "00:00",
     tasks: List<TaskItem>,
     scoreText: String,
     scorePercent: Float,
@@ -172,6 +173,15 @@ fun MyDayHomeScreen(
     onRequestDeleteTask: (TaskItem) -> Unit = {}
 ) {
     val c = LocalMyDayColors.current
+    fun scheduleMinute(time: String): Int {
+        val parts = time.split(":")
+        val minute = (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
+            (parts.getOrNull(1)?.toIntOrNull() ?: 0)
+        val startParts = scheduleStartTime.split(":")
+        val scheduleStart = (startParts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
+            (startParts.getOrNull(1)?.toIntOrNull() ?: 0)
+        return if (minute < scheduleStart) minute + 1440 - scheduleStart else minute - scheduleStart
+    }
     val overdueAmber = Color(0xFFF08C00)
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -587,22 +597,28 @@ fun MyDayHomeScreen(
         fun DowntimeRow(entry: UiDowntimePreview) {
             val accent = if (entry.isBook) Color(0xFF8B65C7) else Color(0xFF2589CB)
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)
-                    .clip(RoundedCornerShape(18.dp)).background(accent.copy(alpha = 0.12f))
-                    .border(1.dp, accent.copy(alpha = 0.32f), RoundedCornerShape(18.dp))
-                    .clickable(onClick = onSeeAllDowntime).padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)
+                    .clickable(onClick = onSeeAllDowntime),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.size(38.dp).clip(CircleShape).background(accent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+                Text(entry.start, color = c.mute, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.width(44.dp))
+                Box(
+                    modifier = Modifier.width(34.dp).height(58.dp).clip(CircleShape)
+                        .background(accent.copy(alpha = 0.14f))
+                        .border(2.dp, accent.copy(alpha = 0.85f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(if (entry.isBook) Icons.Rounded.MenuBook else Icons.Rounded.Movie,
-                        contentDescription = null, tint = accent, modifier = Modifier.size(21.dp))
+                        contentDescription = if (entry.isBook) "Reading downtime" else "Movie downtime",
+                        tint = accent, modifier = Modifier.size(16.dp))
                 }
-                Column(Modifier.weight(1f)) {
-                    Text(if (entry.isBook) "Reading break" else "Watch time", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text(entry.title, color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                    Text(entry.title, color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (entry.isBook) "Reading break" else "Watch time",
+                        color = accent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
-                Text(entry.start, color = c.mute, fontSize = 12.sp)
             }
         }
 
@@ -620,7 +636,7 @@ fun MyDayHomeScreen(
         ) {
             // Restore the original compact downtime badge strip above the timeline.
             // The same downtime entries also appear at their scheduled positions below.
-            val sortedDowntime = upcomingDowntime.sortedBy { it.start }
+            val sortedDowntime = upcomingDowntime.sortedBy { scheduleMinute(it.start) }
             val timelineDowntime = sortedDowntime
             if (sortedDowntime.isNotEmpty()) {
                 item(key = "downtime_badges") {
@@ -769,8 +785,9 @@ fun MyDayHomeScreen(
             itemsIndexed(tasks, key = { index, t -> "${t.id}__${t.timelineOccurrenceDateIso.ifBlank { t.dateIso }}__${t.dateIso}__$index" }) { index, row ->
                 val previousStart = tasks.getOrNull(index - 1)?.start
                 timelineDowntime.filter { d ->
-                    d.start <= row.start && (previousStart == null || d.start > previousStart)
-                }.sortedBy { it.start }.forEach { DowntimeRow(it) }
+                    scheduleMinute(d.start) <= scheduleMinute(row.start) &&
+                        (previousStart == null || scheduleMinute(d.start) > scheduleMinute(previousStart))
+                }.sortedBy { scheduleMinute(it.start) }.forEach { DowntimeRow(it) }
                 if (index > 0) {
                     val prevTask = tasks[index - 1]
                     val gapMin = gapMinutesBetween(prevTask.end, row.start)
@@ -957,7 +974,7 @@ fun MyDayHomeScreen(
                 }
                 }
                 if (index == tasks.lastIndex) {
-                    timelineDowntime.filter { it.start > row.start }.sortedBy { it.start }.forEach { DowntimeRow(it) }
+                    timelineDowntime.filter { scheduleMinute(it.start) > scheduleMinute(row.start) }.sortedBy { scheduleMinute(it.start) }.forEach { DowntimeRow(it) }
                 }
             }
 
