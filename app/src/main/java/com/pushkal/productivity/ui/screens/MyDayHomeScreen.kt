@@ -758,10 +758,10 @@ fun MyDayHomeScreen(
                         modifier = Modifier
                             .width(34.dp)
                             .height(58.dp)
-                            .shadow(if (focusTaskId == row.id) 14.dp else 0.dp, CircleShape, ambientColor = accent.copy(alpha = 0.75f), spotColor = accent.copy(alpha = 0.75f))
                             .clip(CircleShape)
-                            .background(accent.copy(alpha = if (focusTaskId == row.id) 0.28f else 0.14f))
-                            .border(if (focusTaskId == row.id) 3.dp else 2.dp, accent, CircleShape),
+                            .background(accent.copy(alpha = 0.14f))
+                            .border(2.dp, accent.copy(alpha = 0.9f), CircleShape)
+                            .clickable { onOpenTask(row) },
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
