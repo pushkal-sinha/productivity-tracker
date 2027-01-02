@@ -252,7 +252,7 @@ private fun MyDayAppRoot(
     var showSyncConnectDialog by remember { mutableStateOf(false) }
     var pendingConnectAfterExport by remember { mutableStateOf(false) }
     var setupStep by remember { mutableStateOf(0) }
-    var onboardingUserName by remember(prefs.userName) { mutableStateOf(prefs.userName) }
+    var onboardingUserName by remember(prefs.userName) { mutableStateOf("") }
     var onboardingRegionCodes by remember(prefs.regionCodes, prefs.regionCode) {
         mutableStateOf(prefs.regionCodes.orEmpty().ifEmpty { listOf(prefs.regionCode) })
     }
