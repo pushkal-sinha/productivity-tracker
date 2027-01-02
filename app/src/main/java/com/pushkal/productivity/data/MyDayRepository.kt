@@ -843,6 +843,34 @@ object MyDayStoreEngine {
             updatedAtIso = now,
             version = (existing?.version ?: 0) + 1
         )
+        if (existing != null && existing.recurrenceSeriesId == null &&
+            (existing.recurrence.type != RecurrenceType.NONE || saved.recurrence.type != RecurrenceType.NONE) &&
+            (existing.dateIso != saved.dateIso || existing.recurrence != saved.recurrence)
+        ) {
+            // Rebuild the schedule when the series dates or recurrence change.
+            // Retain occurrence identities and completion state on matching dates.
+            val children = state.downtime.filter { it.recurrenceSeriesId == existing.id }
+            val remaining = state.downtime.filterNot { it.id == existing.id || it.recurrenceSeriesId == existing.id }
+            val rebuilt = upsertDowntime(state.copy(downtime = remaining), saved).getOrElse {
+                return Result.failure(it)
+            }
+            val generated = rebuilt.downtime.filter { it.id == saved.id || it.recurrenceSeriesId == saved.id }
+            val previousByDate = children.associateBy { it.dateIso }
+            val restored = generated.map { occurrence ->
+                if (occurrence.id == saved.id) saved else {
+                    val previous = previousByDate[occurrence.dateIso]
+                    if (previous == null) occurrence else occurrence.copy(
+                        id = previous.id,
+                        isDone = previous.isDone,
+                        doneAtIso = previous.doneAtIso,
+                        createdAtIso = previous.createdAtIso,
+                        updatedAtIso = now,
+                        version = previous.version + 1
+                    )
+                }
+            }
+            return Result.success(state.copy(downtime = remaining + restored))
+        }
         if (existing != null) {
             val updated = state.downtime.map { current ->
                 when {
