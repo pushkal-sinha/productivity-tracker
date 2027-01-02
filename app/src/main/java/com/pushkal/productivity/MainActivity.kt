@@ -710,6 +710,11 @@ private fun MyDayAppRoot(
                             focusTaskId = focusTaskId,
                             focusTaskRequest = focusTaskRequest,
                             onOpenTask = { task -> focusTaskId = task.id; focusTaskRequest++ },
+                            onEditTask = { task ->
+                                editingTask = task
+                                taskEditorStartTime = task.start
+                                showTaskEditor = true
+                            },
                             onRequestDeleteTask = { task -> deleteTaskCandidate = task }
                         )
 
