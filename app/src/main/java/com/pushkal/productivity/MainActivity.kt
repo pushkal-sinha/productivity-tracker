@@ -422,6 +422,15 @@ private fun MyDayAppRoot(
     var customCategories by remember(prefs.customCategories) { mutableStateOf(prefs.customCategories.orEmpty()) }
     val allCategories = remember(customCategories) { (DefaultTaskCategories + customCategories).distinct() }
 
+    // Insights needs generated recurring occurrences across the full calendar year,
+    // not just the base task definitions stored in the repository.
+    val insightTasks = remember(storeState) {
+        val firstDay = java.time.LocalDate.now().withDayOfYear(1)
+        (0 until firstDay.lengthOfYear()).flatMap { offset ->
+            MyDayStoreEngine.tasksForDate(storeState, firstDay.plusDays(offset.toLong()).toString())
+        }
+    }
+
     val holidayItems = storeState.holidays
     val events = storeState.events
     val tasks = remember(storeState, selectedDate) {
@@ -844,7 +853,7 @@ private fun MyDayAppRoot(
                         )
 
                         AppRoute.INSIGHTS -> InsightsScreen(
-                            tasks = storeState.tasks,
+                            tasks = insightTasks,
                             automationLogs = storeState.automationLogs,
                             onDecideLog = { logId, approve ->
                                 onUpdateStore(MyDayStoreEngine.decideAutomationLog(storeState, logId, approve))
