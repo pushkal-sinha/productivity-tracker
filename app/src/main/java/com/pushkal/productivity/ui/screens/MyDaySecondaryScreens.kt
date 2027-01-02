@@ -68,6 +68,7 @@ import com.pushkal.productivity.ui.model.HolidayItem
 import com.pushkal.productivity.ui.model.LeisureTab
 import com.pushkal.productivity.ui.model.TaskItem
 import com.pushkal.productivity.ui.model.WatchlistItem
+import com.pushkal.productivity.ui.components.SwipeToDeleteRow
 import com.pushkal.productivity.ui.theme.LocalMyDayColors
 import com.pushkal.productivity.ui.theme.MyDayThemes
 import kotlinx.coroutines.delay
@@ -532,6 +533,7 @@ fun PlanScreen(
             }
         } else {
             items(periodGoals, key = { it.id }) { g ->
+                SwipeToDeleteRow(modifier = Modifier.fillMaxWidth(), onDeleteRequested = { deletingGoal = g }) {
                 Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp))) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(g.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -576,6 +578,7 @@ fun PlanScreen(
                             Text("Delete", color = c.ink, modifier = Modifier.clickable { deletingGoal = g }.padding(8.dp))
                         }
                     }
+                }
                 }
             }
         }
@@ -715,6 +718,7 @@ fun DowntimeScreen(
                 } else {
                     items(downtime, key = { it.id }) { d ->
                         val title = d.name.ifBlank { d.linkedItemSnapshotTitle ?: d.kind }
+                        SwipeToDeleteRow(modifier = Modifier.fillMaxWidth(), onDeleteRequested = { deleteDowntime = d }) {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = c.card,
@@ -728,6 +732,7 @@ fun DowntimeScreen(
                                 Checkbox(checked = d.isDone, onCheckedChange = { onToggleDowntimeDone(d.id) })
                                 Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete downtime", tint = c.mute, modifier = Modifier.clickable { deleteDowntime = d }.padding(start = 8.dp))
                             }
+                        }
                         }
                     }
                 }
@@ -747,6 +752,7 @@ fun DowntimeScreen(
                     item { Text("No movies match your filters.", color = c.mute, fontSize = 13.sp) }
                 } else {
                     items(filtered, key = { it.id }) { m ->
+                        SwipeToDeleteRow(modifier = Modifier.fillMaxWidth(), onDeleteRequested = { onDeleteMovie(m.id) }) {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = c.card,
@@ -779,6 +785,7 @@ fun DowntimeScreen(
                     item { Text("No books match your filters.", color = c.mute, fontSize = 13.sp) }
                 } else {
                     items(filtered, key = { it.id }) { b ->
+                        SwipeToDeleteRow(modifier = Modifier.fillMaxWidth(), onDeleteRequested = { onDeleteBook(b.id) }) {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = c.card,
@@ -866,6 +873,7 @@ fun EventsScreen(
         }
         if (events.isEmpty()) item { Text("No special dates saved.", color = c.mute, fontSize = 13.sp) }
         else items(events, key = { it.id }) { ev ->
+            SwipeToDeleteRow(modifier = Modifier.fillMaxWidth(), onDeleteRequested = { deleteEvent = ev }) {
             Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp))) {
                 Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -875,6 +883,7 @@ fun EventsScreen(
                     TextButton(onClick = { editingEvent = ev; editName = ev.name; editDate = ev.dateIso; editAnnual = ev.annual }) { Text("Edit") }
                     TextButton(onClick = { deleteEvent = ev }) { Text("Delete", color = c.mute) }
                 }
+            }
             }
         }
     }
