@@ -180,7 +180,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 else -> systemDark
             }
             val activeThemeIndex = if (useDarkTheme) prefs.darkThemeIndex else prefs.lightThemeIndex
-            MyDayTheme(preset = MyDayThemes.getOrElse(activeThemeIndex) { MyDayThemes.first() }, mode = prefs.colourMode) {
+            MyDayTheme(preset = MyDayThemes.getOrElse(activeThemeIndex) { MyDayThemes[14] }, mode = prefs.colourMode) {
                 MyDayAppRoot(
                     storeState = storeState,
                     onUpdateStore = { next ->
