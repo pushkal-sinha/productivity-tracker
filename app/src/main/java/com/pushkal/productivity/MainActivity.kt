@@ -424,7 +424,21 @@ private fun MyDayAppRoot(
 
     val holidayItems = storeState.holidays
     val events = storeState.events
-    val tasks = remember(storeState, selectedDate) { MyDayStoreEngine.tasksForDate(storeState, selectedDate) }
+    val tasks = remember(storeState, selectedDate) {
+        val start = prefs.dayStartTime
+        val end = prefs.dayEndTime
+        val overnight = end < start
+        val day = runCatching { LocalDate.parse(selectedDate) }.getOrNull()
+        val todayTasks = MyDayStoreEngine.tasksForDate(storeState, selectedDate)
+        fun clipWindow(items: List<TaskItem>, lower: String, upper: String): List<TaskItem> =
+            items.filter { it.start <= upper && it.end >= lower }.map {
+                it.copy(start = maxOf(it.start, lower), end = minOf(it.end, upper))
+            }
+        if (overnight && day != null) {
+            clipWindow(todayTasks, start, "23:59") +
+                clipWindow(MyDayStoreEngine.tasksForDate(storeState, day.plusDays(1).toString()), "00:00", end)
+        } else clipWindow(todayTasks, start, end)
+    }
     val upcomingDowntime = remember(storeState.downtime, selectedDate) {
         MyDayStoreEngine.downtimeForDate(storeState, selectedDate)
             .filter { !it.isDone }
@@ -960,6 +974,7 @@ private fun MyDayAppRoot(
                             onSelectDarkTheme = { idx -> onUpdateStore(storeState.copy(preferences = prefs.copy(themeIndex = idx, darkThemeIndex = idx))) },
                             onChangeColourMode = { mode -> onUpdateStore(storeState.copy(preferences = prefs.copy(colourMode = mode))) },
                             onChangeUserName = { name -> onUpdateStore(storeState.copy(preferences = prefs.copy(userName = name))) },
+                            onDayScheduleChange = { start, end -> onUpdateStore(storeState.copy(preferences = prefs.copy(dayStartTime = start, dayEndTime = end))) },
                             onDefaultEventReminderTime = { time -> onUpdateStore(storeState.copy(preferences = prefs.copy(defaultEventReminderTime = time))) },
                             onSelectHolidayRegions = { regions ->
                                 val selected = regions.ifEmpty { listOf("IN") }
