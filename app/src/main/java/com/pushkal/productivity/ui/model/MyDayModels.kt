@@ -160,6 +160,8 @@ data class DowntimeItem(
     val notes: String = "",
     val linkedItemId: String? = null,
     val linkedItemSnapshotTitle: String? = null,
+    val recurrence: RecurrenceRule = RecurrenceRule(),
+    val recurrenceSeriesId: String? = null,
     val isDone: Boolean = false,
     val doneAtIso: String? = null,
     val createdAtIso: String = java.time.Instant.now().toString(),
