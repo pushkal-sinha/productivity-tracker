@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.isSystemInDarkTheme
 import com.pushkal.productivity.data.MyDayPersistence
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -142,7 +143,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             val prefs = storeState.preferences
-            MyDayTheme(preset = MyDayThemes.getOrElse(prefs.themeIndex) { MyDayThemes.first() }, mode = prefs.colourMode) {
+            val systemDark = isSystemInDarkTheme()
+            val useDarkTheme = when (prefs.colourMode) {
+                "dark" -> true
+                "light" -> false
+                else -> systemDark
+            }
+            val activeThemeIndex = if (useDarkTheme) prefs.darkThemeIndex else prefs.lightThemeIndex
+            MyDayTheme(preset = MyDayThemes.getOrElse(activeThemeIndex) { MyDayThemes.first() }, mode = prefs.colourMode) {
                 MyDayAppRoot(
                     storeState = storeState,
                     onUpdateStore = { next ->
@@ -866,12 +874,14 @@ private fun MyDayAppRoot(
                         )
 
                         AppRoute.SETTINGS -> SettingsScreen(
-                            selectedThemeIndex = prefs.themeIndex,
+                            lightThemeIndex = prefs.lightThemeIndex,
+                            darkThemeIndex = prefs.darkThemeIndex,
                             colourMode = prefs.colourMode,
                             userName = prefs.userName,
                             preferences = prefs,
                             pendingSyncCount = storeState.syncQueue.size,
-                            onSelectTheme = { idx -> onUpdateStore(storeState.copy(preferences = prefs.copy(themeIndex = idx))) },
+                            onSelectLightTheme = { idx -> onUpdateStore(storeState.copy(preferences = prefs.copy(themeIndex = idx, lightThemeIndex = idx))) },
+                            onSelectDarkTheme = { idx -> onUpdateStore(storeState.copy(preferences = prefs.copy(themeIndex = idx, darkThemeIndex = idx))) },
                             onChangeColourMode = { mode -> onUpdateStore(storeState.copy(preferences = prefs.copy(colourMode = mode))) },
                             onChangeUserName = { name -> onUpdateStore(storeState.copy(preferences = prefs.copy(userName = name))) },
                             onDefaultEventReminderTime = { time -> onUpdateStore(storeState.copy(preferences = prefs.copy(defaultEventReminderTime = time))) },
