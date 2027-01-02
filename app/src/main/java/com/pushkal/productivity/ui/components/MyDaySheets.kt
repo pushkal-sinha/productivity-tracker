@@ -212,8 +212,31 @@ fun TaskEditorDialog(
     var notes by remember(editingTask) { mutableStateOf(editingTask?.notes ?: "") }
     var subtasksText by remember(editingTask) { mutableStateOf(editingTask?.subtasks?.joinToString("\n") ?: "") }
     var completedSubtaskIndexes by remember(editingTask) { mutableStateOf(editingTask?.completedSubtaskIndexes ?: emptySet()) }
-    var repeatRule by remember(editingTask) { mutableStateOf(editingTask?.repeatRule ?: "Never") }
-    var repeatDays by remember(editingTask) { mutableStateOf(editingTask?.repeatDays ?: emptySet()) }
+    var repeatRule by remember(editingTask) {
+        mutableStateOf(editingTask?.let { task ->
+            val rule = task.recurrence
+            when (rule.type) {
+                RecurrenceType.NONE -> "Never"
+                RecurrenceType.DAILY -> "Every day"
+                RecurrenceType.WEEKLY -> when {
+                    rule.interval == 2 -> "Every 2 weeks"
+                    rule.interval == 3 -> "Every 3 weeks"
+                    rule.weekdays == setOf("Mon", "Tue", "Wed", "Thu", "Fri") -> "Weekdays"
+                    rule.weekdays == setOf("Sat", "Sun") -> "Weekends"
+                    else -> "Every week"
+                }
+                RecurrenceType.MONTHLY -> when (rule.interval) {
+                    2 -> "Every 2 months"
+                    3 -> "Every 3 months"
+                    else -> "Every month"
+                }
+            }
+        } ?: "Never")
+    }
+    var repeatDays by remember(editingTask) {
+        mutableStateOf(editingTask?.recurrence?.weekdays?.takeIf { it.isNotEmpty() }
+            ?: editingTask?.repeatDays ?: emptySet())
+    }
     var reminder by remember(editingTask) { mutableStateOf(editingTask?.reminderLabel ?: "Off") }
     var customReminderMin by remember { mutableStateOf("") }
     var autoComplete by remember(editingTask) { mutableStateOf(editingTask?.autoComplete ?: false) }
@@ -329,7 +352,7 @@ fun TaskEditorDialog(
                                 Checkbox(checked = highPriority, onCheckedChange = { highPriority = it })
                                 Text("High priority", color = c.ink, fontSize = 13.sp)
                                 Checkbox(checked = occursOnHoliday, onCheckedChange = { occursOnHoliday = it })
-                                Text("Holiday", color = c.ink, fontSize = 13.sp)
+                                Text("Occurs on holidays", color = c.ink, fontSize = 13.sp)
                             }
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
@@ -554,7 +577,9 @@ fun TaskEditorDialog(
                                                     else -> 1
                                                 },
                                                 weekdays = recurrenceWeekdays,
-                                                endDateIso = endDate
+                                                // The task end date is for multi-day scheduling; do not
+                                                // overwrite the independent recurrence cutoff while editing.
+                                                endDateIso = editingTask?.recurrence?.endDateIso.orEmpty()
                                             )
                                             onSave(
                                                 TaskItem(
@@ -576,7 +601,10 @@ fun TaskEditorDialog(
                                                     recurrence = recurrence,
                                                     reminderLabel = finalReminder,
                                                     reminderEnabled = finalReminder != "Off",
-                                                    autoComplete = autoComplete
+                                                    autoComplete = autoComplete,
+                                                    isDone = editingTask?.isDone ?: false,
+                                                    completedAtIso = editingTask?.completedAtIso,
+                                                    automationRule = editingTask?.automationRule
                                                 )
                                             )
                                         }.padding(vertical = 14.dp),
