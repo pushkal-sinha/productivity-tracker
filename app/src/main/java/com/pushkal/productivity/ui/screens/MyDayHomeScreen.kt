@@ -238,7 +238,7 @@ fun MyDayHomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (c.isDark) c.paper else c.forest)
+            .background(if (c.isDark) c.lime else c.forest)
             .pointerInput(selectedDateIso) {
                 var drag = 0f
                 detectHorizontalDragGestures(
@@ -262,7 +262,7 @@ fun MyDayHomeScreen(
                 }
         }
 
-        // In dark mode the three homepage bands share one continuous canvas.
+        // Keep the three homepage bands distinct; the accent canvas shows through the rounded black surfaces.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -388,7 +388,7 @@ fun MyDayHomeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 0.dp)
-                .background(c.forest)
+                .background(if (c.isDark) c.lime else c.forest)
                 .padding(top = 10.dp, bottom = 12.dp)
                 .clipToBounds()
         ) {
