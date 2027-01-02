@@ -887,6 +887,9 @@ fun EventsScreen(
     }
     editingEvent?.let { target ->
         AlertDialog(
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
             onDismissRequest = { editingEvent = null },
             title = { Text("Edit special date") },
             text = {
@@ -898,7 +901,7 @@ fun EventsScreen(
                         Text("Notify me", color = c.ink)
                     }
                     if (editReminderEnabled) {
-                        TextButton(onClick = { pickingEventTime = true }) { Text("Notification time · $editReminderTime") }
+                        TextButton(onClick = { pickingEventTime = true }) { Text("Notification time · $editReminderTime", color = c.forest) }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = editAnnual, onCheckedChange = { editAnnual = it })
@@ -912,18 +915,21 @@ fun EventsScreen(
                         onUpdateEvent(target.copy(name = editName.trim(), dateIso = editDate.trim(), annual = editAnnual, reminderEnabled = editReminderEnabled, reminderTime24 = editReminderTime, updatedAtIso = com.pushkal.productivity.data.MyDayStoreEngine.nowIso(), version = target.version + 1))
                         editingEvent = null
                     }
-                }) { Text("Save") }
+                }) { Text("Save", color = c.forest) }
             },
-            dismissButton = { TextButton(onClick = { editingEvent = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { editingEvent = null }) { Text("Cancel", color = c.mute) } }
         )
     }
     deleteEvent?.let { target ->
         AlertDialog(
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
             onDismissRequest = { deleteEvent = null },
             title = { Text("Delete special date?") },
             text = { Text("This will also remove its scheduled reminder.") },
-            confirmButton = { TextButton(onClick = { onDeleteEvent(target.id); deleteEvent = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleteEvent = null }) { Text("Cancel") } }
+            confirmButton = { TextButton(onClick = { onDeleteEvent(target.id); deleteEvent = null }) { Text("Delete", color = Color(0xFFE05252)) } },
+            dismissButton = { TextButton(onClick = { deleteEvent = null }) { Text("Cancel", color = c.mute) } }
         )
     }
 }
