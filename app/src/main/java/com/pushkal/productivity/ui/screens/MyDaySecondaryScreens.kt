@@ -753,13 +753,15 @@ fun DowntimeScreen(
     onEditBook: (BookItem) -> Unit = {},
     onDeleteMovie: (String) -> Unit = {},
     onDeleteBook: (String) -> Unit = {},
-    onDeleteDowntime: (String) -> Unit = {}
+    onDeleteDowntime: (String) -> Unit = {},
+    onDeleteDowntimeGroup: (String, String) -> Unit = { _, _ -> }
 ) {
     val c = LocalMyDayColors.current
     var tab by remember { mutableStateOf(LeisureTab.DOWNTIME) }
     var search by remember { mutableStateOf("") }
     var favouritesOnly by remember { mutableStateOf(false) }
     var deleteDowntime by remember { mutableStateOf<DowntimeItem?>(null) }
+    var deleteDowntimeGroup by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(c.paper),
@@ -808,28 +810,33 @@ fun DowntimeScreen(
                 if (downtime.isEmpty()) {
                     item { Text("No downtime plans scheduled yet.", color = c.mute, fontSize = 13.sp) }
                 } else {
-                    items(downtime, key = { it.id }) { d ->
-                        val title = d.name.ifBlank { d.linkedItemSnapshotTitle ?: d.kind }
-                        SwipeToDeleteRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            onDeleteRequested = { deleteDowntime = d }
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = c.card,
-                                modifier = Modifier.fillMaxWidth().clickable { onEditDowntime(d) }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
+                    val groups = downtime.groupBy { d ->
+                        d.kind to d.name.ifBlank { d.linkedItemSnapshotTitle ?: d.kind }
+                    }.toList().sortedBy { it.first.second.lowercase() }
+                    items(groups, key = { (key, _) -> "${key.first}::${key.second.lowercase()}" }) { (groupKey, occurrences) ->
+                        val groupTitle = groupKey.second
+                        Surface(shape = RoundedCornerShape(18.dp), color = c.card, modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                        Text("${d.dateIso} · ${if (d.fullDay) "All day" else d.startTime}", color = c.mute, fontSize = 12.sp)
+                                        Text(groupTitle, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                        Text("${occurrences.size} occurrence${if (occurrences.size == 1) "" else "s"} · ${groupKey.first}", color = c.mute, fontSize = 12.sp)
                                     }
-                                    Checkbox(checked = d.isDone, onCheckedChange = { onToggleDowntimeDone(d.id) })
-                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete downtime", tint = c.mute, modifier = Modifier.clickable { deleteDowntime = d }.padding(start = 8.dp))
+                                    TextButton(onClick = { deleteDowntimeGroup = groupKey }) {
+                                        Text("Delete all", color = Color(0xFFE05252), fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                occurrences.sortedWith(compareBy<DowntimeItem> { it.dateIso }.thenBy { it.startTime }).forEach { d ->
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Column(modifier = Modifier.weight(1f).clickable { onEditDowntime(d) }) {
+                                            Text("${d.dateIso} · ${if (d.fullDay) "All day" else d.startTime}", color = c.ink, fontSize = 12.sp)
+                                            if (d.recurrenceSeriesId != null || d.recurrence.type != RecurrenceType.NONE) {
+                                                Text("Repeating session", color = c.mute, fontSize = 10.sp)
+                                            }
+                                        }
+                                        Checkbox(checked = d.isDone, onCheckedChange = { onToggleDowntimeDone(d.id) })
+                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete occurrence", tint = c.mute, modifier = Modifier.clickable { deleteDowntime = d }.padding(start = 4.dp))
+                                    }
                                 }
                             }
                         }
@@ -913,6 +920,19 @@ fun DowntimeScreen(
             text = { Text(item.name.ifBlank { item.kind }) },
             confirmButton = { TextButton(onClick = { onDeleteDowntime(item.id); deleteDowntime = null }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { deleteDowntime = null }) { Text("Cancel") } }
+        )
+    }
+    deleteDowntimeGroup?.let { (kind, name) ->
+        AlertDialog(
+            onDismissRequest = { deleteDowntimeGroup = null },
+            title = { Text("Delete all occurrences?") },
+            text = { Text("This will permanently delete every downtime entry grouped under \"$name\". This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = { onDeleteDowntimeGroup(kind, name); deleteDowntimeGroup = null }) {
+                    Text("Delete all", color = Color(0xFFE05252))
+                }
+            },
+            dismissButton = { TextButton(onClick = { deleteDowntimeGroup = null }) { Text("Cancel") } }
         )
     }
 }
