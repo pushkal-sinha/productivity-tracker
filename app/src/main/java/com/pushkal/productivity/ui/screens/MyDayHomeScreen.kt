@@ -61,6 +61,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -306,14 +308,14 @@ fun MyDayHomeScreen(
                             badges.forEach { badge ->
                                 Row(
                                     modifier = Modifier.weight(1f).clip(CircleShape)
-                                        .background(badge.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
-                                        .border(1.dp, badge.accent.copy(alpha = 0.72f), CircleShape)
+                                        .background(if (c.isDark) Color(0xFF303030) else Color(0xFFF2F2F2))
+                                        .border(1.dp, if (c.isDark) Color(0xFF505050) else Color(0xFFD0D0D0), CircleShape)
                                         .padding(horizontal = 9.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    Icon(badge.icon, contentDescription = null, tint = badge.accent, modifier = Modifier.size(14.dp))
-                                    Text(badge.text, color = badge.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                    Icon(badge.icon, contentDescription = null, tint = if (badge.accent == Color(0xFFE09B16)) (if (c.isDark) Color(0xFFFF8585) else Color(0xFFB4233A)) else (if (c.isDark) Color(0xFF9CB7FF) else Color(0xFF2855B5)), modifier = Modifier.size(14.dp))
+                                    Text(badge.text, color = if (badge.accent == Color(0xFFE09B16)) (if (c.isDark) Color(0xFFFF8585) else Color(0xFFB4233A)) else (if (c.isDark) Color(0xFF9CB7FF) else Color(0xFF2855B5)), fontSize = 10.sp, fontWeight = FontWeight.Bold,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
@@ -325,14 +327,14 @@ fun MyDayHomeScreen(
                                 val badge = badges[index]
                                 Row(
                                     modifier = Modifier.width(156.dp).clip(CircleShape)
-                                        .background(badge.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
-                                        .border(1.dp, badge.accent.copy(alpha = 0.72f), CircleShape)
-                                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                                        .background(if (c.isDark) Color(0xFF303030) else Color(0xFFF2F2F2))
+                                        .border(1.dp, if (c.isDark) Color(0xFF505050) else Color(0xFFD0D0D0), CircleShape)
+                                        .padding(horizontal = 9.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    Icon(badge.icon, contentDescription = null, tint = badge.accent, modifier = Modifier.size(16.dp))
-                                    Text(badge.text, color = badge.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                    Icon(badge.icon, contentDescription = null, tint = if (badge.accent == Color(0xFFE09B16)) (if (c.isDark) Color(0xFFFF8585) else Color(0xFFB4233A)) else (if (c.isDark) Color(0xFF9CB7FF) else Color(0xFF2855B5)), modifier = Modifier.size(14.dp))
+                                    Text(badge.text, color = if (badge.accent == Color(0xFFE09B16)) (if (c.isDark) Color(0xFFFF8585) else Color(0xFFB4233A)) else (if (c.isDark) Color(0xFF9CB7FF) else Color(0xFF2855B5)), fontSize = 10.sp, fontWeight = FontWeight.Bold,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
@@ -396,12 +398,21 @@ fun MyDayHomeScreen(
                                         .clip(RoundedCornerShape(14.dp)).background(c.forest))
                                 Text(focusTask.title, modifier = Modifier.weight(1f), color = c.onAccent, fontSize = 21.sp,
                                     fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Box(
+                                    Modifier.size(40.dp).clip(CircleShape)
+                                        .background(c.onAccent.copy(alpha = 0.18f))
+                                        .border(1.dp, c.onAccent.copy(alpha = 0.65f), CircleShape)
+                                        .clickable { onToggleTask(focusTask.id) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.Check, contentDescription = if (focusTask.isDone) "Mark incomplete" else "Mark complete",
+                                        tint = c.onAccent, modifier = Modifier.size(22.dp))
+                                }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 PillTag(if (focusTask.isDone) "Completed" else "Pending",
                                     bg = c.lime, fg = c.onAccent, bold = true)
-                                PillTag("${focusTask.start} – ${focusTask.end}",
-                                    bg = c.onAccent.copy(alpha = 0.16f), fg = c.onAccent)
+                                FocusTimeBadge(focusTask.start, focusTask.end, focusTask.isDone)
                                 PillTag(focusTask.category, bg = c.onAccent.copy(alpha = 0.16f), fg = c.onAccent)
                             }
                         }
@@ -1240,3 +1251,21 @@ private fun elapsedFillFraction(start: String, end: String, isDone: Boolean, now
 
 private fun formatGap(minutes: Int): String =
     if (minutes < 60) "$minutes min" else "${minutes / 60} h" + if (minutes % 60 > 0) " ${minutes % 60} min" else ""
+
+@Composable
+private fun FocusTimeBadge(start: String, end: String, isDone: Boolean) {
+    val c = LocalMyDayColors.current
+    var now by remember { mutableStateOf(LocalTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = LocalTime.now()
+            kotlinx.coroutines.delay(1000L)
+        }
+    }
+    val progress = elapsedFillFraction(start, end, isDone, now)
+    Box(Modifier.clip(RoundedCornerShape(9.dp)).background(c.onAccent.copy(alpha = 0.16f))) {
+        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(c.lime))
+        Text("$start – $end", color = c.onAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+    }
+}
