@@ -133,7 +133,7 @@ private fun PopoverTextRow(label: String, onClick: () -> Unit) {
 
 /**
  * Floating More popover anchored above the bottom-right 'More' dock button
- * Matches shared screenshot: Settings / Timer / Plan overview / Leisure / Events with leading icons
+ * Matches shared screenshot: Settings / Timer / Downtime / Events with leading icons
  */
 @Composable
 fun FloatingMorePopover(
@@ -165,8 +165,9 @@ fun FloatingMorePopover(
             Column(modifier = Modifier.padding(vertical = 8.dp)) {
                 MorePopoverRow(Icons.Rounded.Settings, "Settings", if (c.isDark) Color.White else c.onAccent) { onDismiss(); onSelectRoute(AppRoute.SETTINGS) }
                 MorePopoverRow(Icons.Rounded.Timer, "Timer", if (c.isDark) Color.White else c.onAccent) { onDismiss(); onSelectRoute(AppRoute.POMODORO) }
-                MorePopoverRow(Icons.Rounded.TrackChanges, "Plan overview", if (c.isDark) Color.White else c.onAccent) { onDismiss(); onSelectRoute(AppRoute.PLAN) }
-                MorePopoverRow(Icons.Rounded.MenuBook, "Leisure", if (c.isDark) Color.White else c.onAccent) { onDismiss(); onSelectRoute(AppRoute.DOWNTIME) }
+                // Temporarily hidden; keep the route and menu entry for possible future use.
+                // MorePopoverRow(Icons.Rounded.TrackChanges, "Plan overview", if (c.isDark) Color.White else c.onAccent) { onDismiss(); onSelectRoute(AppRoute.PLAN) }
+                MorePopoverRow(Icons.Rounded.MenuBook, "Downtime", if (c.isDark) Color.White else c.onAccent) { onDismiss(); onSelectRoute(AppRoute.DOWNTIME) }
                 MorePopoverRow(Icons.Rounded.CalendarMonth, "Events", if (c.isDark) Color.White else c.onAccent) { onDismiss(); onSelectRoute(AppRoute.EVENTS) }
             }
         }
