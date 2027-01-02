@@ -225,6 +225,15 @@ fun MyDayHomeScreen(
             }
             .nestedScroll(nestedScrollConnection)
     ) {
+        // Collapsible top section directly under the date strip: max 2 compact lines when collapsed
+        val labelEntries = remember(holidaysForDay, eventsForDay) {
+            holidaysForDay.map { LabelBadgeEntry(true, it.name, Color(0xFFE09B16)) } +
+                eventsForDay.mapIndexed { index, event ->
+                    val accent = if (index % 2 == 0) Color(0xFFE64980) else Color(0xFF4C6EF5)
+                    LabelBadgeEntry(false, "${event.name}'s ${event.kind}", accent)
+                }
+        }
+
         // Neutral upper U overlaps the theme-coloured middle layer.
         Box(
             modifier = Modifier
@@ -286,16 +295,52 @@ fun MyDayHomeScreen(
                     onJumpToday = onJumpToday,
                     onHeroGradient = false
                 )
-            }
-        }
-
-        // Collapsible top section directly under the date strip: max 2 compact lines when collapsed
-        val labelEntries = remember(holidaysForDay, eventsForDay) {
-            holidaysForDay.map { LabelBadgeEntry(true, it.name, Color(0xFFE09B16)) } +
-                eventsForDay.mapIndexed { index, event ->
-                    val accent = if (index % 2 == 0) Color(0xFFE64980) else Color(0xFF4C6EF5)
-                    LabelBadgeEntry(false, "${event.name}'s ${event.kind}", accent)
+                // Holiday and event badges use the same icon-led pill design as downtime.
+                if (labelEntries.isNotEmpty()) {
+                    val badges = labelEntries.map { entry ->
+                        HeaderBadge(entry.text, entry.accent,
+                            if (entry.isHoliday) Icons.Rounded.WbSunny else Icons.Rounded.Event)
+                    }
+                    if (badges.size <= 3) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            badges.forEach { badge ->
+                                Row(
+                                    modifier = Modifier.weight(1f).clip(CircleShape)
+                                        .background(badge.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
+                                        .border(1.dp, badge.accent.copy(alpha = 0.72f), CircleShape)
+                                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Icon(badge.icon, contentDescription = null, tint = badge.accent, modifier = Modifier.size(14.dp))
+                                    Text(badge.text, color = badge.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    } else {
+                        LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(badges.size) { index ->
+                                val badge = badges[index]
+                                Row(
+                                    modifier = Modifier.width(156.dp).clip(CircleShape)
+                                        .background(badge.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
+                                        .border(1.dp, badge.accent.copy(alpha = 0.72f), CircleShape)
+                                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Icon(badge.icon, contentDescription = null, tint = badge.accent, modifier = Modifier.size(16.dp))
+                                    Text(badge.text, color = badge.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
                 }
+
+            }
         }
 
         Column(
@@ -324,51 +369,6 @@ fun MyDayHomeScreen(
                         },
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Holiday and event badges use the same icon-led pill design as downtime.
-                    if (labelEntries.isNotEmpty()) {
-                        val badges = labelEntries.map { entry ->
-                            HeaderBadge(entry.text, entry.accent,
-                                if (entry.isHoliday) Icons.Rounded.WbSunny else Icons.Rounded.Event)
-                        }
-                        if (badges.size <= 3) {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                badges.forEach { badge ->
-                                    Row(
-                                        modifier = Modifier.weight(1f).clip(CircleShape)
-                                            .background(badge.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
-                                            .border(1.dp, badge.accent.copy(alpha = 0.72f), CircleShape)
-                                            .padding(horizontal = 9.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                    ) {
-                                        Icon(badge.icon, contentDescription = null, tint = badge.accent, modifier = Modifier.size(14.dp))
-                                        Text(badge.text, color = badge.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                            }
-                        } else {
-                            LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(badges.size) { index ->
-                                    val badge = badges[index]
-                                    Row(
-                                        modifier = Modifier.width(156.dp).clip(CircleShape)
-                                            .background(badge.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
-                                            .border(1.dp, badge.accent.copy(alpha = 0.72f), CircleShape)
-                                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                    ) {
-                                        Icon(badge.icon, contentDescription = null, tint = badge.accent, modifier = Modifier.size(16.dp))
-                                        Text(badge.text, color = badge.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
                     // A full-width focus section, separated from the date header and agenda.
                     if (focusTask != null) {
                         Column(
@@ -376,10 +376,9 @@ fun MyDayHomeScreen(
                                 .padding(horizontal = 14.dp, vertical = 5.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(c.forest.copy(alpha = 0.10f))
-                                .border(1.dp, c.onAccent.copy(alpha = 0.18f), RoundedCornerShape(20.dp))
                                 .clickable { onOpenTask(focusTask) }
-                                .padding(horizontal = 16.dp, vertical = 13.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(horizontal = 16.dp, vertical = 9.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically) {
@@ -408,108 +407,7 @@ fun MyDayHomeScreen(
                         }
                     }
 
-                    // Compact downtime badges row
-                    if (upcomingDowntime.isNotEmpty()) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 2.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Coming up: downtime",
-                                    color = c.onAccent,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 14.sp
-                                )
-                                Text(
-                                    text = "See all",
-                                    color = c.onAccent,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    textDecoration = TextDecoration.Underline,
-                                    modifier = Modifier.clickable(onClick = onSeeAllDowntime)
-                                )
-                            }
-                            if (upcomingDowntime.size <= 3) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    upcomingDowntime.forEach { entry ->
-                                        val badgeAccent = if (entry.isBook) Color(0xFF0F9D8A) else Color(0xFF9B5DE5)
-                                        Row(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(CircleShape)
-                                                .background(badgeAccent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
-                                                .border(1.dp, badgeAccent.copy(alpha = 0.72f), CircleShape)
-                                                .clickable(onClick = onSeeAllDowntime)
-                                                .padding(horizontal = 9.dp, vertical = 5.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = if (entry.isBook) Icons.Rounded.MenuBook else Icons.Rounded.Movie,
-                                                contentDescription = null,
-                                                tint = badgeAccent,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Text(
-                                                text = "${entry.title} · ${entry.subtitle.substringAfter(", ", entry.subtitle)}",
-                                                color = badgeAccent,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 10.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            } else {
-                                LazyRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    items(upcomingDowntime.size) { idx ->
-                                        val entry = upcomingDowntime[idx]
-                                        val badgeAccent = if (entry.isBook) Color(0xFF0F9D8A) else Color(0xFF9B5DE5)
-                                        Row(
-                                            modifier = Modifier
-                                                .width(156.dp)
-                                                .clip(CircleShape)
-                                                .background(badgeAccent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
-                                                .border(1.dp, badgeAccent.copy(alpha = 0.72f), CircleShape)
-                                                .clickable(onClick = onSeeAllDowntime)
-                                                .padding(horizontal = 9.dp, vertical = 5.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = if (entry.isBook) Icons.Rounded.MenuBook else Icons.Rounded.Movie,
-                                                contentDescription = null,
-                                                tint = badgeAccent,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Text(
-                                                text = "${entry.title} · ${entry.subtitle.substringAfter(", ", entry.subtitle)}",
-                                                color = badgeAccent,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 10.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+
                 }
             }
 
@@ -552,57 +450,7 @@ fun MyDayHomeScreen(
                             maxLines = 1
                         )
                     }
-                    // Collapsed badges retain the same icon, outline and accent as expanded badges.
-                    val collapsedBadges = buildList {
-                        labelEntries.forEach { entry ->
-                            add(HeaderBadge(entry.text, entry.accent,
-                                if (entry.isHoliday) Icons.Rounded.WbSunny else Icons.Rounded.Event))
-                        }
-                        upcomingDowntime.forEach { entry ->
-                            val subtitle = entry.subtitle.substringAfter(", ", entry.subtitle)
-                            add(HeaderBadge("${entry.title} · $subtitle",
-                                if (entry.isBook) Color(0xFF0F9D8A) else Color(0xFF9B5DE5),
-                                if (entry.isBook) Icons.Rounded.MenuBook else Icons.Rounded.Movie))
-                        }
-                    }
-                    if (collapsedBadges.isNotEmpty()) {
-                        if (collapsedBadges.size <= 3) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                collapsedBadges.forEach { badge ->
-                                    Row(
-                                        modifier = Modifier.weight(1f).clip(CircleShape)
-                                            .background(badge.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
-                                            .border(1.dp, badge.accent.copy(alpha = 0.72f), CircleShape)
-                                            .padding(horizontal = 9.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Icon(badge.icon, contentDescription = null, tint = badge.accent, modifier = Modifier.size(14.dp))
-                                        Text(badge.text, color = badge.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                            }
-                        } else {
-                            LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(collapsedBadges.size) { index ->
-                                    val badge = collapsedBadges[index]
-                                    Row(
-                                        modifier = Modifier.width(156.dp).clip(CircleShape)
-                                            .background(badge.accent.copy(alpha = if (c.isDark) 0.24f else 0.12f))
-                                            .border(1.dp, badge.accent.copy(alpha = 0.72f), CircleShape)
-                                            .padding(horizontal = 9.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Icon(badge.icon, contentDescription = null, tint = badge.accent, modifier = Modifier.size(14.dp))
-                                        Text(badge.text, color = badge.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                            }
-                        }
-                    }
+
                 }
             }
         }
@@ -619,6 +467,112 @@ fun MyDayHomeScreen(
             contentPadding = PaddingValues(top = 16.dp, bottom = 152.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (upcomingDowntime.isNotEmpty()) {
+                item(key = "downtime_timeline") {
+                // Compact downtime badges row
+                if (upcomingDowntime.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 2.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Coming up: downtime",
+                                color = c.onAccent,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp
+                            )
+                            Text(
+                                text = "See all",
+                                color = c.onAccent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textDecoration = TextDecoration.Underline,
+                                modifier = Modifier.clickable(onClick = onSeeAllDowntime)
+                            )
+                        }
+                        if (upcomingDowntime.size <= 3) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                upcomingDowntime.forEach { entry ->
+
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(CircleShape)
+                                            .background(if (c.isDark) Color(0xFF303030) else Color(0xFFE2E2E2))
+                                            .border(1.dp, if (c.isDark) Color(0xFF505050) else Color(0xFFCCCCCC), CircleShape)
+                                            .clickable(onClick = onSeeAllDowntime)
+                                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (entry.isBook) Icons.Rounded.MenuBook else Icons.Rounded.Movie,
+                                            contentDescription = null,
+                                            tint = if (c.isDark) Color(0xFFE0E0E0) else Color(0xFF444444),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "${entry.title} · ${entry.subtitle.substringAfter(", ", entry.subtitle)}",
+                                            color = if (c.isDark) Color(0xFFE0E0E0) else Color(0xFF333333),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(upcomingDowntime.size) { idx ->
+                                    val entry = upcomingDowntime[idx]
+
+                                    Row(
+                                        modifier = Modifier
+                                            .width(156.dp)
+                                            .clip(CircleShape)
+                                            .background(if (c.isDark) Color(0xFF303030) else Color(0xFFE2E2E2))
+                                            .border(1.dp, if (c.isDark) Color(0xFF505050) else Color(0xFFCCCCCC), CircleShape)
+                                            .clickable(onClick = onSeeAllDowntime)
+                                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (entry.isBook) Icons.Rounded.MenuBook else Icons.Rounded.Movie,
+                                            contentDescription = null,
+                                            tint = if (c.isDark) Color(0xFFE0E0E0) else Color(0xFF444444),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "${entry.title} · ${entry.subtitle.substringAfter(", ", entry.subtitle)}",
+                                            color = if (c.isDark) Color(0xFFE0E0E0) else Color(0xFF333333),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                }
+            }
             if (tasks.isEmpty()) {
                 item {
                     Surface(
