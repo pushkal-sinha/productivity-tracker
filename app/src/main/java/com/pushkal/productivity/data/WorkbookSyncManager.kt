@@ -316,6 +316,13 @@ object WorkbookSyncManager {
                     updatedAtIso = now, version = (old?.version ?: 0) + 1)
         } else base.books
 
+        val dayNotes = if (sheets.containsKey("Day Notes")) rows("Day Notes").mapNotNull { r ->
+            val date = r.getOrNull(0).orEmpty().trim()
+            val note = r.getOrNull(1).orEmpty()
+            if (date.isBlank() || runCatching { java.time.LocalDate.parse(date) }.isFailure || note.isBlank()) null
+            else date to note
+        }.toMap() else base.dayNotes
+
         val holidays = if (sheets.containsKey("Holidays")) rows("Holidays").mapNotNull { r ->
             val date = r.getOrNull(0).orEmpty()
             val name = r.getOrNull(1).orEmpty().trim()
@@ -385,7 +392,7 @@ object WorkbookSyncManager {
         }
 
         return base.copy(tasks = tasks, events = events, goals = sanitizedGoals, downtime = downtime, movies = movies,
-            books = books, holidays = holidays, occurrenceOverrides = overrides, focusSessions = focus,
+            books = books, holidays = holidays, dayNotes = dayNotes, occurrenceOverrides = overrides, focusSessions = focus,
             status = StoreStatus.READY, errorMessage = null)
     }
 
@@ -487,7 +494,8 @@ object WorkbookSyncManager {
                 val progress = if (linked.isEmpty()) g.progressPercent else linked.count { it.isDone } * 100 / linked.size
                 listOf(g.id,g.title,g.bucket,g.scope,progress.toString(),g.linkedTaskIds.joinToString("|"))
             }),
-            Sheet("Downtime", listOf(listOf("ID","Type","Name","Date","Full day","Start","Duration","Notes","Completed")) + state.downtime.map { d -> listOf(d.id,d.kind,d.name,d.dateIso,d.fullDay.toString(),d.startTime,d.durationLabel,d.notes,d.isDone.toString()) }),
+            Sheet("Downtime", listOf(listOf("ID","Type","Name","Date","Full day","Start","Duration","Notes","Completed")) + state.downtime.map { d -> listOf(d.id,d.kind,d.name,d.dateIso,d.fullDay.toString(),d.startTime,durationLabel,d.notes,d.isDone.toString()) }),
+            Sheet("Day Notes", listOf(listOf("Date","Note")) + state.dayNotes.toSortedMap().map { (date, note) -> listOf(date, note) }),
             Sheet("Movies", listOf(listOf("ID","Title","Type","Genre","Year","Status","Favourite","Notes")) + state.movies.map { m -> listOf(m.id,m.title,m.mediaType,m.genre,m.year,m.status,m.favourite.toString(),m.notes) }),
             Sheet("Books", listOf(listOf("ID","Title","Author","Genre","Year","Status","Favourite","Notes")) + state.books.map { b -> listOf(b.id,b.title,b.author,b.genre,b.year,b.status,b.favourite.toString(),b.notes) }),
             Sheet("Holidays", listOf(listOf("Date","Name","Type","Region","Source")) + state.holidays.map { h -> listOf(h.dateIso,h.name,h.kind,h.regionCode,h.source) }),
