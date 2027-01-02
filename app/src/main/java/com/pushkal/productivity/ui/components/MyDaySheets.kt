@@ -758,6 +758,22 @@ fun PlanDowntimeDialog(
     var step by remember(editingItem) { mutableIntStateOf(1) }
     var repeatType by remember(editingItem) { mutableStateOf(editingItem?.recurrence?.type ?: RecurrenceType.NONE) }
     var repeatInterval by remember(editingItem) { mutableStateOf((editingItem?.recurrence?.interval ?: 1).toString()) }
+    val weekdayOptions = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    var repeatPattern by remember(editingItem) {
+        mutableStateOf(
+            when {
+                editingItem?.recurrence?.type != RecurrenceType.WEEKLY -> "Custom"
+                editingItem.recurrence.weekdays == setOf("Mon", "Tue", "Wed", "Thu", "Fri") -> "Weekdays"
+                editingItem.recurrence.weekdays == setOf("Sat", "Sun") -> "Weekends"
+                editingItem.recurrence.weekdays.isNotEmpty() -> "Custom"
+                else -> "Weekly"
+            }
+        )
+    }
+    var repeatWeekdays by remember(editingItem) {
+        mutableStateOf(editingItem?.recurrence?.weekdays?.takeIf { it.isNotEmpty() }
+            ?: setOf(java.time.LocalDate.parse(editingItem?.dateIso ?: initialDateIso).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)))
+    }
     var repeatEndDate by remember(editingItem, initialDateIso) { mutableStateOf(editingItem?.recurrence?.endDateIso.orEmpty()) }
     var pickingRepeatEndDate by remember { mutableStateOf(false) }
     var pickingDate by remember { mutableStateOf(false) }
@@ -1010,24 +1026,68 @@ fun PlanDowntimeDialog(
                 } else {
                     Text("REPEAT", color = c.mute, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
                     Text("Choose how often this downtime plan should appear.", color = c.mute, fontSize = 12.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         listOf(
-                            RecurrenceType.NONE to "Never",
-                            RecurrenceType.DAILY to "Daily",
-                            RecurrenceType.WEEKLY to "Weekly",
-                            RecurrenceType.MONTHLY to "Monthly"
-                        ).forEach { (type, label) ->
+                            "Never" to RecurrenceType.NONE,
+                            "Daily" to RecurrenceType.DAILY,
+                            "Weekly" to RecurrenceType.WEEKLY,
+                            "Weekdays" to RecurrenceType.WEEKLY,
+                            "Weekends" to RecurrenceType.WEEKLY,
+                            "Custom" to RecurrenceType.WEEKLY,
+                            "Monthly" to RecurrenceType.MONTHLY
+                        ).forEach { (label, type) ->
+                            val active = repeatType == type && (label !in listOf("Weekdays", "Weekends", "Custom", "Weekly") || repeatPattern == label)
                             Box(
                                 modifier = Modifier.clip(CircleShape)
-                                    .background(if (repeatType == type) c.forest else c.card)
-                                    .clickable { repeatType = type; errorText = null }
+                                    .background(if (active) c.forest else c.card)
+                                    .clickable {
+                                        repeatType = type
+                                        repeatPattern = label
+                                        when (label) {
+                                            "Weekdays" -> repeatWeekdays = setOf("Mon", "Tue", "Wed", "Thu", "Fri")
+                                            "Weekends" -> repeatWeekdays = setOf("Sat", "Sun")
+                                            "Weekly" -> repeatWeekdays = setOf(java.time.LocalDate.parse(dateIso).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH))
+                                            "Custom" -> if (repeatWeekdays.isEmpty()) repeatWeekdays = setOf(java.time.LocalDate.parse(dateIso).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH))
+                                        }
+                                        errorText = null
+                                    }
                                     .padding(horizontal = 12.dp, vertical = 9.dp)
                             ) {
-                                Text(label, color = if (repeatType == type) Color.White else c.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(label, color = if (active) Color.White else c.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                     if (repeatType != RecurrenceType.NONE) {
+                        if (repeatType == RecurrenceType.WEEKLY) {
+                            Text("REPEAT ON", color = c.mute, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp)
+                            if (repeatPattern == "Custom" || repeatPattern == "Weekly") {
+                                androidx.compose.foundation.layout.FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    weekdayOptions.forEach { day ->
+                                        val selected = day in repeatWeekdays
+                                        Box(
+                                            Modifier.clip(CircleShape)
+                                                .background(if (selected) c.lime else c.card)
+                                                .clickable {
+                                                    repeatWeekdays = if (selected) repeatWeekdays - day else repeatWeekdays + day
+                                                    repeatPattern = "Custom"
+                                                    errorText = null
+                                                }
+                                                .padding(horizontal = 11.dp, vertical = 8.dp)
+                                        ) {
+                                            Text(day, color = if (selected) c.onAccent else c.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text(repeatWeekdays.sortedBy { weekdayOptions.indexOf(it) }.joinToString(" · "), color = c.ink, fontSize = 12.sp)
+                            }
+                        }
                         OutlinedTextField(
                             value = repeatInterval,
                             onValueChange = { repeatInterval = it.filter(Char::isDigit).take(2); errorText = null },
@@ -1093,6 +1153,10 @@ fun PlanDowntimeDialog(
                                 }
                                 val effectiveTitle = name.trim().ifBlank { linkedItemSnapshotTitle.orEmpty() }
                                 val interval = repeatInterval.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                                if (repeatType == RecurrenceType.WEEKLY && repeatWeekdays.isEmpty()) {
+                                    errorText = "Select at least one weekday."
+                                    return@clickable
+                                }
                                 if (repeatType != RecurrenceType.NONE && repeatEndDate.isBlank()) {
                                     errorText = "Choose when this repeating plan should end."
                                     return@clickable
@@ -1123,7 +1187,7 @@ fun PlanDowntimeDialog(
                                         linkedItemId = if (isLinkedKind) linkedItemId else null,
                                         linkedItemSnapshotTitle = if (isLinkedKind) effectiveTitle else null,
                                         recurrence = RecurrenceRule(
-                                            type = editingItem?.recurrence?.type ?: repeatType,
+                                            type = repeatType,
                                             interval = interval,
                                             endDateIso = if (editingItem != null) editingItem.recurrence.endDateIso else if (repeatType != RecurrenceType.NONE) repeatEndDate else ""
                                         )
