@@ -232,34 +232,34 @@ fun FloatingForestDock(
             .shadow(18.dp, RoundedCornerShape(26.dp))
             .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(26.dp)),
         shape = RoundedCornerShape(26.dp),
-        color = if (colors.isDark) Color.Black else Color(0xFFF4F4F5),
-        contentColor = if (colors.isDark) Color.White else Color.Black
+        color = if (colors.isDark) Color.Black else colors.lime,
+        contentColor = if (colors.isDark) Color.White else colors.onAccent
     ) {
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            DockItem(Icons.Rounded.Home, "Home", currentRoute == AppRoute.HOME) { onSelectRoute(AppRoute.HOME) }
-            DockItem(Icons.Rounded.CalendarMonth, "Calendar", currentRoute == AppRoute.CALENDAR) { onSelectRoute(AppRoute.CALENDAR) }
+            DockItem(Icons.Rounded.Home, "Home", currentRoute == AppRoute.HOME, if (colors.isDark) Color.White else colors.onAccent) { onSelectRoute(AppRoute.HOME) }
+            DockItem(Icons.Rounded.CalendarMonth, "Calendar", currentRoute == AppRoute.CALENDAR, if (colors.isDark) Color.White else colors.onAccent) { onSelectRoute(AppRoute.CALENDAR) }
 
             Box(
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(if (colors.isDark) Color(0xFFE4E4E7) else Color(0xFF27272A))
+                    .background(if (colors.isDark) Color(0xFFE4E4E7) else colors.forest)
                     .clickable(onClick = onToggleAdd),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
                     contentDescription = "Add",
-                    tint = if (colors.isDark) Color.Black else Color.White,
+                    tint = if (colors.isDark) Color.Black else colors.onAccent,
                     modifier = Modifier.rotate(fabRotation)
                 )
             }
 
-            DockItem(Icons.Rounded.BarChart, "Insights", currentRoute == AppRoute.INSIGHTS) { onSelectRoute(AppRoute.INSIGHTS) }
+            DockItem(Icons.Rounded.BarChart, "Insights", currentRoute == AppRoute.INSIGHTS, if (colors.isDark) Color.White else colors.onAccent) { onSelectRoute(AppRoute.INSIGHTS) }
             val inMore = currentRoute in setOf(
                 AppRoute.POMODORO, AppRoute.PLAN, AppRoute.DOWNTIME, AppRoute.EVENTS, AppRoute.SETTINGS
             )
@@ -267,6 +267,7 @@ fun FloatingForestDock(
                 icon = Icons.Rounded.GridView,
                 label = "More",
                 selected = moreMenuOpen || inMore,
+                ink = if (colors.isDark) Color.White else colors.onAccent,
                 onClick = onToggleMore
             )
         }
@@ -278,10 +279,9 @@ private fun DockItem(
     icon: ImageVector,
     label: String,
     selected: Boolean,
+    ink: Color,
     onClick: () -> Unit
 ) {
-    val dark = LocalMyDayColors.current.isDark
-    val ink = if (dark) Color.White else Color.Black
     Column(
         modifier = Modifier
             .width(64.dp)
