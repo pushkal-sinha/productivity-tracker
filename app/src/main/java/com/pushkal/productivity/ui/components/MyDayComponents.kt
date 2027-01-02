@@ -247,14 +247,14 @@ fun FloatingForestDock(
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(if (colors.isDark) Color(0xFFE4E4E7) else colors.forest)
+                    .background(if (colors.isDark) Color(0xFFE4E4E7) else colors.lime)
                     .clickable(onClick = onToggleAdd),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
                     contentDescription = "Add",
-                    tint = if (colors.isDark) Color.Black else colors.onAccent,
+                    tint = if (colors.isDark) Color.Black else colors.forest,
                     modifier = Modifier.rotate(fabRotation)
                 )
             }
