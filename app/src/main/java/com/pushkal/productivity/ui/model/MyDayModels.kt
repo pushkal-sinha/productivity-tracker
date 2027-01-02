@@ -284,6 +284,7 @@ data class UiDowntimePreview(
     val title: String,
     val subtitle: String,
     val isBook: Boolean,
+    val kind: String = if (isBook) "Reading" else "Movie or show",
     val start: String = "00:00"
 )
 
