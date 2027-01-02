@@ -595,7 +595,22 @@ fun MyDayHomeScreen(
 
         @androidx.compose.runtime.Composable
         fun DowntimeRow(entry: UiDowntimePreview) {
-            val accent = if (entry.isBook) Color(0xFF8B65C7) else Color(0xFF2589CB)
+            val accent = when (entry.kind.trim().lowercase()) {
+                "reading", "book" -> Color(0xFF8B65C7)
+                "movie", "movie or show", "show", "tv" -> Color(0xFF2589CB)
+                "sleep", "nap" -> Color(0xFF5367B8)
+                "travel", "trip", "holiday" -> Color(0xFF1B9A8A)
+                "lazy day", "rest", "relaxation" -> Color(0xFFE09A42)
+                "gaming", "games" -> Color(0xFFB45BC2)
+                "exercise", "workout", "fitness" -> Color(0xFF3C9B63)
+                else -> {
+                    val palette = listOf(
+                        Color(0xFFCA6B55), Color(0xFF398CA6), Color(0xFF9870B8),
+                        Color(0xFFB18435), Color(0xFF4E987D), Color(0xFFB65F88)
+                    )
+                    palette[kotlin.math.abs(entry.kind.trim().lowercase().hashCode()) % palette.size]
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)
                     .clickable(onClick = onSeeAllDowntime),
