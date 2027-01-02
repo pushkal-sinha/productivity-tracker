@@ -548,13 +548,12 @@ fun MarkHolidaysDialog(
     var to by remember { mutableStateOf(from) }
     var pickingFrom by remember { mutableStateOf(false) }
     var pickingTo by remember { mutableStateOf(false) }
-    var selectedCategories by remember(categories) { mutableStateOf(categories.toSet()) }
+    var selectedCategories by remember(categories) { mutableStateOf(emptySet<String>()) }
     var dateError by remember { mutableStateOf<String?>(null) }
 
     fun showDatePicker(isStart: Boolean) {
         if (isStart) pickingFrom = true else pickingTo = true
     }
-    Column {}
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = c.paper) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
