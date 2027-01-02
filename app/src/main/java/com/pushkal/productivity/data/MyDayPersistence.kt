@@ -72,7 +72,7 @@ object MyDayPersistence {
                     goal.copy(linkedTaskIds = goal.linkedTaskIds.orEmpty())
                 },
                 focusSessions = restored.focusSessions.orEmpty(),
-                preferences = restoredPreferences.copy(customCategories = restoredPreferences.customCategories.orEmpty())
+                preferences = restoredPreferences.copy(customCategories = restoredPreferences.customCategories.orEmpty(), dayStartTime = restoredPreferences.dayStartTime?.takeIf { runCatching { java.time.LocalTime.parse(it) }.isSuccess } ?: "00:00", dayEndTime = restoredPreferences.dayEndTime?.takeIf { runCatching { java.time.LocalTime.parse(it) }.isSuccess } ?: "23:59")
             )
         }
         val rawPrefs = prefsMap[KEY_PREFS]
@@ -84,6 +84,8 @@ object MyDayPersistence {
                 themeIndex = parts.getOrNull(0)?.toIntOrNull() ?: 1,
                 lightThemeIndex = parts.getOrNull(9)?.toIntOrNull() ?: parts.getOrNull(0)?.toIntOrNull() ?: 1,
                 darkThemeIndex = parts.getOrNull(10)?.toIntOrNull() ?: parts.getOrNull(0)?.toIntOrNull() ?: 1,
+                dayStartTime = parts.getOrNull(11) ?: "00:00",
+                dayEndTime = parts.getOrNull(12) ?: "23:59",
                 colourMode = parts.getOrNull(1) ?: "light",
                 userName = parts.getOrNull(2) ?: "Pushkal",
                 regionCode = parts.getOrNull(3) ?: "IN",
@@ -164,7 +166,9 @@ object MyDayPersistence {
             p.appLockEnabled,
             p.biometricAuthEnabled,
             p.lightThemeIndex,
-            p.darkThemeIndex
+            p.darkThemeIndex,
+            p.dayStartTime,
+            p.dayEndTime
         ).joinToString("|")
 
         val tasksEncoded = state.tasks.joinToString("\n") { t ->
