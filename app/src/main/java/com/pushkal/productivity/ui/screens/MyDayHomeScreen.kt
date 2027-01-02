@@ -601,9 +601,10 @@ fun MyDayHomeScreen(
             contentPadding = PaddingValues(top = 16.dp, bottom = 152.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Show a single upcoming downtime preview above the timeline.
-            // All occurrences are still rendered at their scheduled positions below.
+            // The preview represents the next occurrence; don't render that same
+            // occurrence again at the top of the timeline.
             val nextDowntime = upcomingDowntime.minByOrNull { it.start }
+            val timelineDowntime = upcomingDowntime.filterNot { it == nextDowntime }
             if (nextDowntime != null) {
                 item(key = "upcoming_downtime_preview") {
                     DowntimeRow(nextDowntime)
@@ -655,7 +656,7 @@ fun MyDayHomeScreen(
             }
             itemsIndexed(tasks, key = { index, t -> "${t.id}__${t.timelineOccurrenceDateIso.ifBlank { t.dateIso }}__${t.dateIso}__$index" }) { index, row ->
                 val previousStart = tasks.getOrNull(index - 1)?.start
-                upcomingDowntime.filter { d ->
+                timelineDowntime.filter { d ->
                     d.start <= row.start && (previousStart == null || d.start > previousStart)
                 }.sortedBy { it.start }.forEach { DowntimeRow(it) }
                 if (index > 0) {
@@ -844,7 +845,7 @@ fun MyDayHomeScreen(
                 }
                 }
                 if (index == tasks.lastIndex) {
-                    upcomingDowntime.filter { it.start > row.start }.sortedBy { it.start }.forEach { DowntimeRow(it) }
+                    timelineDowntime.filter { it.start > row.start }.sortedBy { it.start }.forEach { DowntimeRow(it) }
                 }
             }
 
