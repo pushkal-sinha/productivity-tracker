@@ -742,10 +742,16 @@ fun PlanDowntimeDialog(
     var linkedItemId by remember(editingItem) { mutableStateOf(editingItem?.linkedItemId) }
     var linkedItemSnapshotTitle by remember(editingItem) { mutableStateOf(editingItem?.linkedItemSnapshotTitle) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    var step by remember(editingItem) { mutableIntStateOf(1) }
+    var repeatType by remember(editingItem) { mutableStateOf(editingItem?.recurrence?.type ?: RecurrenceType.NONE) }
+    var repeatInterval by remember(editingItem) { mutableStateOf((editingItem?.recurrence?.interval ?: 1).toString()) }
+    var repeatEndDate by remember(editingItem, initialDateIso) { mutableStateOf(editingItem?.recurrence?.endDateIso.orEmpty()) }
+    var pickingRepeatEndDate by remember { mutableStateOf(false) }
     var pickingDate by remember { mutableStateOf(false) }
     var pickingTime by remember { mutableStateOf(false) }
     if (pickingDate) StartDatePickerDialog(initialDateIso = dateIso, onDismiss = { pickingDate = false }, onSelectDate = { dateIso = it; pickingDate = false; errorText = null })
     if (pickingTime) StartTimePickerDialog(title = "Downtime start", initialTime24 = startTime, onDismiss = { pickingTime = false }, onSelectTime24 = { startTime = it; pickingTime = false })
+    if (pickingRepeatEndDate) StartDatePickerDialog(initialDateIso = repeatEndDate.ifBlank { dateIso }, onDismiss = { pickingRepeatEndDate = false }, onSelectDate = { repeatEndDate = it; pickingRepeatEndDate = false; errorText = null })
 
     val isMovieKind = kind == "Movie or show"
     val isBookKind = kind == "Reading"
@@ -795,7 +801,8 @@ fun PlanDowntimeDialog(
                     }
                 }
 
-                Text("TYPE", color = c.mute, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+                if (step == 1) {
+                                Text("TYPE", color = c.mute, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(DowntimeCategories.size) { idx ->
                         val cat = DowntimeCategories[idx]
@@ -977,6 +984,53 @@ fun PlanDowntimeDialog(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
+                } else {
+                    Text("REPEAT", color = c.mute, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+                    Text("Choose how often this downtime plan should appear.", color = c.mute, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            RecurrenceType.NONE to "Never",
+                            RecurrenceType.DAILY to "Daily",
+                            RecurrenceType.WEEKLY to "Weekly",
+                            RecurrenceType.MONTHLY to "Monthly"
+                        ).forEach { (type, label) ->
+                            Box(
+                                modifier = Modifier.clip(CircleShape)
+                                    .background(if (repeatType == type) c.forest else c.card)
+                                    .clickable { repeatType = type; errorText = null }
+                                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                            ) {
+                                Text(label, color = if (repeatType == type) Color.White else c.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    if (repeatType != RecurrenceType.NONE) {
+                        OutlinedTextField(
+                            value = repeatInterval,
+                            onValueChange = { repeatInterval = it.filter(Char::isDigit).take(2); errorText = null },
+                            label = { Text("Repeat every") },
+                            supportingText = { Text(when (repeatType) {
+                                RecurrenceType.DAILY -> "Number of days"
+                                RecurrenceType.WEEKLY -> "Number of weeks"
+                                RecurrenceType.MONTHLY -> "Number of months"
+                                else -> ""
+                            }) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            "Repeat until · ${repeatEndDate.ifBlank { "Choose end date" }}",
+                            color = c.ink,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                .background(c.card).clickable { pickingRepeatEndDate = true }.padding(16.dp)
+                        )
+                    } else {
+                        Text("This plan will be scheduled once.", color = c.mute, fontSize = 12.sp)
+                    }
+                }
                 if (errorText != null) {
                     Text(errorText!!, color = Color(0xFFD9480F), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
@@ -990,11 +1044,11 @@ fun PlanDowntimeDialog(
                             .weight(1f)
                             .clip(RoundedCornerShape(16.dp))
                             .background(c.card)
-                            .clickable(onClick = onDismiss)
+                            .clickable { if (step == 2) { step = 1; errorText = null } else onDismiss() }
                             .padding(vertical = 13.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Cancel", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(if (step == 2) "Back" else "Cancel", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                     Box(
                         modifier = Modifier
@@ -1002,7 +1056,28 @@ fun PlanDowntimeDialog(
                             .clip(RoundedCornerShape(16.dp))
                             .background(c.forest)
                             .clickable {
+                                if (step == 1) {
+                                    val effectiveTitle = name.trim().ifBlank { linkedItemSnapshotTitle.orEmpty() }
+                                    if (effectiveTitle.isBlank()) {
+                                        errorText = if (isLinkedKind) "Select a movie/book or enter a title." else "Plan title is required."
+                                        return@clickable
+                                    }
+                                    val validationError = com.pushkal.productivity.data.MyDayStoreEngine.validateDowntimeDateTime(dateIso, fullDay, startTime, durationLabel)
+                                    if (validationError != null) { errorText = validationError; return@clickable }
+                                    step = 2
+                                    errorText = null
+                                    return@clickable
+                                }
                                 val effectiveTitle = name.trim().ifBlank { linkedItemSnapshotTitle.orEmpty() }
+                                val interval = repeatInterval.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                                if (repeatType != RecurrenceType.NONE && repeatEndDate.isBlank()) {
+                                    errorText = "Choose when this repeating plan should end."
+                                    return@clickable
+                                }
+                                if (repeatType != RecurrenceType.NONE && runCatching { java.time.LocalDate.parse(repeatEndDate).isBefore(java.time.LocalDate.parse(dateIso)) }.getOrDefault(true)) {
+                                    errorText = "Repeat end date must be on or after the start date."
+                                    return@clickable
+                                }
                                 if (effectiveTitle.isBlank()) {
                                     errorText = if (isLinkedKind) "Select a movie/book or enter a title." else "Plan title is required."
                                     return@clickable
@@ -1010,10 +1085,7 @@ fun PlanDowntimeDialog(
                                 val validationError = com.pushkal.productivity.data.MyDayStoreEngine.validateDowntimeDateTime(
                                     dateIso, fullDay, startTime, durationLabel
                                 )
-                                if (validationError != null) {
-                                    errorText = validationError
-                                    return@clickable
-                                }
+                                if (validationError != null) { errorText = validationError; return@clickable }
                                 errorText = null
                                 onSave(
                                     DowntimeItem(
@@ -1026,14 +1098,19 @@ fun PlanDowntimeDialog(
                                         durationLabel = durationLabel.trim().ifBlank { "1 h" },
                                         notes = notes.trim(),
                                         linkedItemId = if (isLinkedKind) linkedItemId else null,
-                                        linkedItemSnapshotTitle = if (isLinkedKind) effectiveTitle else null
+                                        linkedItemSnapshotTitle = if (isLinkedKind) effectiveTitle else null,
+                                        recurrence = RecurrenceRule(
+                                            type = if (editingItem == null) repeatType else RecurrenceType.NONE,
+                                            interval = interval,
+                                            endDateIso = if (editingItem == null && repeatType != RecurrenceType.NONE) repeatEndDate else ""
+                                        )
                                     )
                                 )
                             }
                             .padding(vertical = 13.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Save plan", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                        Text(if (step == 1) "Continue" else "Save plan", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                     }
                 }
             }
