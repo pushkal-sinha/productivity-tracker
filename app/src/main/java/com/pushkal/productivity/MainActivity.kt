@@ -1362,36 +1362,29 @@ private fun MyDayAppRoot(
         AlertDialog(
             onDismissRequest = { pendingScopeTask = null },
             title = { Text("Edit recurring task", fontWeight = FontWeight.ExtraBold) },
-            text = { Text("Choose whether these changes apply to this occurrence, this and future occurrences, or the entire series.") },
+            text = { Text("Apply these changes to every occurrence in the series, or only to ${scopedTask.dateIso}?") },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = {
+                        MyDayStoreEngine.upsertTask(storeState, scopedTask, EditScope.THIS_OCCURRENCE).onSuccess { next ->
+                            onUpdateStore(next)
+                            pendingScopeTask = null
+                            showTaskEditor = false
+                            editingTask = null
+                        }.onFailure { err -> statusMessage = err.message ?: "Unable to save this occurrence." }
+                    }) { Text("This occurrence") }
                     TextButton(onClick = {
                         MyDayStoreEngine.upsertTask(storeState, scopedTask, EditScope.ENTIRE_SERIES).onSuccess { next ->
                             onUpdateStore(next)
                             pendingScopeTask = null
                             showTaskEditor = false
                             editingTask = null
-                        }
+                        }.onFailure { err -> statusMessage = err.message ?: "Unable to save the series." }
                     }) { Text("Entire series") }
-                    TextButton(onClick = {
-                        MyDayStoreEngine.upsertTask(storeState, scopedTask, EditScope.THIS_AND_FUTURE).onSuccess { next ->
-                            onUpdateStore(next)
-                            pendingScopeTask = null
-                            showTaskEditor = false
-                            editingTask = null
-                        }
-                    }) { Text("This and future") }
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    MyDayStoreEngine.upsertTask(storeState, scopedTask, EditScope.THIS_OCCURRENCE).onSuccess { next ->
-                        onUpdateStore(next)
-                        pendingScopeTask = null
-                        showTaskEditor = false
-                        editingTask = null
-                    }
-                }) { Text("This occurrence") }
+                TextButton(onClick = { pendingScopeTask = null }) { Text("Cancel") }
             }
         )
     }
