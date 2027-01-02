@@ -266,6 +266,7 @@ private fun MyDayAppRoot(
     var taskEditorStartTime by remember { mutableStateOf("09:00") }
     var editingTask by remember { mutableStateOf<TaskItem?>(null) }
     var focusTaskId by remember { mutableStateOf<String?>(null) }
+    var focusTaskRequest by remember { mutableIntStateOf(0) }
     var showHolidaysDialog by remember { mutableStateOf(false) }
     var showDowntimeDialog by remember { mutableStateOf(false) }
     var editingDowntime by remember { mutableStateOf<DowntimeItem?>(null) }
@@ -707,7 +708,8 @@ private fun MyDayAppRoot(
                             },
                             onAddInGap = { time -> editingTask = null; taskEditorStartTime = time; showTaskEditor = true },
                             focusTaskId = focusTaskId,
-                            onOpenTask = { task -> focusTaskId = task.id },
+                            focusTaskRequest = focusTaskRequest,
+                            onOpenTask = { task -> focusTaskId = task.id; focusTaskRequest++ },
                             onRequestDeleteTask = { task -> deleteTaskCandidate = task }
                         )
 
@@ -718,7 +720,7 @@ private fun MyDayAppRoot(
                             events = events,
                             onSelectDate = { selectedDate = it; anchorDate = LocalDate.parse(it) },
                             onOpenDay = { iso -> selectedDate = iso; anchorDate = LocalDate.parse(iso); currentRoute = AppRoute.HOME },
-                            onOpenTask = { task -> selectedDate = task.dateIso; anchorDate = LocalDate.parse(task.dateIso); focusTaskId = task.id; currentRoute = AppRoute.HOME },
+                            onOpenTask = { task -> selectedDate = task.dateIso; anchorDate = LocalDate.parse(task.dateIso); focusTaskId = task.id; focusTaskRequest++; currentRoute = AppRoute.HOME },
                             onRequestDeleteTask = { task -> deleteTaskCandidate = task },
                             onOpenMarkHolidays = { showHolidaysDialog = true }
                         )
