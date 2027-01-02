@@ -736,6 +736,7 @@ private fun MyDayAppRoot(
                             doneCount = doneCount,
                             totalCount = tasks.size,
                             upcomingDowntime = upcomingDowntime,
+                            scheduleStartTime = prefs.dayStartTime,
                             tasks = tasks,
                             scoreText = if (tasks.isEmpty()) "0" else "${(doneCount * 100 / tasks.size)}",
                             scorePercent = if (tasks.isEmpty()) 0f else (doneCount.toFloat() / tasks.size) * 100f,
