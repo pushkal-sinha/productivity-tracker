@@ -435,8 +435,25 @@ private fun MyDayAppRoot(
                 it.copy(start = maxOf(it.start, lower), end = minOf(it.end, upper))
             }
         if (overnight && day != null) {
-            clipWindow(todayTasks, start, "23:59") +
-                clipWindow(MyDayStoreEngine.tasksForDate(storeState, day.plusDays(1).toString()), "00:00", end)
+            val beforeMidnight = clipWindow(todayTasks, start, "23:59")
+            val afterMidnight = clipWindow(
+                MyDayStoreEngine.tasksForDate(storeState, day.plusDays(1).toString()), "00:00", end
+            )
+            // The calendar-day query returns separate pieces of a single occurrence.
+            // Keep one capsule when that occurrence crosses midnight inside the schedule.
+            val continued = mutableSetOf<String>()
+            val joined = beforeMidnight.map { first ->
+                val second = afterMidnight.firstOrNull {
+                    it.id == first.id &&
+                        it.timelineOccurrenceDateIso == first.timelineOccurrenceDateIso &&
+                        first.end == "23:59" && it.start == "00:00"
+                }
+                if (second != null) {
+                    continued.add("${second.id}__${second.timelineOccurrenceDateIso}")
+                    first.copy(end = second.end)
+                } else first
+            }
+            joined + afterMidnight.filterNot { "${it.id}__${it.timelineOccurrenceDateIso}" in continued }
         } else clipWindow(todayTasks, start, end)
     }
     val upcomingDowntime = remember(storeState.downtime, selectedDate) {
