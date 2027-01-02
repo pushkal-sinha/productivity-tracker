@@ -421,7 +421,7 @@ fun MyDayHomeScreen(
                             modifier = Modifier.fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 5.dp)
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(c.forest.copy(alpha = 0.10f))
+.background(if (c.isDark) c.card else c.forest.copy(alpha = 0.10f))
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
