@@ -844,11 +844,12 @@ private fun MyDayAppRoot(
                         AppRoute.CALENDAR -> CalendarScreen(
                             selectedDateIso = selectedDate,
                             dayNote = storeState.dayNotes[selectedDate].orEmpty(),
-                            onDayNoteChange = { note ->
+                            onSaveDayNote = { note ->
                                 val updatedNotes = storeState.dayNotes.toMutableMap().apply {
                                     if (note.isBlank()) remove(selectedDate) else put(selectedDate, note)
                                 }
                                 onUpdateStore(storeState.copy(dayNotes = updatedNotes))
+                                statusMessage = "Note saved."
                             },
                             tasksForDate = { dateIso -> MyDayStoreEngine.tasksForDate(storeState, dateIso) },
                             holidayItems = holidayItems,
