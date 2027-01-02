@@ -267,7 +267,8 @@ data class MyDayStoreState(
     val syncQueue: List<SyncQueueItem> = emptyList(),
     val focusSessions: List<FocusSession> = emptyList(),
     val activeFocusTimer: ActiveFocusTimer? = null,
-    val lastWorkbookSyncIso: String? = null
+    val lastWorkbookSyncIso: String? = null,
+    val dayNotes: Map<String, String> = emptyMap()
 )
 
 data class UiDayItem(
