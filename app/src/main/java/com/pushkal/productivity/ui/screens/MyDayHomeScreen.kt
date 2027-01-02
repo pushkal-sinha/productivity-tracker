@@ -177,10 +177,12 @@ fun MyDayHomeScreen(
     val scope = rememberCoroutineScope()
     var glowingTaskId by remember { mutableStateOf<String?>(null) }
     val density = LocalDensity.current
-    val orderedFocusTasks = remember(tasks) { tasks.sortedBy { it.start } }
-    var focusCardIndex by remember(selectedDateIso, orderedFocusTasks, focusTask?.id) {
-        mutableIntStateOf(orderedFocusTasks.indexOfFirst { it.id == focusTask?.id }.coerceAtLeast(0))
+    val orderedFocusTasks = remember(tasks) {
+        tasks.sortedBy { runCatching { LocalTime.parse(it.start) }.getOrDefault(LocalTime.MAX) }
     }
+    var focusCardTaskId by remember(selectedDateIso) { mutableStateOf(focusTask?.id) }
+    val focusCardIndex = orderedFocusTasks.indexOfFirst { it.id == focusCardTaskId }
+        .takeIf { it >= 0 } ?: orderedFocusTasks.indexOfFirst { it.id == focusTask?.id }.coerceAtLeast(0)
     val displayedFocusTask = orderedFocusTasks.getOrNull(focusCardIndex) ?: focusTask
 
     LaunchedEffect(focusTaskId, focusTaskRequest, tasks, upcomingDowntime.size) {
@@ -446,8 +448,11 @@ fun MyDayHomeScreen(
                                             drag += amount
                                         },
                                         onDragEnd = {
-                                            if (drag <= -48f && focusCardIndex < orderedFocusTasks.lastIndex) focusCardIndex++
-                                            else if (drag >= 48f && focusCardIndex > 0) focusCardIndex--
+                                            if (drag <= -48f && focusCardIndex < orderedFocusTasks.lastIndex) {
+                                                focusCardTaskId = orderedFocusTasks[focusCardIndex + 1].id
+                                            } else if (drag >= 48f && focusCardIndex > 0) {
+                                                focusCardTaskId = orderedFocusTasks[focusCardIndex - 1].id
+                                            }
                                             drag = 0f
                                         },
                                         onDragCancel = { drag = 0f }
