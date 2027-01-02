@@ -967,15 +967,38 @@ object MyDayStoreEngine {
         return (taskReminders + eventReminders).distinctBy { it.id }
     }
 
+    private fun isDowntimeOccurrenceOn(candidate: DowntimeItem, dateIso: String): Boolean {
+        val target = runCatching { LocalDate.parse(dateIso) }.getOrNull() ?: return false
+        val start = runCatching { LocalDate.parse(candidate.dateIso) }.getOrNull() ?: return false
+        if (target.isBefore(start)) return false
+        val rule = candidate.recurrence
+        if (rule.type == RecurrenceType.NONE) return target == start
+        val end = runCatching { LocalDate.parse(rule.endDateIso) }.getOrNull() ?: return false
+        if (target.isAfter(end)) return false
+        return when (rule.type) {
+            RecurrenceType.NONE -> target == start
+            RecurrenceType.DAILY -> java.time.temporal.ChronoUnit.DAYS.between(start, target) % rule.interval.coerceAtLeast(1) == 0L
+            RecurrenceType.WEEKLY -> {
+                val weeks = java.time.temporal.ChronoUnit.WEEKS.between(start.with(java.time.DayOfWeek.MONDAY), target.with(java.time.DayOfWeek.MONDAY))
+                weeks % rule.interval.coerceAtLeast(1) == 0L && target.dayOfWeek == start.dayOfWeek
+            }
+            RecurrenceType.MONTHLY -> {
+                val months = java.time.temporal.ChronoUnit.MONTHS.between(java.time.YearMonth.from(start), java.time.YearMonth.from(target))
+                months % rule.interval.coerceAtLeast(1) == 0L &&
+                    target.dayOfMonth == start.dayOfMonth.coerceAtMost(java.time.YearMonth.from(target).lengthOfMonth())
+            }
+        }
+    }
+
     fun detectDowntimeOverlaps(state: MyDayStoreState, candidate: DowntimeItem): List<DowntimeItem> {
         if (candidate.fullDay) {
-            return state.downtime.filter { it.id != candidate.id && it.dateIso == candidate.dateIso }
+            return state.downtime.filter { it.id != candidate.id && isDowntimeOccurrenceOn(candidate, it.dateIso) }
         }
         val cStart = parseTime24(candidate.startTime) ?: return emptyList()
         val cDur = parseDurationMinutes(candidate.durationLabel).coerceAtLeast(30)
         val cEnd = cStart.plusMinutes(cDur.toLong())
         return state.downtime.filter { existing ->
-            if (existing.id == candidate.id || existing.dateIso != candidate.dateIso) return@filter false
+            if (existing.id == candidate.id || !isDowntimeOccurrenceOn(candidate, existing.dateIso)) return@filter false
             if (existing.fullDay) return@filter true
             val eStart = parseTime24(existing.startTime) ?: return@filter false
             val eDur = parseDurationMinutes(existing.durationLabel).coerceAtLeast(30)
