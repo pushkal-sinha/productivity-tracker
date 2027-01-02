@@ -286,6 +286,7 @@ object MyDayStoreEngine {
                     completedSubtaskIndexes = ov?.completedSubtaskIndexesOverride ?: base.completedSubtaskIndexes,
                     reminderLabel = ov?.reminderLabelOverride ?: base.reminderLabel,
                     reminderEnabled = ov?.reminderEnabledOverride ?: base.reminderEnabled,
+                    occursOnHoliday = ov?.occursOnHolidayOverride ?: base.occursOnHoliday,
                     isDone = ov?.completed ?: base.isDone,
                     completedAtIso = ov?.completedAtIso ?: base.completedAtIso
                 )
@@ -375,6 +376,7 @@ object MyDayStoreEngine {
                 completedSubtaskIndexesOverride = incoming.completedSubtaskIndexes,
                 reminderLabelOverride = incoming.reminderLabel,
                 reminderEnabledOverride = incoming.reminderEnabled,
+                occursOnHolidayOverride = incoming.occursOnHoliday,
                 deleted = false
             )
             val nextQueue = state.syncQueue + SyncQueueItem(
@@ -522,6 +524,7 @@ object MyDayStoreEngine {
                 completedSubtaskIndexesOverride = currentOv?.completedSubtaskIndexesOverride,
                 reminderLabelOverride = currentOv?.reminderLabelOverride,
                 reminderEnabledOverride = currentOv?.reminderEnabledOverride,
+                occursOnHolidayOverride = currentOv?.occursOnHolidayOverride,
                 deleted = false
             )
             state.copy(occurrenceOverrides = state.occurrenceOverrides + (key to nextOv))
