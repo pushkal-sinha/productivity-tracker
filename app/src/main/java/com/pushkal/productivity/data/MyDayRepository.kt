@@ -250,27 +250,52 @@ object MyDayStoreEngine {
     }
 
     fun tasksForDate(state: MyDayStoreState, dateIso: String): List<TaskItem> {
-        return state.tasks
-            .filter { isTaskScheduledOn(it, dateIso, state.occurrenceOverrides) }
-            .map { base ->
-                val ov = state.occurrenceOverrides[occurrenceKey(base.id, dateIso)]
-                if (ov == null) base else base.copy(
-                    dateIso = dateIso,
-                    title = ov.titleOverride ?: base.title,
-                    start = ov.startOverride ?: base.start,
-                    end = ov.endOverride ?: base.end,
-                    category = ov.categoryOverride ?: base.category,
-                    highPriority = ov.highPriorityOverride ?: base.highPriority,
-                    notes = ov.notesOverride ?: base.notes,
-                    subtasks = ov.subtasksOverride ?: base.subtasks,
-                    completedSubtaskIndexes = ov.completedSubtaskIndexesOverride ?: base.completedSubtaskIndexes,
-                    reminderLabel = ov.reminderLabelOverride ?: base.reminderLabel,
-                    reminderEnabled = ov.reminderEnabledOverride ?: base.reminderEnabled,
-                    isDone = ov.completed,
-                    completedAtIso = ov.completedAtIso
-                )
-            }
-            .sortedBy { it.start }
+        val day = runCatching { LocalDate.parse(dateIso) }.getOrNull() ?: return emptyList()
+        return state.tasks.mapNotNull { base ->
+            val previousDay = day.minusDays(1)
+            val occurrenceDate = when {
+                isTaskScheduledOn(base, dateIso, state.occurrenceOverrides) -> dateIso
+                else -> {
+                    val crossesMidnight = runCatching {
+                        val start = LocalTime.parse(base.start)
+                        val end = LocalTime.parse(base.end)
+                        val storedEnd = base.endDateIso.takeIf { it.isNotBlank() }?.let(LocalDate::parse)
+                            ?: if (!end.isAfter(start)) LocalDate.parse(base.dateIso).plusDays(1) else LocalDate.parse(base.dateIso)
+                        storedEnd.isAfter(LocalDate.parse(base.dateIso))
+                    }.getOrDefault(false)
+                    if (crossesMidnight && isTaskScheduledOn(base, previousDay.toString(), state.occurrenceOverrides)) previousDay.toString() else null
+                }
+            } ?: return@mapNotNull null
+
+            val occurrenceDay = LocalDate.parse(occurrenceDate)
+            val startTime = LocalTime.parse(base.start)
+            val endTime = LocalTime.parse(base.end)
+            val storedEndDate = base.endDateIso.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                ?: if (!endTime.isAfter(startTime)) occurrenceDay.plusDays(1) else occurrenceDay
+            val isCarryOver = occurrenceDate != dateIso
+            val ov = state.occurrenceOverrides[occurrenceKey(base.id, occurrenceDate)]
+            val effectiveStart = ov?.startOverride ?: base.start
+            val effectiveEnd = ov?.endOverride ?: base.end
+            val segmentStart = if (isCarryOver) "00:00" else effectiveStart
+            val segmentEnd = if (storedEndDate.isAfter(day)) "23:59" else effectiveEnd
+
+            base.copy(
+                dateIso = dateIso,
+                timelineOccurrenceDateIso = occurrenceDate,
+                start = segmentStart,
+                end = segmentEnd,
+                title = ov?.titleOverride ?: base.title,
+                category = ov?.categoryOverride ?: base.category,
+                highPriority = ov?.highPriorityOverride ?: base.highPriority,
+                notes = ov?.notesOverride ?: base.notes,
+                subtasks = ov?.subtasksOverride ?: base.subtasks,
+                completedSubtaskIndexes = ov?.completedSubtaskIndexesOverride ?: base.completedSubtaskIndexes,
+                reminderLabel = ov?.reminderLabelOverride ?: base.reminderLabel,
+                reminderEnabled = ov?.reminderEnabledOverride ?: base.reminderEnabled,
+                isDone = ov?.completed ?: base.isDone,
+                completedAtIso = ov?.completedAtIso ?: base.completedAtIso
+            )
+        }.sortedBy { it.start }
     }
 
     fun nextAnnualOccurrence(dateIso: String, referenceDate: LocalDate = LocalDate.now()): LocalDate? {
