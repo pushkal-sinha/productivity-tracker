@@ -256,12 +256,12 @@ fun InsightsScreen(
                     if (selectedPeriod == "Year") {
                         Row(
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             (0 until weeks).forEach { week ->
                                 Column(
-                                    modifier = Modifier.width(9.dp),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    modifier = Modifier.width(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     (0..6).forEach { day ->
                                         val date = firstMonday.plusDays((week * 7L) + day)
@@ -272,7 +272,7 @@ fun InsightsScreen(
                                             count <= 3 -> c.lime.copy(alpha = 0.72f)
                                             else -> c.forest
                                         }
-                                        Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(shade))
+                                        Box(Modifier.size(14.dp).clip(CircleShape).background(shade))
                                     }
                                 }
                             }
@@ -280,7 +280,7 @@ fun InsightsScreen(
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             (0 until weeks).forEach { week ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     (0..6).forEach { day ->
                                         val date = firstMonday.plusDays((week * 7L) + day)
                                         val inPeriod = !date.isBefore(periodStart) && !date.isAfter(periodEnd)
@@ -292,7 +292,7 @@ fun InsightsScreen(
                                             count <= 3 -> c.lime.copy(alpha = 0.72f)
                                             else -> c.forest
                                         }
-                                        Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(shade))
+                                        Box(Modifier.size(14.dp).clip(CircleShape).background(shade))
                                     }
                                 }
                             }
@@ -301,7 +301,7 @@ fun InsightsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Less", color = c.mute, fontSize = 10.sp)
                         listOf(c.paper, c.lime.copy(alpha = 0.38f), c.lime.copy(alpha = 0.72f), c.forest).forEach { shade ->
-                            Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(shade))
+                            Box(Modifier.size(11.dp).clip(CircleShape).background(shade))
                         }
                         Text("More completed", color = c.mute, fontSize = 10.sp)
                     }
