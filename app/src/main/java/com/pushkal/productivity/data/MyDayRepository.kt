@@ -927,6 +927,17 @@ object MyDayStoreEngine {
         )
     }
 
+    fun deleteDowntimeGroup(state: MyDayStoreState, kind: String, name: String): MyDayStoreState {
+        val groupKey = name.trim().lowercase()
+        if (groupKey.isBlank()) return state
+        val ids = state.downtime.filter {
+            it.kind.equals(kind, ignoreCase = true) &&
+                (it.name.ifBlank { it.linkedItemSnapshotTitle ?: it.kind }).trim().lowercase() == groupKey
+        }.map { it.id }.toSet()
+        if (ids.isEmpty()) return state
+        return state.copy(downtime = state.downtime.filterNot { it.id in ids })
+    }
+
     fun mergeWorkbookSnapshot(
         state: MyDayStoreState,
         importedTasks: List<TaskItem>,
