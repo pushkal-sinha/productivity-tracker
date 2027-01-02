@@ -239,7 +239,8 @@ fun InsightsScreen(
                 }
             }
         }
-        item {
+        if (selectedPeriod != "Today") {
+            item {
             val firstMonday = periodStart.with(java.time.DayOfWeek.MONDAY)
             val lastSunday = periodEnd.with(java.time.DayOfWeek.SUNDAY)
             val weeks = ((java.time.temporal.ChronoUnit.DAYS.between(firstMonday, lastSunday) + 1) / 7).toInt()
@@ -315,6 +316,7 @@ fun InsightsScreen(
                     }
                 }
             }
+        }
         }
         if (selectedCategory == "All" && categories.size > 1) {
             item {
