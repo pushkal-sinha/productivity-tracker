@@ -8,7 +8,7 @@ enum class AppRoute(val title: String) {
     INSIGHTS("Insights"),
     POMODORO("Focus Timer"),
     PLAN("Plan Overview"),
-    DOWNTIME("Leisure"),
+    DOWNTIME("Downtime"),
     EVENTS("Special Dates"),
     NOTIFICATIONS("Notifications"),
     SETTINGS("Settings")
