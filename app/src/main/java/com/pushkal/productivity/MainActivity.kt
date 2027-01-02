@@ -705,7 +705,8 @@ private fun MyDayAppRoot(
                                 }
                             },
                             onAddInGap = { time -> editingTask = null; taskEditorStartTime = time; showTaskEditor = true },
-                            onOpenTask = { task -> editingTask = task; taskEditorStartTime = task.start; showTaskEditor = true }
+                            onOpenTask = { task -> editingTask = task; taskEditorStartTime = task.start; showTaskEditor = true },
+                            onRequestDeleteTask = { task -> deleteTaskCandidate = task }
                         )
 
                         AppRoute.CALENDAR -> CalendarScreen(
