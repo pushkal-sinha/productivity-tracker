@@ -1370,7 +1370,7 @@ private fun MyDayAppRoot(
             title = { Text("Edit recurring task", fontWeight = FontWeight.ExtraBold) },
             text = { Text("Do you want to edit the entire series or only the occurrence on ${scopedTask.dateIso}?") },
             confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     TextButton(onClick = {
                         editingTask = scopedTask
                         taskEditScope = EditScope.THIS_OCCURRENCE
@@ -1378,6 +1378,13 @@ private fun MyDayAppRoot(
                         pendingScopeTask = null
                         showTaskEditor = true
                     }) { Text("This occurrence") }
+                    TextButton(onClick = {
+                        editingTask = scopedTask
+                        taskEditScope = EditScope.THIS_AND_FUTURE
+                        taskEditorStartTime = scopedTask.start
+                        pendingScopeTask = null
+                        showTaskEditor = true
+                    }) { Text("This and future occurrences") }
                     TextButton(onClick = {
                         editingTask = scopedTask
                         taskEditScope = EditScope.ENTIRE_SERIES
