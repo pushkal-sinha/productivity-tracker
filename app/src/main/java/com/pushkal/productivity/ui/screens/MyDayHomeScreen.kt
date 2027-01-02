@@ -168,6 +168,7 @@ fun MyDayHomeScreen(
     focusTaskId: String? = null,
     focusTaskRequest: Int = 0,
     onOpenTask: (TaskItem) -> Unit,
+    onEditTask: (TaskItem) -> Unit = onOpenTask,
     onRequestDeleteTask: (TaskItem) -> Unit = {}
 ) {
     val c = LocalMyDayColors.current
@@ -183,7 +184,7 @@ fun MyDayHomeScreen(
             val headerItems = if (upcomingDowntime.isNotEmpty()) 1 else 0
             listState.animateScrollToItem(targetIndex + headerItems)
             glowingTaskId = focusTaskId
-            delay(1_600)
+            delay(1_000)
             if (glowingTaskId == focusTaskId) glowingTaskId = null
         } else {
             glowingTaskId = null
@@ -769,16 +770,16 @@ fun MyDayHomeScreen(
                             .height(58.dp)
                             .then(
                                 if (isHighlighted) Modifier.shadow(
-                                    8.dp,
+                                    14.dp,
                                     CircleShape,
-                                    ambientColor = accent.copy(alpha = 0.42f),
-                                    spotColor = accent.copy(alpha = 0.42f)
+                                    ambientColor = accent.copy(alpha = 0.82f),
+                                    spotColor = accent.copy(alpha = 0.82f)
                                 ) else Modifier
                             )
                             .clip(CircleShape)
-                            .background(accent.copy(alpha = if (isHighlighted) 0.24f else 0.14f))
-                            .border(if (isHighlighted) 2.5.dp else 2.dp, accent, CircleShape)
-                            .clickable { onOpenTask(row) },
+                            .background(accent.copy(alpha = if (isHighlighted) 0.42f else 0.14f))
+                            .border(if (isHighlighted) 3.dp else 2.dp, accent.copy(alpha = if (isHighlighted) 1f else 0.9f), CircleShape)
+                            .clickable { onEditTask(row) },
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
