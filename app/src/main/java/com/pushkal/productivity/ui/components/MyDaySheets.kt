@@ -1189,6 +1189,7 @@ fun PlanDowntimeDialog(
                                         recurrence = RecurrenceRule(
                                             type = repeatType,
                                             interval = interval,
+                                            weekdays = if (repeatType == RecurrenceType.WEEKLY) repeatWeekdays else emptySet(),
                                             endDateIso = if (editingItem != null) editingItem.recurrence.endDateIso else if (repeatType != RecurrenceType.NONE) repeatEndDate else ""
                                         )
                                     )
