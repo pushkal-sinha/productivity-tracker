@@ -176,12 +176,7 @@ fun MyDayHomeScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var glowingTaskId by remember { mutableStateOf<String?>(null) }
-    var focusCardDragOffset by remember { mutableFloatStateOf(0f) }
-    val animatedFocusCardOffset by animateFloatAsState(
-        targetValue = focusCardDragOffset,
-        animationSpec = tween(durationMillis = 190, easing = LinearOutSlowInEasing),
-        label = "focusCardCarouselMotion"
-    )
+    var focusCardTransitionDirection by remember { mutableStateOf(1) }
     val density = LocalDensity.current
     val orderedFocusTasks = remember(tasks) {
         tasks.sortedBy { runCatching { LocalTime.parse(it.start) }.getOrDefault(LocalTime.MAX) }
@@ -393,7 +388,7 @@ fun MyDayHomeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 0.dp)
-                .background(c.forest)
+                .background(if (c.isDark) c.paper else c.forest)
                 .padding(top = 10.dp, bottom = 12.dp)
                 .clipToBounds()
         ) {
@@ -421,7 +416,7 @@ fun MyDayHomeScreen(
                             modifier = Modifier.fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 5.dp)
                                 .clip(RoundedCornerShape(20.dp))
-.background(if (c.isDark) c.card else c.forest.copy(alpha = 0.10f))
+.background(if (c.isDark) c.forest else c.forest.copy(alpha = 0.10f))
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -441,51 +436,52 @@ fun MyDayHomeScreen(
                             }
                         }
                     } else if (displayedFocusTask != null) {
-                        Column(
+                        AnimatedContent(
+                            targetState = displayedFocusTask,
+                            transitionSpec = {
+                                val forward = focusCardTransitionDirection > 0
+                                (slideInHorizontally(
+                                    animationSpec = tween(300, easing = FastOutSlowInEasing)
+                                ) { width -> if (forward) width else -width } + fadeIn(tween(220)))
+                                    .togetherWith(
+                                        slideOutHorizontally(
+                                            animationSpec = tween(300, easing = FastOutSlowInEasing)
+                                        ) { width -> if (forward) -width else width } + fadeOut(tween(180))
+                                    )
+                            },
                             modifier = Modifier.fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 5.dp)
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(c.forest.copy(alpha = 0.10f))
-                                .graphicsLayer { translationX = animatedFocusCardOffset }
-                                .pointerInput(displayedFocusTask.id, orderedFocusTasks.size) {
+                                .background(if (c.isDark) c.forest else c.forest.copy(alpha = 0.10f))
+                                .pointerInput(cardTask.id, orderedFocusTasks.size) {
                                     var drag = 0f
                                     detectHorizontalDragGestures(
                                         onDragStart = { drag = 0f },
                                         onHorizontalDrag = { change, amount ->
                                             change.consume()
                                             drag += amount
-                                            val canMove = if (drag < 0f) focusCardIndex < orderedFocusTasks.lastIndex else focusCardIndex > 0
-                                            focusCardDragOffset = if (canMove) drag.coerceIn(-size.width * 0.82f, size.width * 0.82f) else drag.coerceIn(-size.width * 0.12f, size.width * 0.12f)
                                         },
                                         onDragEnd = {
-                                            val threshold = size.width * 0.22f
+                                            val threshold = size.width * 0.20f
                                             val direction = when {
                                                 drag <= -threshold && focusCardIndex < orderedFocusTasks.lastIndex -> 1
                                                 drag >= threshold && focusCardIndex > 0 -> -1
                                                 else -> 0
                                             }
                                             if (direction != 0) {
-                                                val nextIndex = focusCardIndex + direction
-                                                focusCardDragOffset = -direction * size.width.toFloat()
-                                                scope.launch {
-                                                    delay(90)
-                                                    focusCardTaskId = orderedFocusTasks[nextIndex].id
-                                                    focusCardDragOffset = direction * size.width * 0.22f
-                                                    delay(16)
-                                                    focusCardDragOffset = 0f
-                                                }
-                                            } else {
-                                                focusCardDragOffset = 0f
+                                                focusCardTransitionDirection = direction
+                                                focusCardTaskId = orderedFocusTasks[focusCardIndex + direction].id
                                             }
                                             drag = 0f
                                         },
-                                        onDragCancel = {
-                                            focusCardDragOffset = 0f
-                                            drag = 0f
-                                        }
+                                        onDragCancel = { drag = 0f }
                                     )
-                                }
-                                .clickable { onOpenTask(displayedFocusTask) }
+                                },
+                            label = "focusTaskCarousel"
+                        ) { cardTask ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .clickable { onOpenTask(cardTask) }
                                 .padding(horizontal = 16.dp, vertical = 9.dp),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
@@ -500,10 +496,10 @@ fun MyDayHomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                AnimatedFocusTaskArt(displayedFocusTask.title, displayedFocusTask.category,
+                                AnimatedFocusTaskArt(cardTask.title, cardTask.category,
                                     Modifier.size(width = 84.dp, height = 60.dp)
                                         .clip(RoundedCornerShape(14.dp)).background(c.forest))
-                                Text(displayedFocusTask.title, modifier = Modifier.weight(1f), color = c.onAccent, fontSize = 21.sp,
+                                Text(cardTask.title, modifier = Modifier.weight(1f), color = c.onAccent, fontSize = 21.sp,
                                     fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Box(
                                     Modifier.size(40.dp).clip(CircleShape)
@@ -512,17 +508,18 @@ fun MyDayHomeScreen(
                                         .clickable { onToggleTask(displayedFocusTask) },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Rounded.Check, contentDescription = if (displayedFocusTask.isDone) "Mark incomplete" else "Mark complete",
+                                    Icon(Icons.Rounded.Check, contentDescription = if (cardTask.isDone) "Mark incomplete" else "Mark complete",
                                         tint = c.onAccent, modifier = Modifier.size(22.dp))
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                PillTag(if (displayedFocusTask.isDone) "Completed" else "Pending",
+                                PillTag(if (cardTask.isDone) "Completed" else "Pending",
                                     bg = c.lime, fg = c.onAccent, bold = true)
-                                PillTag("${displayedFocusTask.start} – ${displayedFocusTask.end}",
+                                PillTag("${cardTask.start} – ${cardTask.end}",
                                     bg = c.onAccent.copy(alpha = 0.16f), fg = c.onAccent)
-                                PillTag(displayedFocusTask.category, bg = c.onAccent.copy(alpha = 0.16f), fg = c.onAccent)
+                                PillTag(cardTask.category, bg = c.onAccent.copy(alpha = 0.16f), fg = c.onAccent)
                             }
+                        }
                         }
                     }
 
