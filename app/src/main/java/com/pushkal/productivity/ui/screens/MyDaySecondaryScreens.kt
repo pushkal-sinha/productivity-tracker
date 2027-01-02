@@ -957,12 +957,14 @@ fun EventsScreen(
 
 @Composable
 fun SettingsScreen(
-    selectedThemeIndex: Int,
+    lightThemeIndex: Int,
+    darkThemeIndex: Int,
     colourMode: String,
     userName: String,
     preferences: AppPreferences = AppPreferences(),
     pendingSyncCount: Int = 0,
-    onSelectTheme: (Int) -> Unit,
+    onSelectLightTheme: (Int) -> Unit,
+    onSelectDarkTheme: (Int) -> Unit,
     onChangeColourMode: (String) -> Unit,
     onChangeUserName: (String) -> Unit,
     onDefaultEventReminderTime: (String) -> Unit = {},
@@ -1016,20 +1018,43 @@ fun SettingsScreen(
             Surface(shape = RoundedCornerShape(22.dp), color = c.card, modifier = Modifier.fillMaxWidth().border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(22.dp))) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Appearance & theme", color = c.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    Text("Light mode theme", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(MyDayThemes.size) { idx ->
                             val preset = MyDayThemes[idx]
-                            val active = idx == selectedThemeIndex
-                            val presetColor = remember(preset.primaryHex) {
-                                Color(android.graphics.Color.parseColor(preset.primaryHex))
-                            }
+                            val active = idx == lightThemeIndex
+                            val presetColor = remember(preset.primaryHex) { Color(android.graphics.Color.parseColor(preset.primaryHex)) }
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(5.dp),
                                 modifier = Modifier.clip(RoundedCornerShape(14.dp))
                                     .background(if (active) c.forest.copy(alpha = 0.10f) else c.card)
                                     .border(if (active) 2.dp else 1.dp, if (active) c.forest else c.ink.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
-                                    .clickable { onSelectTheme(idx) }
+                                    .clickable { onSelectLightTheme(idx) }
+                                    .padding(horizontal = 11.dp, vertical = 9.dp)
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    listOf(presetColor, Color(android.graphics.Color.parseColor(preset.secondaryHex)), Color(android.graphics.Color.parseColor(preset.accentHex))).forEach { swatch ->
+                                        Box(Modifier.size(13.dp).clip(CircleShape).background(swatch))
+                                    }
+                                }
+                                Text(preset.name, color = c.ink, fontSize = 11.sp, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium)
+                            }
+                        }
+                    }
+                    Text("Dark mode theme", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(MyDayThemes.size) { idx ->
+                            val preset = MyDayThemes[idx]
+                            val active = idx == darkThemeIndex
+                            val presetColor = remember(preset.primaryHex) { Color(android.graphics.Color.parseColor(preset.primaryHex)) }
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.clip(RoundedCornerShape(14.dp))
+                                    .background(if (active) c.forest.copy(alpha = 0.10f) else c.card)
+                                    .border(if (active) 2.dp else 1.dp, if (active) c.forest else c.ink.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                                    .clickable { onSelectDarkTheme(idx) }
                                     .padding(horizontal = 11.dp, vertical = 9.dp)
                             ) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
