@@ -176,6 +176,12 @@ fun MyDayHomeScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var glowingTaskId by remember { mutableStateOf<String?>(null) }
+    var focusCardDragOffset by remember { mutableFloatStateOf(0f) }
+    val animatedFocusCardOffset by animateFloatAsState(
+        targetValue = focusCardDragOffset,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "focusCardSwipeReturn"
+    )
     val density = LocalDensity.current
     val orderedFocusTasks = remember(tasks) {
         tasks.sortedBy { runCatching { LocalTime.parse(it.start) }.getOrDefault(LocalTime.MAX) }
@@ -440,22 +446,31 @@ fun MyDayHomeScreen(
                                 .padding(horizontal = 14.dp, vertical = 5.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(c.forest.copy(alpha = 0.10f))
+                                .graphicsLayer { translationX = animatedFocusCardOffset }
                                 .pointerInput(displayedFocusTask.id, orderedFocusTasks.size) {
                                     var drag = 0f
                                     detectHorizontalDragGestures(
+                                        onDragStart = { drag = 0f },
                                         onHorizontalDrag = { change, amount ->
                                             change.consume()
                                             drag += amount
+                                            val canMove = if (drag < 0f) focusCardIndex < orderedFocusTasks.lastIndex else focusCardIndex > 0
+                                            focusCardDragOffset = if (canMove) drag.coerceIn(-size.width * 0.82f, size.width * 0.82f) else drag.coerceIn(-size.width * 0.12f, size.width * 0.12f)
                                         },
                                         onDragEnd = {
-                                            if (drag <= -48f && focusCardIndex < orderedFocusTasks.lastIndex) {
+                                            val threshold = size.width * 0.22f
+                                            if (drag <= -threshold && focusCardIndex < orderedFocusTasks.lastIndex) {
                                                 focusCardTaskId = orderedFocusTasks[focusCardIndex + 1].id
-                                            } else if (drag >= 48f && focusCardIndex > 0) {
+                                            } else if (drag >= threshold && focusCardIndex > 0) {
                                                 focusCardTaskId = orderedFocusTasks[focusCardIndex - 1].id
                                             }
+                                            focusCardDragOffset = 0f
                                             drag = 0f
                                         },
-                                        onDragCancel = { drag = 0f }
+                                        onDragCancel = {
+                                            focusCardDragOffset = 0f
+                                            drag = 0f
+                                        }
                                     )
                                 }
                                 .clickable { onOpenTask(displayedFocusTask) }
