@@ -199,6 +199,7 @@ fun TaskEditorDialog(
     var endDate by remember(editingTask) { mutableStateOf(editingTask?.endDateIso ?: "") }
     var startTime by remember(editingTask, initialStartTime) { mutableStateOf(editingTask?.start ?: initialStartTime) }
     var endTime by remember(editingTask) { mutableStateOf(editingTask?.end ?: "09:30") }
+    var scheduleError by remember { mutableStateOf<String?>(null) }
     var category by remember(editingTask) { mutableStateOf(editingTask?.category ?: "Work") }
     var highPriority by remember(editingTask) { mutableStateOf(editingTask?.highPriority ?: false) }
     var occursOnHoliday by remember(editingTask) { mutableStateOf(editingTask?.occursOnHoliday ?: false) }
@@ -248,12 +249,23 @@ fun TaskEditorDialog(
                             if (pickingEndDate) {
                                 StartDatePickerDialog(initialDateIso = endDate.ifBlank { startDate }, onDismiss = { pickingEndDate = false }, onSelectDate = { endDate = it; pickingEndDate = false })
                             }
+                            if (scheduleError != null) Text(scheduleError!!, color = Color(0xFFD9480F), fontSize = 12.sp)
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(if (title.isNotBlank()) c.forest else c.forest.copy(alpha = 0.45f))
-                                    .clickable(enabled = title.isNotBlank()) { step = 2 }
+                                    .clickable(enabled = title.isNotBlank()) {
+                                        val start = runCatching { java.time.LocalDate.parse(startDate) }.getOrNull()
+                                        val end = runCatching { java.time.LocalDate.parse(endDate) }.getOrNull()
+                                        scheduleError = when {
+                                            start == null -> "Enter a valid start date."
+                                            endDate.isNotBlank() && end == null -> "Enter a valid end date."
+                                            end != null && end.isBefore(start) -> "End date cannot be before start date."
+                                            else -> null
+                                        }
+                                        if (scheduleError == null) step = 2
+                                    }
                                     .padding(vertical = 14.dp),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -430,12 +442,20 @@ fun TaskEditorDialog(
                                     Text("Complete automatically", color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     Checkbox(checked = autoComplete, onCheckedChange = { autoComplete = it })
                                 }
+                                if (scheduleError != null) Text(scheduleError!!, color = Color(0xFFD9480F), fontSize = 12.sp)
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Box(
-                                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(c.card).clickable { step = 1 }.padding(horizontal = 20.dp, vertical = 14.dp)
+                                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(c.card).clickable { scheduleError = null; step = 1 }.padding(horizontal = 20.dp, vertical = 14.dp)
                                     ) { Text("Back", color = c.ink, fontWeight = FontWeight.Bold) }
                                     Box(
                                         modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.forest).clickable {
+                                            val start = runCatching { java.time.LocalTime.parse(startTime) }.getOrNull()
+                                            val end = runCatching { java.time.LocalTime.parse(endTime) }.getOrNull()
+                                            if (start == null || end == null || start == end) {
+                                                scheduleError = "Select valid, different start and end times."
+                                                return@clickable
+                                            }
+                                            scheduleError = null
                                             val parsedSubtasks = subtasksText
                                                 .lines()
                                                 .map { it.trim() }
@@ -514,6 +534,7 @@ fun MarkHolidaysDialog(
     val c = LocalMyDayColors.current
     var from by remember { mutableStateOf(initialDateIso) }
     var to by remember { mutableStateOf(initialDateIso) }
+    var dateError by remember { mutableStateOf<String?>(null) }
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = c.paper) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -521,11 +542,21 @@ fun MarkHolidaysDialog(
                 Text("Choose one date or a date range. Regular tasks will be hidden on these dates.", color = c.mute, fontSize = 13.sp)
                 OutlinedTextField(value = from, onValueChange = { from = it }, label = { Text("From") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
                 OutlinedTextField(value = to, onValueChange = { to = it }, label = { Text("To") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+                if (dateError != null) Text(dateError!!, color = Color(0xFFD9480F), fontSize = 12.sp)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.card).clickable(onClick = onDismiss).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                         Text("Cancel", color = c.ink, fontWeight = FontWeight.Bold)
                     }
-                    Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.forest).clickable { onConfirm(from, to) }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.forest).clickable {
+                        val start = runCatching { java.time.LocalDate.parse(from.trim()) }.getOrNull()
+                        val end = runCatching { java.time.LocalDate.parse(to.trim()) }.getOrNull()
+                        dateError = when {
+                            start == null || end == null -> "Enter valid dates (YYYY-MM-DD)."
+                            end.isBefore(start) -> "End date cannot be before start date."
+                            else -> null
+                        }
+                        if (dateError == null) onConfirm(from.trim(), to.trim())
+                    }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                         Text("Mark dates", color = Color.White, fontWeight = FontWeight.ExtraBold)
                     }
                 }
