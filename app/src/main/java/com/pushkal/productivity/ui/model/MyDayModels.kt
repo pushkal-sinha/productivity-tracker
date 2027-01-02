@@ -82,6 +82,7 @@ data class OccurrenceOverride(
     val completedSubtaskIndexesOverride: Set<Int>? = null,
     val reminderLabelOverride: String? = null,
     val reminderEnabledOverride: Boolean? = null,
+    val occursOnHolidayOverride: Boolean? = null,
     val deleted: Boolean = false
 )
 
