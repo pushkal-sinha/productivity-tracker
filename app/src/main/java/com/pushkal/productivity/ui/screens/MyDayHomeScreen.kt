@@ -809,7 +809,7 @@ fun MyDayHomeScreen(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clickable { onOpenTask(row) }
+                            .clickable { onEditTask(row) }
                             .padding(horizontal = 14.dp)
                     ) {
                         Text(
