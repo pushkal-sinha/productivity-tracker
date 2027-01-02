@@ -484,13 +484,13 @@ fun MyDayHomeScreen(
                         ) {
                             Text(
                                 text = "Coming up: downtime",
-                                color = c.onAccent,
+                                color = c.ink,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 14.sp
                             )
                             Text(
                                 text = "See all",
-                                color = c.onAccent,
+                                color = c.ink,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 textDecoration = TextDecoration.Underline,
