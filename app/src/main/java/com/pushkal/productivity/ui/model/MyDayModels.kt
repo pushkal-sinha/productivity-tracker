@@ -246,7 +246,9 @@ data class AppPreferences(
     val workbookName: String = "Productivity Tracker.xlsx",
     val workbookUri: String? = null,
     val workbookAutoSyncEnabled: Boolean = false,
-    val customCategories: List<String> = emptyList()
+    val customCategories: List<String> = emptyList(),
+    val dayStartTime: String = "00:00",
+    val dayEndTime: String = "23:59"
 )
 
 data class MyDayStoreState(
