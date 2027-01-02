@@ -49,7 +49,16 @@ object MyDayPersistence {
         val snapshot = prefsMap[KEY_SNAPSHOT]
         if (!snapshot.isNullOrBlank()) {
             val restored = gson.fromJson(snapshot, MyDayStoreState::class.java)
-            val restoredPreferences = restored.preferences ?: AppPreferences()
+            val storedPreferences = restored.preferences ?: AppPreferences()
+            val preferenceJson = gson.fromJson(snapshot, com.google.gson.JsonObject::class.java)
+                ?.getAsJsonObject("preferences")
+            val restoredPreferences = if (preferenceJson?.has("lightThemeIndex") != true ||
+                preferenceJson.has("darkThemeIndex") != true) {
+                storedPreferences.copy(
+                    lightThemeIndex = storedPreferences.themeIndex,
+                    darkThemeIndex = storedPreferences.themeIndex
+                )
+            } else storedPreferences
             return@runCatching restored.copy(
                 status = StoreStatus.READY,
                 errorMessage = null,
