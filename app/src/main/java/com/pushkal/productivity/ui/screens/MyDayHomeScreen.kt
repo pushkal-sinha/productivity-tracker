@@ -482,7 +482,7 @@ fun MyDayHomeScreen(
                     ) {
                         Text(
                             text = if (totalCount > 0 && doneCount >= totalCount) "All tasks complete!" else if (focusTask != null) "Focus · ${focusTask.title} (${focusTask.start})" else "My Day",
-                            color = c.ink,
+                            color = Color.White,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 0.1.sp,
@@ -493,7 +493,7 @@ fun MyDayHomeScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "$doneCount/$totalCount done",
-                            color = c.mute,
+                            color = Color.White.copy(alpha = 0.82f),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
