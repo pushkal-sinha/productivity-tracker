@@ -265,6 +265,7 @@ private fun MyDayAppRoot(
     var showTaskEditor by remember { mutableStateOf(false) }
     var taskEditorStartTime by remember { mutableStateOf("09:00") }
     var editingTask by remember { mutableStateOf<TaskItem?>(null) }
+    var focusTaskId by remember { mutableStateOf<String?>(null) }
     var showHolidaysDialog by remember { mutableStateOf(false) }
     var showDowntimeDialog by remember { mutableStateOf(false) }
     var editingDowntime by remember { mutableStateOf<DowntimeItem?>(null) }
@@ -692,7 +693,7 @@ private fun MyDayAppRoot(
                             onShiftWeek = { delta -> anchorDate = anchorDate.plusDays(delta * 7L); selectedDate = anchorDate.toString() },
                             onJumpToday = { anchorDate = today; selectedDate = todayIso },
                             onSeeAllDowntime = { currentRoute = AppRoute.DOWNTIME },
-                            onToggleTask = { id -> onUpdateStore(MyDayStoreEngine.toggleTaskOccurrence(storeState, id, selectedDate)) },
+                            onToggleTask = { task -> onUpdateStore(MyDayStoreEngine.toggleTaskOccurrence(storeState, task.id, task.timelineOccurrenceDateIso.ifBlank { task.dateIso })) },
                             onMoveTask = { index, delta ->
                                 val target = index + delta
                                 if (index in tasks.indices && target in tasks.indices) {
@@ -705,7 +706,8 @@ private fun MyDayAppRoot(
                                 }
                             },
                             onAddInGap = { time -> editingTask = null; taskEditorStartTime = time; showTaskEditor = true },
-                            onOpenTask = { task -> editingTask = task; taskEditorStartTime = task.start; showTaskEditor = true },
+                            focusTaskId = focusTaskId,
+                            onOpenTask = { task -> focusTaskId = task.id },
                             onRequestDeleteTask = { task -> deleteTaskCandidate = task }
                         )
 
@@ -716,6 +718,8 @@ private fun MyDayAppRoot(
                             events = events,
                             onSelectDate = { selectedDate = it; anchorDate = LocalDate.parse(it) },
                             onOpenDay = { iso -> selectedDate = iso; anchorDate = LocalDate.parse(iso); currentRoute = AppRoute.HOME },
+                            onOpenTask = { task -> selectedDate = task.dateIso; anchorDate = LocalDate.parse(task.dateIso); focusTaskId = task.id; currentRoute = AppRoute.HOME },
+                            onRequestDeleteTask = { task -> deleteTaskCandidate = task },
                             onOpenMarkHolidays = { showHolidaysDialog = true }
                         )
 
