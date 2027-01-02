@@ -601,10 +601,10 @@ fun MyDayHomeScreen(
             contentPadding = PaddingValues(top = 16.dp, bottom = 152.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (tasks.isEmpty()) {
-                items(upcomingDowntime.size, key = { "downtime_${upcomingDowntime[it].id}" }) { i ->
-                    DowntimeRow(upcomingDowntime.sortedBy { it.start }[i])
-                }
+            // Keep the downtime cards above the timeline as well as their timed entries below.
+            val downtimeCards = upcomingDowntime.sortedBy { it.start }
+            items(downtimeCards.size, key = { "downtime_card_${downtimeCards[it].id}_$it" }) { i ->
+                DowntimeRow(downtimeCards[i])
             }
             if (tasks.isEmpty()) {
                 item {
