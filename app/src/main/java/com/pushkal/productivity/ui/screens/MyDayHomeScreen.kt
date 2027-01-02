@@ -601,10 +601,13 @@ fun MyDayHomeScreen(
             contentPadding = PaddingValues(top = 16.dp, bottom = 152.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Keep the downtime cards above the timeline as well as their timed entries below.
-            val downtimeCards = upcomingDowntime.sortedBy { it.start }
-            items(downtimeCards.size, key = { "downtime_card_${downtimeCards[it].id}_$it" }) { i ->
-                DowntimeRow(downtimeCards[i])
+            // Show a single upcoming downtime preview above the timeline.
+            // All occurrences are still rendered at their scheduled positions below.
+            val nextDowntime = upcomingDowntime.minByOrNull { it.start }
+            if (nextDowntime != null) {
+                item(key = "upcoming_downtime_preview") {
+                    DowntimeRow(nextDowntime)
+                }
             }
             if (tasks.isEmpty()) {
                 item {
