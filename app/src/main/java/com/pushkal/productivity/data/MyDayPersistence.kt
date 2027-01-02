@@ -60,6 +60,7 @@ object MyDayPersistence {
                 )
             } else storedPreferences
             return@runCatching restored.copy(
+                dayNotes = restored.dayNotes.orEmpty(),
                 status = StoreStatus.READY,
                 errorMessage = null,
                 tasks = restored.tasks.orEmpty().map { task ->
