@@ -793,9 +793,19 @@ object MyDayStoreEngine {
         }
         val isLinkedCategory = item.kind == "Movie or show" || item.kind == "Reading"
         val effectiveTitle = item.name.trim().ifBlank { item.linkedItemSnapshotTitle.orEmpty() }
-        if (effectiveTitle.isBlank()) {
-            return Result.failure(IllegalArgumentException("Downtime title or linked item is required."))
+        if (effectiveTitle.isBlank()) return Result.failure(IllegalArgumentException("Downtime title or linked item is required."))
+
+        val startDate = runCatching { LocalDate.parse(item.dateIso) }.getOrNull()
+            ?: return Result.failure(IllegalArgumentException("Enter a valid date."))
+        val recurrence = item.recurrence
+        val endDate = if (recurrence.type == RecurrenceType.NONE) startDate else
+            runCatching { LocalDate.parse(recurrence.endDateIso) }.getOrNull()
+                ?: return Result.failure(IllegalArgumentException("Choose an end date for the repeating plan."))
+        if (endDate.isBefore(startDate)) return Result.failure(IllegalArgumentException("Repeat end date must be on or after the start date."))
+        if (java.time.temporal.ChronoUnit.DAYS.between(startDate, endDate) > 730L) {
+            return Result.failure(IllegalArgumentException("A repeating downtime plan can span up to 2 years."))
         }
+
         val now = nowIso()
         val existing = state.downtime.firstOrNull { it.id == item.id }
         val movedToFuture = existing != null && existing.dateIso < item.dateIso
@@ -808,8 +818,42 @@ object MyDayStoreEngine {
             updatedAtIso = now,
             version = (existing?.version ?: 0) + 1
         )
-        val nextList = if (existing != null) state.downtime.map { if (it.id == saved.id) saved else it } else state.downtime + saved
-        return Result.success(state.copy(downtime = nextList))
+        if (existing != null) {
+            val updated = state.downtime.map { if (it.id == saved.id) saved else it }
+            return Result.success(state.copy(downtime = updated))
+        }
+
+        val occurrences = mutableListOf(saved)
+        if (recurrence.type != RecurrenceType.NONE) {
+            var date = startDate.plusDays(1)
+            while (!date.isAfter(endDate)) {
+                val days = java.time.temporal.ChronoUnit.DAYS.between(startDate, date)
+                val months = java.time.temporal.ChronoUnit.MONTHS.between(java.time.YearMonth.from(startDate), java.time.YearMonth.from(date))
+                val occurs = when (recurrence.type) {
+                    RecurrenceType.NONE -> false
+                    RecurrenceType.DAILY -> days % recurrence.interval.coerceAtLeast(1) == 0L
+                    RecurrenceType.WEEKLY -> {
+                        val weeks = java.time.temporal.ChronoUnit.WEEKS.between(startDate.with(java.time.DayOfWeek.MONDAY), date.with(java.time.DayOfWeek.MONDAY))
+                        weeks >= 0 && weeks % recurrence.interval.coerceAtLeast(1) == 0L && date.dayOfWeek == startDate.dayOfWeek
+                    }
+                    RecurrenceType.MONTHLY -> months >= 0 && months % recurrence.interval.coerceAtLeast(1) == 0L &&
+                        date.dayOfMonth == startDate.dayOfMonth.coerceAtMost(java.time.YearMonth.from(date).lengthOfMonth())
+                }
+                if (occurs) occurrences += saved.copy(
+                    id = newId("dt"),
+                    dateIso = date.toString(),
+                    recurrence = RecurrenceRule(),
+                    recurrenceSeriesId = saved.id,
+                    isDone = false,
+                    doneAtIso = null,
+                    createdAtIso = now,
+                    updatedAtIso = now,
+                    version = 1
+                )
+                date = date.plusDays(1)
+            }
+        }
+        return Result.success(state.copy(downtime = state.downtime + occurrences))
     }
 
     fun toggleDowntimeDone(state: MyDayStoreState, downtimeId: String): MyDayStoreState {
