@@ -160,7 +160,7 @@ fun MyDayHomeScreen(
     onShiftWeek: (Int) -> Unit,
     onJumpToday: () -> Unit,
     onSeeAllDowntime: () -> Unit,
-    onToggleTask: (String) -> Unit,
+    onToggleTask: (TaskItem) -> Unit,
     onMoveTask: (Int, Int) -> Unit,
     onAddInGap: (String) -> Unit,
     focusTaskId: String? = null,
@@ -447,7 +447,7 @@ fun MyDayHomeScreen(
                                     Modifier.size(40.dp).clip(CircleShape)
                                         .background(c.onAccent.copy(alpha = 0.18f))
                                         .border(1.dp, c.onAccent.copy(alpha = 0.65f), CircleShape)
-                                        .clickable { onToggleTask(focusTask.id) },
+                                        .clickable { onToggleTask(focusTask) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(Icons.Rounded.Check, contentDescription = if (focusTask.isDone) "Mark incomplete" else "Mark complete",
@@ -827,7 +827,7 @@ fun MyDayHomeScreen(
                                 .clip(CircleShape)
                                 .background(if (row.isDone) c.forest else Color.Transparent)
                                 .border(2.dp, if (row.isDone) c.forest else c.mute.copy(alpha = 0.45f), CircleShape)
-                                .clickable { onToggleTask(row.id) },
+                                .clickable { onToggleTask(row) },
                             contentAlignment = Alignment.Center
                         ) {
                             androidx.compose.animation.AnimatedVisibility(
