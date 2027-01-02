@@ -28,19 +28,19 @@ data class ThemePreset(
 )
 
 val MyDayThemes = listOf(
-    ThemePreset("Forest", "#103B2C", "#19513D", "#F5F7F6", "#8FBF45"),
-    ThemePreset("Blue", "#155FA8", "#124C85", "#F4F7FA", "#155FA8"),
-    ThemePreset("Purple", "#583184", "#40225F", "#F7F5FA", "#8E44D6"),
-    ThemePreset("Teal", "#06616C", "#054B53", "#F3F8F8", "#0C9B9B"),
-    ThemePreset("Crimson", "#8C1B2D", "#681422", "#FAF5F6", "#DC143C"),
-    ThemePreset("Maroon", "#501426", "#692338", "#F8F3F4", "#C66A7B"),
-    ThemePreset("Burgundy", "#40192A", "#59253A", "#F8F3F5", "#B65C7A"),
-    ThemePreset("Coffee", "#473025", "#5B3E34", "#F7F3EF", "#C08A5B"),
-    ThemePreset("Mocha", "#38271F", "#604838", "#F6F2EE", "#B78B68"),
-    ThemePreset("Terracotta", "#803925", "#944A35", "#FAF4F1", "#D58A62"),
-    ThemePreset("Olive", "#424A1F", "#596128", "#F6F6F0", "#A4A85A"),
-    ThemePreset("Slate", "#283748", "#3D4D60", "#F3F5F7", "#6F91B5"),
-    ThemePreset("Midnight", "#0A1A2F", "#173CA8", "#F4F6F9", "#0D9488")
+    ThemePreset("Forest", "#103B2C", "#143E30", "#F5F7F6", "#587A2B"),
+    ThemePreset("Blue", "#155FA8", "#103D69", "#F4F7FA", "#174A78"),
+    ThemePreset("Purple", "#583184", "#38204F", "#F7F5FA", "#593477"),
+    ThemePreset("Teal", "#06616C", "#043F46", "#F3F8F8", "#08666B"),
+    ThemePreset("Crimson", "#8C1B2D", "#58101D", "#FAF5F6", "#9B2638"),
+    ThemePreset("Maroon", "#501426", "#481827", "#F8F3F4", "#874354"),
+    ThemePreset("Burgundy", "#40192A", "#421B2B", "#F8F3F5", "#783B52"),
+    ThemePreset("Coffee", "#473025", "#493126", "#F7F3EF", "#805638"),
+    ThemePreset("Mocha", "#38271F", "#4A3529", "#F6F2EE", "#79583F"),
+    ThemePreset("Terracotta", "#803925", "#683020", "#FAF4F1", "#985238"),
+    ThemePreset("Olive", "#424A1F", "#41491F", "#F6F6F0", "#737A3B"),
+    ThemePreset("Slate", "#283748", "#2D3D50", "#F3F5F7", "#4D6785"),
+    ThemePreset("Midnight", "#0A1A2F", "#102A68", "#F4F6F9", "#086B65")
 )
 
 @Immutable
@@ -64,7 +64,7 @@ val LocalMyDayColors = staticCompositionLocalOf {
         card = Color(0xFFF1EFE8),
         ink = Color(0xFF13201B),
         mute = Color(0xFF5A6B63),
-        lime = Color(0xFFC9F158),
+        lime = Color(0xFF587A2B),
         onAccent = Color(0xFF102015),
         isDark = false
     )
