@@ -247,7 +247,7 @@ fun FloatingForestDock(
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(if (colors.isDark) Color(0xFFE4E4E7) else colors.lime)
+                    .background(if (colors.isDark) Color(0xFFE4E4E7) else colors.card)
                     .clickable(onClick = onToggleAdd),
                 contentAlignment = Alignment.Center
             ) {
