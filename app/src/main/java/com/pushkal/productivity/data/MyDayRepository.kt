@@ -260,7 +260,17 @@ object MyDayStoreEngine {
             val baseEndDate = base.endDateIso.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 ?: if (!baseEndTime.isAfter(baseStartTime)) baseStartDate.plusDays(1) else baseStartDate
             val endDayOffset = ChronoUnit.DAYS.between(baseStartDate, baseEndDate).coerceAtLeast(0L)
-            val candidateOccurrences = (0L..365L).map { day.minusDays(it) }.filter { occurrenceDate ->
+            val maxOverrideSpan = state.occurrenceOverrides.values.asSequence()
+                .filter { it.seriesId == base.id }
+                .mapNotNull { override ->
+                    val start = override.startDateOverride?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                        ?: runCatching { LocalDate.parse(override.dateIso) }.getOrNull()
+                    val end = override.endDateOverride?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                        ?: start?.plusDays(endDayOffset)
+                    if (start != null && end != null) ChronoUnit.DAYS.between(start, end).coerceAtLeast(0L) else null
+                }.maxOrNull() ?: 0L
+            val lookbackDays = maxOf(endDayOffset, maxOverrideSpan).coerceAtMost(3660L)
+            val candidateOccurrences = (0L..lookbackDays).map { day.minusDays(it) }.filter { occurrenceDate ->
                 val occurrenceIso = occurrenceDate.toString()
                 val ov = state.occurrenceOverrides[occurrenceKey(base.id, occurrenceIso)]
                 val effectiveOccurrenceStart = ov?.startDateOverride?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: occurrenceDate
