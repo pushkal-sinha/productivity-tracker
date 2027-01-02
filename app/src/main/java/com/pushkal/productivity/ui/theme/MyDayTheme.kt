@@ -96,9 +96,18 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
         val isOlive = preset.name == "Olive"
         val isBeigeOlive = preset.name == "Beige & Olive"
         val isBlackAndWhite = preset.name == "Black & White"
+        val isNewTheme = isDarkBlue || isDarkGreen || isSage || isOlive || isBeigeOlive
         MyDayColors(
-            forest = if (isBlackAndWhite) Color(0xFFBDBDBD) else primary,
-            second = if (isBlackAndWhite) Color(0xFF777777) else secondary,
+            forest = when {
+                isBlackAndWhite -> Color(0xFFBDBDBD)
+                isNewTheme -> Color.Black
+                else -> primary
+            },
+            second = when {
+                isBlackAndWhite -> Color(0xFF777777)
+                isNewTheme -> Color(0xFF151515)
+                else -> secondary
+            },
             paper = when {
                 isDarkBlue || isDarkGreen -> parseHexColor(preset.backgroundHex)
                 isSage -> Color(0xFF18221B)
@@ -107,25 +116,21 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
                 else -> Color.Black
             },
             card = when {
-                isDarkBlue -> Color(0xFF102744)
-                isDarkGreen -> Color(0xFF123526)
-                isSage -> Color(0xFF29382D)
-                isOlive -> Color(0xFF343622)
-                isBeigeOlive -> Color(0xFF393526)
+                isNewTheme -> Color(0xFF242424)
                 isBlackAndWhite -> Color(0xFF2B2B2B)
                 else -> Color(0xFF171717)
             },
             ink = if (isBlackAndWhite) Color(0xFFD0D0D0) else Color(0xFFF5F5F5),
             mute = when {
-                isDarkBlue -> Color(0xFFADBED5)
-                isDarkGreen -> Color(0xFFB0D0BC)
-                isSage -> Color(0xFFC0D0C1)
-                isOlive -> Color(0xFFD0D0A8)
-                isBeigeOlive -> Color(0xFFD8CFB0)
                 isBlackAndWhite -> Color(0xFF999999)
+                isNewTheme -> Color(0xFFAAAAAA)
                 else -> Color(0xFFB3B3B3)
             },
-            lime = if (isBlackAndWhite) Color(0xFFB0B0B0) else accent,
+            lime = when {
+                isBlackAndWhite -> Color(0xFFB0B0B0)
+                isNewTheme -> Color.Black
+                else -> accent
+            },
             onAccent = if (isBlackAndWhite) Color(0xFF242424) else Color.White,
             isDark = true
         )
