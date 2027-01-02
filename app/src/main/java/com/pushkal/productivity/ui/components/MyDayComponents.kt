@@ -251,12 +251,19 @@ fun FloatingForestDock(
                     .clickable(onClick = onToggleAdd),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = "Add",
-                    tint = if (colors.isDark) Color.Black else colors.forest,
-                    modifier = Modifier.rotate(fabRotation)
-                )
+                Box(
+                    modifier = Modifier.size(28.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "Add",
+                        tint = if (colors.isDark) Color.Black else colors.forest,
+                        modifier = Modifier
+                            .size(24.dp)
+                            .rotate(fabRotation)
+                    )
+                }
             }
 
             DockItem(Icons.Rounded.BarChart, "Insights", currentRoute == AppRoute.INSIGHTS, if (colors.isDark) Color.White else colors.onAccent) { onSelectRoute(AppRoute.INSIGHTS) }
