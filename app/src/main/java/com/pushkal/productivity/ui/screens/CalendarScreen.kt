@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -74,6 +75,8 @@ import kotlin.math.abs
 @Composable
 fun CalendarScreen(
     selectedDateIso: String,
+    dayNote: String = "",
+    onDayNoteChange: (String) -> Unit = {},
     tasksForDate: (String) -> List<TaskItem>,
     holidayItems: List<HolidayItem>,
     events: List<EventItem>,
@@ -250,6 +253,15 @@ fun CalendarScreen(
                         "${selectedDayTasks.size} tasks · ${selectedDayTasks.count { it.isDone }} completed",
                         color = c.mute,
                         fontSize = 13.sp
+                    )
+                    OutlinedTextField(
+                        value = dayNote,
+                        onValueChange = onDayNoteChange,
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                        placeholder = { Text("Add notes for this day…") },
+                        minLines = 3,
+                        maxLines = 6,
+                        shape = RoundedCornerShape(14.dp)
                     )
                     if (selectedDayHolidays.isNotEmpty() || selectedDayEvents.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
