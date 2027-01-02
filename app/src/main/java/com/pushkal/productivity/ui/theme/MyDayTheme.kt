@@ -40,6 +40,7 @@ val MyDayThemes = listOf(
     ThemePreset("Terracotta", "#803925", "#683020", "#FAF4F1", "#985238"),
     ThemePreset("Sage", "#526B58", "#405747", "#F3F6F1", "#78927A"),
     ThemePreset("Olive", "#424A1F", "#41491F", "#F6F6F0", "#737A3B"),
+    ThemePreset("Beige & Olive", "#62613B", "#4D4B2D", "#F3EBDD", "#8A8750"),
     ThemePreset("Slate", "#283748", "#2D3D50", "#F3F5F7", "#4D6785"),
     ThemePreset("Midnight", "#0A1A2F", "#102A68", "#F4F6F9", "#086B65"),
     ThemePreset("Dark Blue", "#123B70", "#0B2545", "#071426", "#4D9DFF"),
@@ -93,6 +94,7 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
         val isDarkGreen = preset.name == "Dark Green"
         val isSage = preset.name == "Sage"
         val isOlive = preset.name == "Olive"
+        val isBeigeOlive = preset.name == "Beige & Olive"
         val isBlackAndWhite = preset.name == "Black & White"
         MyDayColors(
             forest = if (isBlackAndWhite) Color.White else primary,
@@ -101,6 +103,7 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
                 isDarkBlue || isDarkGreen -> parseHexColor(preset.backgroundHex)
                 isSage -> Color(0xFF18221B)
                 isOlive -> Color(0xFF1C1D12)
+                isBeigeOlive -> Color(0xFF242219)
                 else -> Color.Black
             },
             card = when {
@@ -108,6 +111,7 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
                 isDarkGreen -> Color(0xFF123526)
                 isSage -> Color(0xFF29382D)
                 isOlive -> Color(0xFF343622)
+                isBeigeOlive -> Color(0xFF393526)
                 isBlackAndWhite -> Color(0xFF1B1B1B)
                 else -> Color(0xFF171717)
             },
@@ -117,6 +121,7 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
                 isDarkGreen -> Color(0xFFB0D0BC)
                 isSage -> Color(0xFFC0D0C1)
                 isOlive -> Color(0xFFD0D0A8)
+                isBeigeOlive -> Color(0xFFD8CFB0)
                 else -> Color(0xFFB3B3B3)
             },
             lime = if (isBlackAndWhite) Color.White else accent,
@@ -128,12 +133,14 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
         val isDarkGreen = preset.name == "Dark Green"
         val isSage = preset.name == "Sage"
         val isOlive = preset.name == "Olive"
+        val isBeigeOlive = preset.name == "Beige & Olive"
         val isBlackAndWhite = preset.name == "Black & White"
         val bg = when {
             isDarkBlue -> Color(0xFFF2F6FC)
             isDarkGreen -> Color(0xFFF2F7F3)
             isSage -> Color(0xFFF2F5F0)
             isOlive -> Color(0xFFF5F5EA)
+            isBeigeOlive -> Color(0xFFF3EBDD)
             else -> parseHexColor(preset.backgroundHex)
         }
         MyDayColors(
@@ -145,6 +152,7 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
                 isDarkGreen -> Color(0xFFE7F0E9)
                 isSage -> Color(0xFFE3EAE1)
                 isOlive -> Color(0xFFE9EAD8)
+                isBeigeOlive -> Color(0xFFE9E0CD)
                 isBlackAndWhite -> Color(0xFFF4F4F4)
                 else -> Color(0xFFF0EDE5)
             },
@@ -153,6 +161,7 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
                 isDarkGreen -> Color(0xFF183327)
                 isSage -> Color(0xFF293B2E)
                 isOlive -> Color(0xFF35391F)
+                isBeigeOlive -> Color(0xFF393821)
                 isBlackAndWhite -> Color(0xFF171717)
                 else -> Color(0xFF202A27)
             },
@@ -161,6 +170,7 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
                 isDarkGreen -> Color(0xFF587263)
                 isSage -> Color(0xFF607563)
                 isOlive -> Color(0xFF70734A)
+                isBeigeOlive -> Color(0xFF77734F)
                 isBlackAndWhite -> Color(0xFF626262)
                 else -> Color(0xFF66736E)
             },
