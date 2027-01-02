@@ -618,13 +618,104 @@ fun MyDayHomeScreen(
             contentPadding = PaddingValues(top = 16.dp, bottom = 152.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // The preview represents the next occurrence; don't render that same
-            // occurrence again at the top of the timeline.
-            val nextDowntime = upcomingDowntime.minByOrNull { it.start }
-            val timelineDowntime = upcomingDowntime.filterNot { it == nextDowntime }
-            if (nextDowntime != null) {
-                item(key = "upcoming_downtime_preview") {
-                    DowntimeRow(nextDowntime)
+            // Restore the original compact downtime badge strip above the timeline.
+            // The same downtime entries also appear at their scheduled positions below.
+            val sortedDowntime = upcomingDowntime.sortedBy { it.start }
+            val timelineDowntime = sortedDowntime
+            if (sortedDowntime.isNotEmpty()) {
+                item(key = "downtime_badges") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Coming up: downtime",
+                                color = c.ink,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp
+                            )
+                            Text(
+                                text = "See all",
+                                color = c.ink,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textDecoration = TextDecoration.Underline,
+                                modifier = Modifier.clickable(onClick = onSeeAllDowntime)
+                            )
+                        }
+                        if (sortedDowntime.size <= 3) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                sortedDowntime.forEach { entry ->
+                                    Row(
+                                        modifier = Modifier.weight(1f)
+                                            .clip(CircleShape)
+                                            .background(if (c.isDark) Color(0xFF303030) else Color(0xFFE2E2E2))
+                                            .border(1.dp, if (c.isDark) Color(0xFF505050) else Color(0xFFCCCCCC), CircleShape)
+                                            .clickable(onClick = onSeeAllDowntime)
+                                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (entry.isBook) Icons.Rounded.MenuBook else Icons.Rounded.Movie,
+                                            contentDescription = null,
+                                            tint = if (c.isDark) Color(0xFFE0E0E0) else Color(0xFF444444),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "${entry.title} · ${entry.subtitle.substringAfter(", ", entry.subtitle)}",
+                                            color = if (c.isDark) Color(0xFFE0E0E0) else Color(0xFF333333),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                itemsIndexed(sortedDowntime, key = { _, entry -> "downtime_badge_${entry.id}" }) { _, entry ->
+                                    Row(
+                                        modifier = Modifier.width(156.dp)
+                                            .clip(CircleShape)
+                                            .background(if (c.isDark) Color(0xFF303030) else Color(0xFFE2E2E2))
+                                            .border(1.dp, if (c.isDark) Color(0xFF505050) else Color(0xFFCCCCCC), CircleShape)
+                                            .clickable(onClick = onSeeAllDowntime)
+                                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (entry.isBook) Icons.Rounded.MenuBook else Icons.Rounded.Movie,
+                                            contentDescription = null,
+                                            tint = if (c.isDark) Color(0xFFE0E0E0) else Color(0xFF444444),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "${entry.title} · ${entry.subtitle.substringAfter(", ", entry.subtitle)}",
+                                            color = if (c.isDark) Color(0xFFE0E0E0) else Color(0xFF333333),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
             if (tasks.isEmpty()) {
@@ -669,6 +760,10 @@ fun MyDayHomeScreen(
                             }
                         }
                     }
+                }
+                // With no tasks, keep downtime visible in chronological order in the timeline.
+                itemsIndexed(sortedDowntime, key = { index, entry -> "downtime_timeline_empty_${entry.id}_$index" }) { _, entry ->
+                    DowntimeRow(entry)
                 }
             }
             itemsIndexed(tasks, key = { index, t -> "${t.id}__${t.timelineOccurrenceDateIso.ifBlank { t.dateIso }}__${t.dateIso}__$index" }) { index, row ->
