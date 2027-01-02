@@ -242,7 +242,10 @@ fun TaskEditorDialog(
                     },
                     label = "taskStep"
                 ) { currentStep ->
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         if (currentStep == 1) {
                             OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Task title") }, placeholder = { Text("What needs doing?") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
                             var pickingStartDate by remember { mutableStateOf(false) }
