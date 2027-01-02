@@ -433,7 +433,7 @@ object MyDayStoreEngine {
                 )
                 val futureOverrides = state.occurrenceOverrides.filterValues { override ->
                     override.seriesId == existing.id &&
-                        !LocalDate.parse(override.dateIso).isBefore(selectedDate)
+                        LocalDate.parse(override.dateIso).isAfter(selectedDate)
                 }
                 val retainedOverrides = state.occurrenceOverrides.filterKeys { key -> key !in futureOverrides.keys }
                 val movedOverrides = futureOverrides.values.associate { override ->
