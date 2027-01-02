@@ -100,8 +100,8 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
         MyDayColors(
             forest = when {
                 isBlackAndWhite -> Color(0xFFBDBDBD)
-                isDarkGreen -> Color(0xFF043304)
-                isDarkBlue -> Color(0xFF02034F)
+                isDarkGreen -> Color(0xFF002B18)
+                isDarkBlue -> Color(0xFF00102B)
                 else -> primary
             },
             second = when {
