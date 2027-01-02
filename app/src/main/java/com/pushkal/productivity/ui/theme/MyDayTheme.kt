@@ -41,7 +41,8 @@ val MyDayThemes = listOf(
     ThemePreset("Olive", "#424A1F", "#41491F", "#F6F6F0", "#737A3B"),
     ThemePreset("Slate", "#283748", "#2D3D50", "#F3F5F7", "#4D6785"),
     ThemePreset("Midnight", "#0A1A2F", "#102A68", "#F4F6F9", "#086B65"),
-    ThemePreset("Dark Blue", "#123B70", "#0B2545", "#071426", "#4D9DFF", "dark"),
+    ThemePreset("Dark Blue", "#123B70", "#0B2545", "#071426", "#4D9DFF"),
+    ThemePreset("Dark Green", "#174B35", "#103B2A", "#071B13", "#57C58A"),
     ThemePreset("Black & White", "#171717", "#333333", "#FFFFFF", "#111111")
 )
 
@@ -88,32 +89,59 @@ private fun resolveTokens(preset: ThemePreset, mode: String, systemDark: Boolean
 
     return if (isDark) {
         val isDarkBlue = preset.name == "Dark Blue"
+        val isDarkGreen = preset.name == "Dark Green"
         val isBlackAndWhite = preset.name == "Black & White"
         MyDayColors(
             forest = if (isBlackAndWhite) Color.White else primary,
             second = if (isBlackAndWhite) Color(0xFFD6D6D6) else secondary,
-            paper = if (isDarkBlue) parseHexColor(preset.backgroundHex) else Color.Black,
+            paper = if (isDarkBlue || isDarkGreen) parseHexColor(preset.backgroundHex) else Color.Black,
             card = when {
                 isDarkBlue -> Color(0xFF102744)
+                isDarkGreen -> Color(0xFF123526)
                 isBlackAndWhite -> Color(0xFF1B1B1B)
                 else -> Color(0xFF171717)
             },
-            ink = if (isDarkBlue || isBlackAndWhite) Color(0xFFF5F5F5) else Color(0xFFF5F5F5),
-            mute = if (isDarkBlue) Color(0xFFADBED5) else Color(0xFFB3B3B3),
+            ink = Color(0xFFF5F5F5),
+            mute = when {
+                isDarkBlue -> Color(0xFFADBED5)
+                isDarkGreen -> Color(0xFFB0D0BC)
+                else -> Color(0xFFB3B3B3)
+            },
             lime = if (isBlackAndWhite) Color.White else accent,
             onAccent = if (isBlackAndWhite) Color.Black else Color.White,
             isDark = true
         )
     } else {
-        val bg = parseHexColor(preset.backgroundHex)
+        val isDarkBlue = preset.name == "Dark Blue"
+        val isDarkGreen = preset.name == "Dark Green"
         val isBlackAndWhite = preset.name == "Black & White"
+        val bg = when {
+            isDarkBlue -> Color(0xFFF2F6FC)
+            isDarkGreen -> Color(0xFFF2F7F3)
+            else -> parseHexColor(preset.backgroundHex)
+        }
         MyDayColors(
             forest = primary,
             second = secondary,
             paper = bg,
-            card = if (isBlackAndWhite) Color(0xFFF4F4F4) else Color(0xFFF0EDE5),
-            ink = if (isBlackAndWhite) Color(0xFF171717) else Color(0xFF202A27),
-            mute = if (isBlackAndWhite) Color(0xFF626262) else Color(0xFF66736E),
+            card = when {
+                isDarkBlue -> Color(0xFFE7EFF9)
+                isDarkGreen -> Color(0xFFE7F0E9)
+                isBlackAndWhite -> Color(0xFFF4F4F4)
+                else -> Color(0xFFF0EDE5)
+            },
+            ink = when {
+                isDarkBlue -> Color(0xFF142B45)
+                isDarkGreen -> Color(0xFF183327)
+                isBlackAndWhite -> Color(0xFF171717)
+                else -> Color(0xFF202A27)
+            },
+            mute = when {
+                isDarkBlue -> Color(0xFF536A82)
+                isDarkGreen -> Color(0xFF587263)
+                isBlackAndWhite -> Color(0xFF626262)
+                else -> Color(0xFF66736E)
+            },
             lime = accent,
             onAccent = Color.White,
             isDark = false
