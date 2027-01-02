@@ -90,6 +90,7 @@ data class TaskItem(
     val title: String,
     val dateIso: String,
     val endDateIso: String = "",
+    val timelineOccurrenceDateIso: String = "",
     val start: String,
     val end: String,
     val durationLabel: String,
