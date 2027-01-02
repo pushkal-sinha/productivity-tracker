@@ -1049,6 +1049,11 @@ private fun MyDayAppRoot(
 
     if (showSyncConnectDialog) {
         AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
             onDismissRequest = { showSyncConnectDialog = false },
             title = { Text("Connect Excel workbook", fontWeight = FontWeight.ExtraBold) },
             text = { Text("Connect an existing .xlsx workbook or create a new Productivity Tracker workbook. Once connected, the sync button will save your latest app data.", color = c.mute) },
@@ -1071,6 +1076,11 @@ private fun MyDayAppRoot(
 
     if (showSetupDialog) {
         AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
             onDismissRequest = { },
             title = { Text(when (setupStep) { 0 -> "Welcome to My Day"; 1 -> "Set up your holiday calendar"; else -> "What should we call you?" }, fontWeight = FontWeight.ExtraBold) },
             text = {
@@ -1314,6 +1324,11 @@ private fun MyDayAppRoot(
 
     deleteTaskCandidate?.let { t ->
         AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
             onDismissRequest = { deleteTaskCandidate = null },
             title = { Text("Delete task", fontWeight = FontWeight.ExtraBold) },
             text = { Text("Remove \"${t.title}\" and cancel its reminders?") },
@@ -1335,6 +1350,11 @@ private fun MyDayAppRoot(
 
     deleteMovieId?.let { id ->
         AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
             onDismissRequest = { deleteMovieId = null },
             title = { Text("Delete movie or show", fontWeight = FontWeight.ExtraBold) },
             text = { Text("Linked downtime plans will preserve a title snapshot.") },
@@ -1352,6 +1372,11 @@ private fun MyDayAppRoot(
 
     deleteBookId?.let { id ->
         AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
             onDismissRequest = { deleteBookId = null },
             title = { Text("Delete book", fontWeight = FontWeight.ExtraBold) },
             text = { Text("Linked downtime plans will preserve a title snapshot.") },
@@ -1369,42 +1394,77 @@ private fun MyDayAppRoot(
 
     pendingScopeTask?.let { scopedTask ->
         AlertDialog(
+            shape = RoundedCornerShape(26.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 10.dp,
             onDismissRequest = { pendingScopeTask = null },
-            title = { Text("Edit recurring task", fontWeight = FontWeight.ExtraBold) },
-            text = { Text("Do you want to edit the entire series or only the occurrence on ${scopedTask.dateIso}?") },
-            confirmButton = {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    TextButton(onClick = {
-                        editingTask = scopedTask
-                        taskEditScope = EditScope.THIS_OCCURRENCE
-                        taskEditorStartTime = scopedTask.start
-                        pendingScopeTask = null
-                        showTaskEditor = true
-                    }) { Text("This occurrence") }
-                    TextButton(onClick = {
-                        editingTask = scopedTask
-                        taskEditScope = EditScope.THIS_AND_FUTURE
-                        taskEditorStartTime = scopedTask.start
-                        pendingScopeTask = null
-                        showTaskEditor = true
-                    }) { Text("This and future occurrences") }
-                    TextButton(onClick = {
-                        editingTask = scopedTask
-                        taskEditScope = EditScope.ENTIRE_SERIES
-                        taskEditorStartTime = scopedTask.start
-                        pendingScopeTask = null
-                        showTaskEditor = true
-                    }) { Text("Entire series") }
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Edit recurring task", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                    Text("Choose which part of the schedule to update.", color = c.mute, fontSize = 13.sp, fontWeight = FontWeight.Normal)
                 }
             },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.card).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Text("Selected occurrence · ${scopedTask.dateIso}", color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.card).clickable {
+                            editingTask = scopedTask
+                            taskEditScope = EditScope.THIS_OCCURRENCE
+                            taskEditorStartTime = scopedTask.start
+                            pendingScopeTask = null
+                            showTaskEditor = true
+                        }.padding(13.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("This occurrence", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("Change only this scheduled task.", color = c.mute, fontSize = 12.sp)
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.card).clickable {
+                            editingTask = scopedTask
+                            taskEditScope = EditScope.THIS_AND_FUTURE
+                            taskEditorStartTime = scopedTask.start
+                            pendingScopeTask = null
+                            showTaskEditor = true
+                        }.padding(13.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("This and future occurrences", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("Keep past occurrences unchanged.", color = c.mute, fontSize = 12.sp)
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.card).clickable {
+                            editingTask = scopedTask
+                            taskEditScope = EditScope.ENTIRE_SERIES
+                            taskEditorStartTime = scopedTask.start
+                            pendingScopeTask = null
+                            showTaskEditor = true
+                        }.padding(13.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Entire series", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("Apply changes to every occurrence.", color = c.mute, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { pendingScopeTask = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingScopeTask = null }) { Text("Cancel", color = c.forest, fontWeight = FontWeight.SemiBold) }
             }
         )
     }
 
     pendingDeleteScopeTask?.let { scopedTask ->
         AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
             onDismissRequest = { pendingDeleteScopeTask = null },
             title = { Text("Delete recurring task", fontWeight = FontWeight.ExtraBold) },
             text = { Text("Choose whether to delete this occurrence, this and future occurrences, or the entire series.") },
@@ -1431,6 +1491,11 @@ private fun MyDayAppRoot(
 
     pendingOverlapDowntime?.let { overlapItem ->
         AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            titleContentColor = c.ink,
+            textContentColor = c.mute,
+            tonalElevation = 8.dp,
             onDismissRequest = { pendingOverlapDowntime = null },
             title = { Text("Overlapping downtime", fontWeight = FontWeight.ExtraBold) },
             text = { Text("Another downtime plan overlaps ${overlapItem.dateIso}. Save anyway?") },
