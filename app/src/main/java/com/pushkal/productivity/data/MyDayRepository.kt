@@ -871,7 +871,14 @@ object MyDayStoreEngine {
     }
 
     fun deleteDowntime(state: MyDayStoreState, downtimeId: String): MyDayStoreState {
-        return state.copy(downtime = state.downtime.filterNot { it.id == downtimeId })
+        val selected = state.downtime.firstOrNull { it.id == downtimeId }
+            ?: return state
+        val isSeriesRoot = selected.recurrence.type != RecurrenceType.NONE
+        return state.copy(
+            downtime = state.downtime.filterNot { item ->
+                item.id == downtimeId || (isSeriesRoot && item.recurrenceSeriesId == downtimeId)
+            }
+        )
     }
 
     fun mergeWorkbookSnapshot(
