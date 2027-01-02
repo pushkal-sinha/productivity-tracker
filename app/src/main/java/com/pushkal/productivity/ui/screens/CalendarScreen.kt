@@ -40,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -76,7 +77,7 @@ import kotlin.math.abs
 fun CalendarScreen(
     selectedDateIso: String,
     dayNote: String = "",
-    onDayNoteChange: (String) -> Unit = {},
+    onSaveDayNote: (String) -> Unit = {},
     tasksForDate: (String) -> List<TaskItem>,
     holidayItems: List<HolidayItem>,
     events: List<EventItem>,
@@ -88,7 +89,8 @@ fun CalendarScreen(
 ) {
     val c = LocalMyDayColors.current
     var mode by remember { mutableStateOf("Month") }
-    val selectedDate = remember(selectedDateIso) { LocalDate.parse(selectedDateIso) }
+    val selectedDate = remember(selectedDateIso) { runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(LocalDate.now()) }
+    var noteDraft by remember(selectedDateIso, dayNote) { mutableStateOf(dayNote) }
     var currentMonth by remember { mutableStateOf(YearMonth.from(LocalDate.now())) }
     val displayMonth = if (mode == "Month") currentMonth else YearMonth.from(selectedDate)
     var dragTotal by remember { mutableFloatStateOf(0f) }
@@ -193,45 +195,26 @@ fun CalendarScreen(
         }
 
         item {
-            AnimatedContent(
-                targetState = mode,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "calMode"
-            ) { currentMode ->
-                if (currentMode == "Month") {
-                    AnimatedContent(
-                        targetState = currentMonth,
-                        transitionSpec = {
-                            val forward = targetState.isAfter(initialState)
-                            (slideInHorizontally(spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow)) {
-                                if (forward) it / 3 else -it / 3
-                            } + fadeIn(tween(220)))
-                                .togetherWith(
-                                    slideOutHorizontally(tween(180)) {
-                                        if (forward) -it / 3 else it / 3
-                                    } + fadeOut(tween(160))
-                                )
-                        },
-                        label = "monthSlide"
-                    ) { monthTarget ->
-                        MonthGridView(
-                            month = monthTarget,
-                            selectedDateIso = selectedDateIso,
-                            tasks = tasksForMonth,
-                            holidays = holidayDates,
-                            eventDatesMmDd = eventDatesMmDd,
-                            onSelectDate = { iso -> currentMonth = YearMonth.from(LocalDate.parse(iso)); onSelectDate(iso) }
-                        )
+            if (mode == "Month") {
+                MonthGridView(
+                    month = currentMonth,
+                    selectedDateIso = selectedDateIso,
+                    tasks = tasksForMonth,
+                    holidays = holidayDates,
+                    eventDatesMmDd = eventDatesMmDd,
+                    onSelectDate = { iso ->
+                        runCatching { YearMonth.from(LocalDate.parse(iso)) }.getOrNull()?.let { currentMonth = it }
+                        onSelectDate(iso)
                     }
-                } else {
-                    WeekScheduleListView(
-                        startDate = weekStart,
-                        tasks = tasksForWeek,
-                        onOpenDay = onOpenDay,
-                        onOpenTask = onOpenTask,
-                        onRequestDeleteTask = onRequestDeleteTask
-                    )
-                }
+                )
+            } else {
+                WeekScheduleListView(
+                    startDate = weekStart,
+                    tasks = tasksForWeek,
+                    onOpenDay = onOpenDay,
+                    onOpenTask = onOpenTask,
+                    onRequestDeleteTask = onRequestDeleteTask
+                )
             }
         }
 
@@ -263,14 +246,21 @@ fun CalendarScreen(
                         fontSize = 13.sp
                     )
                     OutlinedTextField(
-                        value = dayNote,
-                        onValueChange = onDayNoteChange,
+                        value = noteDraft,
+                        onValueChange = { noteDraft = it },
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                         placeholder = { Text("Add notes for this day…") },
                         minLines = 3,
                         maxLines = 6,
                         shape = RoundedCornerShape(14.dp)
                     )
+                    Button(
+                        onClick = { onSaveDayNote(noteDraft) },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = noteDraft != dayNote
+                    ) {
+                        Text("Save note")
+                    }
                     if (selectedDayHolidays.isNotEmpty() || selectedDayEvents.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
                         selectedDayHolidays.forEach { hol ->
