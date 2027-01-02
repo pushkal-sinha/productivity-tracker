@@ -94,6 +94,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import com.pushkal.productivity.ui.components.SwipeToDeleteRow
 import com.pushkal.productivity.ui.components.ConicProgressRing
 import com.pushkal.productivity.ui.components.categoryColor
 import com.pushkal.productivity.ui.components.categoryIcon
@@ -163,7 +164,8 @@ fun MyDayHomeScreen(
     onToggleTask: (String) -> Unit,
     onMoveTask: (Int, Int) -> Unit,
     onAddInGap: (String) -> Unit,
-    onOpenTask: (TaskItem) -> Unit
+    onOpenTask: (TaskItem) -> Unit,
+    onRequestDeleteTask: (TaskItem) -> Unit = {}
 ) {
     val c = LocalMyDayColors.current
     val overdueAmber = Color(0xFFF08C00)
@@ -480,7 +482,7 @@ fun MyDayHomeScreen(
                     ) {
                         Text(
                             text = if (totalCount > 0 && doneCount >= totalCount) "All tasks complete!" else if (focusTask != null) "Focus · ${focusTask.title} (${focusTask.start})" else "My Day",
-                            color = if (c.isDark) c.lime else c.ink,
+                            color = c.ink,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 0.1.sp,
@@ -721,11 +723,12 @@ fun MyDayHomeScreen(
                     label = "taskAccent"
                 )
 
+                SwipeToDeleteRow(
+                    modifier = Modifier.fillMaxWidth().animateItem().padding(horizontal = 14.dp, vertical = 2.dp),
+                    onDeleteRequested = { onRequestDeleteTask(row) }
+                ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animateItem()
-                        .padding(horizontal = 14.dp, vertical = 2.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -783,7 +786,7 @@ fun MyDayHomeScreen(
                     ) {
                         Text(
                             text = row.title,
-                            color = if (row.isDone) c.mute else c.ink,
+                            color = c.ink.copy(alpha = if (row.isDone) 0.78f else 1f),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             textDecoration = if (row.isDone) TextDecoration.LineThrough else TextDecoration.None,
@@ -835,6 +838,7 @@ fun MyDayHomeScreen(
                             )
                         }
                     }
+                }
                 }
             }
 
