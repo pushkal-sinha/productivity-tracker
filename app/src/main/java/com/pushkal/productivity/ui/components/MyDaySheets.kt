@@ -1089,21 +1089,6 @@ fun PlanDowntimeDialog(
                                 Text(repeatWeekdays.sortedBy { weekdayOptions.indexOf(it) }.joinToString(" · "), color = c.ink, fontSize = 12.sp)
                             }
                         }
-                        OutlinedTextField(
-                            value = repeatInterval,
-                            onValueChange = { repeatInterval = it.filter(Char::isDigit).take(2); errorText = null },
-                            label = { Text("Repeat every") },
-                            supportingText = { Text(when (repeatType) {
-                                RecurrenceType.DAILY -> "Number of days"
-                                RecurrenceType.WEEKLY -> "Number of weeks"
-                                RecurrenceType.MONTHLY -> "Number of months"
-                                else -> ""
-                            }) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
                         Text(
                             "Repeat until · ${repeatEndDate.ifBlank { "Choose end date" }}",
                             color = c.ink,
