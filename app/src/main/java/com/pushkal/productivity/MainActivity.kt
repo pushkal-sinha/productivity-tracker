@@ -266,7 +266,7 @@ private fun MyDayAppRoot(
     var taskEditorStartTime by remember { mutableStateOf("09:00") }
     var editingTask by remember { mutableStateOf<TaskItem?>(null) }
     var focusTaskId by remember { mutableStateOf<String?>(null) }
-    var focusTaskRequest by remember { mutableIntStateOf(0) }
+    var focusTaskRequest by remember { mutableStateOf(0) }
     var showHolidaysDialog by remember { mutableStateOf(false) }
     var showDowntimeDialog by remember { mutableStateOf(false) }
     var editingDowntime by remember { mutableStateOf<DowntimeItem?>(null) }
