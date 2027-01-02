@@ -328,7 +328,7 @@ private fun MyDayAppRoot(
         when {
             showAddMenu -> showAddMenu = false
             showMoreMenu -> showMoreMenu = false
-            showTaskEditor -> { showTaskEditor = false; editingTask = null }
+            showTaskEditor -> { showTaskEditor = false; editingTask = null; taskEditScope = null }
             showHolidaysDialog -> showHolidaysDialog = false
             showDowntimeDialog -> { showDowntimeDialog = false; editingDowntime = null }
             showMovieDialog -> showMovieDialog = false
@@ -677,7 +677,7 @@ private fun MyDayAppRoot(
                         addMenuOpen = showAddMenu,
                         moreMenuOpen = showMoreMenu,
                         onSelectRoute = { showAddMenu = false; showMoreMenu = false; currentRoute = it },
-                        onToggleAdd = { showMoreMenu = false; editingTask = null; showAddMenu = !showAddMenu },
+                        onToggleAdd = { showMoreMenu = false; editingTask = null; taskEditScope = null; showAddMenu = !showAddMenu },
                         onToggleMore = { showAddMenu = false; showMoreMenu = !showMoreMenu }
                     )
                 }
@@ -1165,6 +1165,7 @@ private fun MyDayAppRoot(
             onDelete = { task ->
                 showTaskEditor = false
                 editingTask = null
+                taskEditScope = null
                 deleteTaskCandidate = task
             },
             onAddCategory = { value ->
@@ -1172,7 +1173,7 @@ private fun MyDayAppRoot(
                 customCategories = updated
                 onUpdateStore(storeState.copy(preferences = prefs.copy(customCategories = updated)))
             },
-            onDismiss = { showTaskEditor = false; editingTask = null },
+            onDismiss = { showTaskEditor = false; editingTask = null; taskEditScope = null },
             onSave = { savedTask ->
                 val isRecurringEdit = editingTask != null && editingTask?.recurrence?.type != RecurrenceType.NONE
                 val selectedScope = if (isRecurringEdit) taskEditScope ?: EditScope.THIS_OCCURRENCE else EditScope.THIS_AND_FUTURE
