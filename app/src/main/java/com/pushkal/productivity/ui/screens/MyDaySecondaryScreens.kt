@@ -682,7 +682,10 @@ fun DowntimeScreen(
                 LeisureTab.entries.forEach { t ->
                     val active = tab == t
                     Box(
-                        modifier = Modifier.clip(CircleShape).background(if (active) c.forest else c.card).clickable { tab = t }.padding(horizontal = 14.dp, vertical = 8.dp)
+                        modifier = Modifier.clip(CircleShape)
+                            .background(if (active) c.forest else c.card)
+                            .clickable { tab = t }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Text(t.label, color = if (active) Color.White else c.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
@@ -718,21 +721,28 @@ fun DowntimeScreen(
                 } else {
                     items(downtime, key = { it.id }) { d ->
                         val title = d.name.ifBlank { d.linkedItemSnapshotTitle ?: d.kind }
-                        SwipeToDeleteRow(modifier = Modifier.fillMaxWidth(), onDeleteRequested = { deleteDowntime = d }) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = c.card,
-                            modifier = Modifier.fillMaxWidth().clickable { onEditDowntime(d) }
+                        SwipeToDeleteRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            onDeleteRequested = { deleteDowntime = d }
                         ) {
-                            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                    Text("${d.dateIso} · ${if (d.fullDay) "All day" else d.startTime}", color = c.mute, fontSize = 12.sp)
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = c.card,
+                                modifier = Modifier.fillMaxWidth().clickable { onEditDowntime(d) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Text("${d.dateIso} · ${if (d.fullDay) "All day" else d.startTime}", color = c.mute, fontSize = 12.sp)
+                                    }
+                                    Checkbox(checked = d.isDone, onCheckedChange = { onToggleDowntimeDone(d.id) })
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete downtime", tint = c.mute, modifier = Modifier.clickable { deleteDowntime = d }.padding(start = 8.dp))
                                 }
-                                Checkbox(checked = d.isDone, onCheckedChange = { onToggleDowntimeDone(d.id) })
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete downtime", tint = c.mute, modifier = Modifier.clickable { deleteDowntime = d }.padding(start = 8.dp))
                             }
-                        }
                         }
                     }
                 }
@@ -753,23 +763,23 @@ fun DowntimeScreen(
                 } else {
                     items(filtered, key = { it.id }) { m ->
                         SwipeToDeleteRow(modifier = Modifier.fillMaxWidth(), onDeleteRequested = { onDeleteMovie(m.id) }) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = c.card,
-                            modifier = Modifier.fillMaxWidth().clickable { onCycleMovieStatus(m.id) }
-                        ) {
-                            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(m.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                    Text("${m.mediaType} · ${m.status}${if (m.finishedAtIso != null) " · Finished" else ""}", color = c.mute, fontSize = 12.sp)
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = c.card,
+                                modifier = Modifier.fillMaxWidth().clickable { onCycleMovieStatus(m.id) }
+                            ) {
+                                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(m.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Text("${m.mediaType} · ${m.status}${if (m.finishedAtIso != null) " · Finished" else ""}", color = c.mute, fontSize = 12.sp)
+                                    }
+                                    Text("Edit", color = c.second, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onEditMovie(m) }.padding(horizontal = 6.dp))
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = c.mute, modifier = Modifier.clickable { onDeleteMovie(m.id) })
                                 }
-                                Text("Edit", color = c.second, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onEditMovie(m) }.padding(horizontal = 6.dp))
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = c.mute, modifier = Modifier.clickable { onDeleteMovie(m.id) })
                             }
                         }
                     }
                 }
-            }
             }
             LeisureTab.BOOKS -> {
                 item {
@@ -787,18 +797,19 @@ fun DowntimeScreen(
                 } else {
                     items(filtered, key = { it.id }) { b ->
                         SwipeToDeleteRow(modifier = Modifier.fillMaxWidth(), onDeleteRequested = { onDeleteBook(b.id) }) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = c.card,
-                            modifier = Modifier.fillMaxWidth().clickable { onCycleBookStatus(b.id) }
-                        ) {
-                            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(b.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                    Text("${b.author.ifBlank { "Author" }} · ${b.status}${if (b.finishedAtIso != null) " · Finished" else ""}", color = c.mute, fontSize = 12.sp)
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = c.card,
+                                modifier = Modifier.fillMaxWidth().clickable { onCycleBookStatus(b.id) }
+                            ) {
+                                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(b.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Text("${b.author.ifBlank { "Author" }} · ${b.status}${if (b.finishedAtIso != null) " · Finished" else ""}", color = c.mute, fontSize = 12.sp)
+                                    }
+                                    Text("Edit", color = c.second, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onEditBook(b) }.padding(horizontal = 6.dp))
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = c.mute, modifier = Modifier.clickable { onDeleteBook(b.id) })
                                 }
-                                Text("Edit", color = c.second, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onEditBook(b) }.padding(horizontal = 6.dp))
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = c.mute, modifier = Modifier.clickable { onDeleteBook(b.id) })
                             }
                         }
                     }
